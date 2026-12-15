@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Đổi mật khẩu lần đầu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F6FB2;text-decoration:none}a:hover{color:#0B4F6C}
+input{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 48px 24px 28px; display: flex; flex-direction: column; gap: 18px; background: #FFFFFF; font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #1B2730">
+  <div style="width: 64px; height: 64px; border-radius: 16px; background: #E6EFF4; color: #0B4F6C; display: flex; align-items: center; justify-content: center">
+    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <h1 style="margin: 0; font-size: 24px; font-weight: 800; color: #073B52">Đặt mật khẩu của bạn</h1>
+    <span style="font-size: 14px; color: #52646F; line-height: 1.55">Bạn đang dùng mật khẩu tạm thầy cấp. Hãy đổi sang mật khẩu riêng trước khi tiếp tục.</span>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <label for="n1" style="font-size: 13px; font-weight: 600">Mật khẩu mới</label>
+    <input id="n1" type="password" value="minhanh2008" style="height: 48px; border-radius: 10px; border: 2px solid #1F6FB2; padding: 0 13px; font-size: 15px; color: #1B2730">
+    <div style="display: flex; gap: 4px; margin-top: 2px"><span style="flex: 1; height: 4px; border-radius: 2px; background: #1E6B45"></span><span style="flex: 1; height: 4px; border-radius: 2px; background: #1E6B45"></span><span style="flex: 1; height: 4px; border-radius: 2px; background: #1E6B45"></span><span style="flex: 1; height: 4px; border-radius: 2px; background: #D5E0E6"></span></div>
+    <span style="font-size: 12px; color: #1E6B45; font-weight: 600">Khá mạnh · tối thiểu 8 ký tự</span>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <label for="n2" style="font-size: 13px; font-weight: 600">Nhập lại mật khẩu mới</label>
+    <input id="n2" type="password" value="minhanh2008" style="height: 48px; border-radius: 10px; border: 1px solid #C3D2DA; padding: 0 14px; font-size: 15px; color: #1B2730">
+  </div>
+  <div style="flex: 1"></div>
+  <a href="HsTrangChu.dc.html" style="display: flex; align-items: center; justify-content: center; min-height: 52px; border-radius: 12px; background: #1F6FB2; color: #FFFFFF; font-size: 16px; font-weight: 700">Lưu và tiếp tục</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

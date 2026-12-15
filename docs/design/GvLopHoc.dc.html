@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Lớp học</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F6FB2;text-decoration:none}a:hover{color:#0B4F6C}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 860px; display: flex; flex-wrap: wrap; background: #F4F7F9; font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #1B2730">
+  <div style="flex: 1 1 220px; max-width: 240px; background: #073B52; display: flex"><dc-import name="GvSidebar" active="lop" hint-size="100%,860px"></dc-import></div>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px; display: flex; flex-direction: column; gap: 20px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+      <div style="display: flex; flex-direction: column; gap: 4px"><h1 style="margin: 0; font-size: 26px; color: #073B52">Lớp & học sinh</h1><span style="font-size: 14px; color: #52646F">2 lớp đang mở · 52 học sinh đang học</span></div>
+      <button style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: none; background: #1F6FB2; color: #FFFFFF; font-size: 14px; font-weight: 600">+ Tạo lớp</button>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+      <a href="GvChiTietLop.dc.html" style="background: #FFFFFF; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; color: #1B2730; box-shadow: 0 1px 2px rgba(7,59,82,0.08)">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px"><span style="font-size: 17px; font-weight: 700; color: #073B52">Luyện thi HSA K25</span><span style="font-size: 12px; font-weight: 700; color: #6B4300; background: #FFF4DC; border-radius: 6px; padding: 3px 8px; white-space: nowrap">3 chờ duyệt</span></div>
+        <span style="font-size: 13px; color: #52646F">Mã lớp: <b style="color: #1B2730; letter-spacing: 0.05em">HSA-K25</b></span>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; border-top: 1px solid #E3EAEE; padding-top: 12px">
+          <span style="display: flex; flex-direction: column"><b style="font-size: 18px">38</b><span style="font-size: 12px; color: #52646F">học sinh</span></span>
+          <span style="display: flex; flex-direction: column"><b style="font-size: 18px">2</b><span style="font-size: 12px; color: #52646F">bài đang mở</span></span>
+          <span style="display: flex; flex-direction: column"><b style="font-size: 18px">7,1</b><span style="font-size: 12px; color: #52646F">điểm TB</span></span>
+        </div>
+      </a>
+      <a href="GvChiTietLop.dc.html" style="background: #FFFFFF; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; color: #1B2730; box-shadow: 0 1px 2px rgba(7,59,82,0.08)">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px"><span style="font-size: 17px; font-weight: 700; color: #073B52">Chuyên đề Hình không gian</span></div>
+        <span style="font-size: 13px; color: #52646F">Mã lớp: <b style="color: #1B2730; letter-spacing: 0.05em">HKG-01</b></span>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; border-top: 1px solid #E3EAEE; padding-top: 12px">
+          <span style="display: flex; flex-direction: column"><b style="font-size: 18px">14</b><span style="font-size: 12px; color: #52646F">học sinh</span></span>
+          <span style="display: flex; flex-direction: column"><b style="font-size: 18px">1</b><span style="font-size: 12px; color: #52646F">bài đang mở</span></span>
+          <span style="display: flex; flex-direction: column"><b style="font-size: 18px">6,4</b><span style="font-size: 12px; color: #52646F">điểm TB</span></span>
+        </div>
+      </a>
+      <a href="GvChiTietLop.dc.html" style="background: #FFFFFF; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; color: #52646F; box-shadow: 0 1px 2px rgba(7,59,82,0.08)">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px"><span style="font-size: 17px; font-weight: 700">HSA K24 (đã kết thúc)</span><span style="font-size: 12px; font-weight: 700; background: #EEF3F6; border-radius: 6px; padding: 3px 8px">Lưu trữ</span></div>
+        <span style="font-size: 13px">Mã lớp: <b style="letter-spacing: 0.05em">HSA-K24</b> · đã khoá đăng ký</span>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; border-top: 1px solid #E3EAEE; padding-top: 12px">
+          <span style="display: flex; flex-direction: column"><b style="font-size: 18px">41</b><span style="font-size: 12px">học sinh</span></span>
+          <span style="display: flex; flex-direction: column"><b style="font-size: 18px">0</b><span style="font-size: 12px">bài đang mở</span></span>
+          <span style="display: flex; flex-direction: column"><b style="font-size: 18px">7,5</b><span style="font-size: 12px">điểm TB</span></span>
+        </div>
+      </a>
+    </div>
+
+    <section style="background: #FFFFFF; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 14px; max-width: 560px; border: 2px dashed #8FB3C7">
+      <h2 style="margin: 0; font-size: 16px; color: #073B52">Tạo lớp mới</h2>
+      <div style="display: flex; gap: 12px; flex-wrap: wrap">
+        <label style="flex: 2 1 220px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Tên lớp<input value="Luyện thi THPT 2027" style="height: 42px; border: 1px solid #C3D2DA; border-radius: 8px; padding: 0 12px; font-size: 14px; font-family: inherit; font-weight: 400"></label>
+        <label style="flex: 1 1 140px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Mã lớp<input value="THPT-27" style="height: 42px; border: 1px solid #C3D2DA; border-radius: 8px; padding: 0 12px; font-size: 14px; font-family: inherit; font-weight: 600; letter-spacing: 0.05em"></label>
+      </div>
+      <label style="display: flex; gap: 10px; align-items: center; font-size: 14px"><input type="checkbox" checked style="width: 18px; height: 18px">Cho học sinh tự đăng ký bằng mã lớp (thầy duyệt)</label>
+      <button style="align-self: flex-start; min-height: 42px; padding: 0 18px; border-radius: 10px; border: none; background: #073B52; color: #FFFFFF; font-size: 14px; font-weight: 600">Tạo lớp</button>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

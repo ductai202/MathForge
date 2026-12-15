@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Thanh tab học sinh</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<nav aria-label="Điều hướng chính" style="width: 390px; height: 70px; box-sizing: border-box; background: #FFFFFF; border-top: 1px solid #D5E0E6; display: flex; padding: 6px 4px 10px; font-family: 'Be Vietnam Pro', system-ui, sans-serif">
+  <a href="HsTrangChu.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0; text-decoration: none; font-size: 11px; color: {{home.color}}; font-weight: {{home.weight}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Trang chủ</a>
+  <a href="HsLichSu.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0; text-decoration: none; font-size: 11px; color: {{hist.color}}; font-weight: {{hist.weight}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Kết quả</a>
+  <a href="HsTaiLieu.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0; text-decoration: none; font-size: 11px; color: {{docs.color}}; font-weight: {{docs.weight}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5"></path></svg>Tài liệu</a>
+  <a href="HsTaiKhoan.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0; text-decoration: none; font-size: 11px; color: {{me.color}}; font-weight: {{me.weight}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1-4 4-6 8-6s7 2 8 6"></path></svg>Tài khoản</a>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["home","hist","docs","me"],"default":"home"},"$preview":{"width":390,"height":70}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const a = this.props.active ?? 'home';
+    const t = (k) => ({ color: a === k ? '#073B52' : '#52646F', weight: a === k ? 700 : 400 });
+    return { home: t('home'), hist: t('hist'), docs: t('docs'), me: t('me') };
+  }
+}
+</script>
+</body>
+</html>

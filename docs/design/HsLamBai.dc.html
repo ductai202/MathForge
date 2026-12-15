@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Làm bài kiểm tra</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F6FB2}a:hover{color:#0B4F6C}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #F4F7F9; font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #1B2730">
+  <header style="background: #073B52; color: #FFFFFF; padding: 14px 16px 12px; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+      <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+        <span style="font-size: 12px; color: #B9D3E0">Kiểm tra · Lớp HSA K25</span>
+        <span style="font-size: 15px; font-weight: 600">Đề số 01 — HSA Toán</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 6px; background: #0B4F6C; border-radius: 999px; padding: 6px 12px; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2 2M9 2h6"></path></svg>
+        52:14
+      </div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px; font-size: 12px; color: #B9D3E0">
+      <span style="font-weight: 600; color: #FFFFFF">Câu 9/50</span>
+      <div style="flex: 1; height: 6px; background: #0B4F6C; border-radius: 3px; overflow: hidden"><div style="width: 34%; height: 100%; background: #6FB3E0"></div></div>
+      <span style="display: flex; align-items: center; gap: 4px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>Đã lưu</span>
+    </div>
+  </header>
+
+  <main style="flex: 1; overflow: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px">
+    <section style="background: #E6EFF4; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px">
+      <span style="font-size: 12px; font-weight: 600; color: #0B4F6C">Đoạn dẫn chung · câu 9–11</span>
+      <p style="margin: 0; font-size: 14px; line-height: 1.55">Mức cường độ âm được tính theo công thức <i>L</i> = 10 log(<i>I</i> / <i>I</i>₀), trong đó <i>I</i> là cường độ âm tại điểm đang xét (W/m²), <i>I</i>₀ là cường độ âm chuẩn.</p>
+    </section>
+
+    <section style="background: #FFFFFF; border-radius: 12px; padding: 16px 14px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 1px 2px rgba(7,59,82,0.08)">
+      <div style="display: flex; align-items: center; justify-content: space-between">
+        <span style="font-size: 13px; font-weight: 700; color: #073B52">Câu 9 · Trắc nghiệm</span>
+        <button style="display: flex; align-items: center; gap: 6px; border: 1px solid {{flagBorder}}; background: {{flagBg}}; color: {{flagColor}}; border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 600; min-height: 32px" onClick="{{toggleFlag}}">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 21V4h11l-2 4 2 4H5"></path></svg>
+          {{flagLabel}}
+        </button>
+      </div>
+      <p style="margin: 0; font-size: 15px; line-height: 1.6">Biết rằng với cường độ âm <i>I</i> = 10⁻⁶ W/m² thì mức cường độ âm <i>L</i> = 60 dB. Các quán bar phải giới hạn mức cường độ âm tối đa là 110 dB. Cường độ âm tối đa cho phép là:</p>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <sc-for list="{{choices}}" as="c" hint-placeholder-count="4">
+          <button style="display: flex; align-items: center; gap: 12px; text-align: left; width: 100%; min-height: 52px; padding: 10px 12px; border-radius: 10px; border: 2px solid {{c.border}}; background: {{c.bg}}; color: #1B2730; font-size: 15px" onClick="{{c.pick}}">
+            <span style="flex: none; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; background: {{c.badgeBg}}; color: {{c.badgeColor}}">{{c.label}}</span>
+            <span>{{c.text}}</span>
+          </button>
+        </sc-for>
+      </div>
+    </section>
+  </main>
+
+  <nav style="background: #FFFFFF; border-top: 1px solid #D5E0E6; padding: 10px 16px 16px; display: flex; align-items: center; gap: 10px">
+    <button style="flex: 1; min-height: 48px; border-radius: 10px; border: 1px solid #C3D2DA; background: #FFFFFF; color: #073B52; font-size: 15px; font-weight: 600">‹ Câu 8</button>
+    <button aria-label="Danh sách câu hỏi" style="width: 48px; height: 48px; border-radius: 10px; border: 1px solid #C3D2DA; background: #FFFFFF; color: #073B52; display: flex; align-items: center; justify-content: center">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"></rect><rect x="14" y="4" width="6" height="6" rx="1"></rect><rect x="4" y="14" width="6" height="6" rx="1"></rect><rect x="14" y="14" width="6" height="6" rx="1"></rect></svg>
+    </button>
+    <button style="flex: 1; min-height: 48px; border-radius: 10px; border: none; background: #1F6FB2; color: #FFFFFF; font-size: 15px; font-weight: 600">Câu 10 ›</button>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { picked: 'C', flagged: false }; }
+  renderVals() {
+    const opts = [['A', '1 W/m²'], ['B', '0,01 W/m²'], ['C', '0,1 W/m²'], ['D', '2 W/m²']];
+    const f = this.state.flagged;
+    return {
+      choices: opts.map(([label, text]) => {
+        const on = this.state.picked === label;
+        return {
+          label, text,
+          border: on ? '#1F6FB2' : '#D5E0E6',
+          bg: on ? '#EAF3FB' : '#FFFFFF',
+          badgeBg: on ? '#1F6FB2' : '#EEF3F6',
+          badgeColor: on ? '#FFFFFF' : '#073B52',
+          pick: () => this.setState({ picked: on ? null : label })
+        };
+      }),
+      flagLabel: f ? 'Đã đánh dấu' : 'Đánh dấu',
+      flagBg: f ? '#FFF4DC' : '#FFFFFF',
+      flagBorder: f ? '#E0B04A' : '#C3D2DA',
+      flagColor: f ? '#6B4300' : '#52646F',
+      toggleFlag: () => this.setState({ flagged: !f })
+    };
+  }
+}
+</script>
+</body>
+</html>

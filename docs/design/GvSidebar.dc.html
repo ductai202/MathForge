@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Menu giáo viên</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<nav aria-label="Menu giáo viên" style="width: 100%; min-height: 900px; box-sizing: border-box; background: #073B52; color: #FFFFFF; padding: 20px 14px; display: flex; flex-direction: column; gap: 2px; font-family: 'Be Vietnam Pro', system-ui, sans-serif">
+  <div style="display: flex; align-items: center; gap: 10px; padding: 0 8px 18px">
+    <img src="assets/logo-ttc.png" alt="" style="width: 36px; height: 36px; object-fit: contain; background: #FFFFFF; border-radius: 8px">
+    <div style="display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 700">Toán Thực Chiến</span><span style="font-size: 11px; color: #B9D3E0">Thầy Long · Giáo viên</span></div>
+  </div>
+  <sc-for list="{{groups}}" as="g" hint-placeholder-count="4">
+    <span style="font-size: 11px; font-weight: 600; color: #8FB3C7; padding: 12px 12px 4px; letter-spacing: 0.04em">{{g.label}}</span>
+    <sc-for list="{{g.items}}" as="it" hint-placeholder-count="3">
+      <a href="{{it.href}}" style="display: block; text-decoration: none; border-radius: 8px; padding: 9px 12px; font-size: 14px; background: {{it.bg}}; color: {{it.color}}; font-weight: {{it.weight}}">{{it.label}}</a>
+    </sc-for>
+  </sc-for>
+  <div style="flex: 1"></div>
+  <a href="Main.dc.html" style="display: block; text-decoration: none; border-radius: 8px; padding: 9px 12px; font-size: 14px; color: #D3E4EC">Đăng xuất</a>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["tongquan","de","nhap","nganhang","lop","giao","diem","link","khach","tailieu","api","caidat"],"default":"de"},"$preview":{"width":240,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const a = this.props.active ?? 'de';
+    const mk = (k, label, href) => ({ label, href, bg: a === k ? '#0B4F6C' : 'transparent', color: a === k ? '#FFFFFF' : '#D3E4EC', weight: a === k ? 600 : 400 });
+    return {
+      groups: [
+        { label: 'CHUNG', items: [mk('tongquan', 'Tổng quan', 'GvTongQuan.dc.html')] },
+        { label: 'NỘI DUNG', items: [mk('de', 'Đề thi', 'GvDanhSachDe.dc.html'), mk('nhap', 'Nhập đề', 'GvNhapDe.dc.html'), mk('nganhang', 'Ngân hàng câu hỏi', 'GvNganHang.dc.html'), mk('tailieu', 'Tài liệu', 'GvTaiLieu.dc.html')] },
+        { label: 'LỚP HỌC', items: [mk('lop', 'Lớp & học sinh', 'GvLopHoc.dc.html'), mk('giao', 'Giao đề', 'GvGiaoDe.dc.html'), mk('diem', 'Bảng điểm', 'GvBangDiem.dc.html')] },
+        { label: 'KHÁCH', items: [mk('link', 'Link khách', 'GvLinkKhach.dc.html'), mk('khach', 'Danh sách khách', 'GvDanhSachKhach.dc.html')] },
+        { label: 'HỆ THỐNG', items: [mk('api', 'Khoá API', 'GvKhoaApi.dc.html'), mk('caidat', 'Cài đặt', 'GvCaiDat.dc.html')] }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

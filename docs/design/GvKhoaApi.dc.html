@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Khoá API</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F6FB2;text-decoration:none}a:hover{color:#0B4F6C}
+button,input{font-family:inherit}
+button{cursor:pointer}
+.t{border-collapse:separate;border-spacing:0;overflow:clip}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+.t td,.t th{padding:12px 14px;border-bottom:1px solid #E3EAEE}
+.t thead th{font-size:12px;color:#52646F;font-weight:600;border-bottom:1px solid #D5E0E6}
+</style>
+</helmet>
+<div style="min-height: 860px; display: flex; flex-wrap: wrap; background: #F4F7F9; font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #1B2730">
+  <div style="flex: 1 1 220px; max-width: 240px; background: #073B52; display: flex"><dc-import name="GvSidebar" active="api" hint-size="100%,860px"></dc-import></div>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px; display: flex; flex-direction: column; gap: 18px; box-sizing: border-box">
+    <div style="display: flex; flex-direction: column; gap: 4px"><h1 style="margin: 0; font-size: 26px; color: #073B52">Khoá API</h1><span style="font-size: 14px; color: #52646F">Cho công cụ <code>ttc push</code> trên máy thầy hoặc AI đẩy đề lên. Đề đẩy lên luôn vào nháp.</span></div>
+
+    <section style="background: #FFFFFF; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; font-size: 16px; color: #073B52">Tạo khoá mới</h2>
+      <div style="display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap">
+        <label style="flex: 1 1 280px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600">Tên gợi nhớ<input value="Laptop ở nhà" style="height: 42px; border: 1px solid #C3D2DA; border-radius: 8px; padding: 0 12px; font-size: 14px; font-weight: 400"></label>
+        <button onClick="{{create}}" style="min-height: 42px; padding: 0 18px; border-radius: 10px; border: none; background: #1F6FB2; color: #FFFFFF; font-size: 14px; font-weight: 600">Tạo khoá</button>
+      </div>
+      <sc-if value="{{shown}}" hint-placeholder-val="{{ true }}">
+        <div style="background: #FFF4DC; border: 1px solid #F0D49A; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+          <b style="font-size: 14px; color: #4A3A1A">Sao chép khoá ngay. Khoá chỉ hiện một lần này.</b>
+          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap">
+            <code style="flex: 1; min-width: 260px; background: #FFFFFF; border-radius: 8px; padding: 10px 12px; font-size: 14px; font-family: ui-monospace, Consolas, monospace; color: #073B52; word-break: break-all">ttc_9fK2mQ7xLwP4tR8vB1nZ6cH3sY5dJ0aE</code>
+            <button style="min-height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #C3D2DA; background: #FFFFFF; color: #073B52; font-size: 13px; font-weight: 600">Sao chép</button>
+          </div>
+          <code style="font-size: 13px; font-family: ui-monospace, Consolas, monospace; color: #33454F">ttc push bundle-out/ --key ttc_9fK2…</code>
+        </div>
+      </sc-if>
+    </section>
+
+    <div style="overflow-x: auto; background: #FFFFFF; border-radius: 12px">
+      <table class="t" style="width: 100%; min-width: 700px; font-size: 14px; text-align: left">
+        <thead><tr>
+          <th scope="col" style="width: 26%">Tên</th>
+          <th scope="col" style="width: 20%">Khoá</th>
+          <th scope="col" style="width: 18%">Tạo lúc</th>
+          <th scope="col" style="width: 20%">Dùng lần cuối</th>
+          <th scope="col" style="width: 16%">Thao tác</th>
+        </tr></thead>
+        <tbody>
+          <tr><th scope="row" style="font-weight: 600">Laptop ở nhà</th><td><code style="font-family: ui-monospace, Consolas, monospace">ttc_9fK2…</code></td><td style="color: #52646F">16/12/2026</td><td style="color: #52646F">Chưa dùng</td><td><a href="#" style="font-size: 13px; color: #A3341F">Thu hồi</a></td></tr>
+          <tr><th scope="row" style="font-weight: 600">AI local (máy bàn)</th><td><code style="font-family: ui-monospace, Consolas, monospace">ttc_Qa71…</code></td><td style="color: #52646F">02/12/2026</td><td>Hôm qua · đẩy 2 đề</td><td><a href="#" style="font-size: 13px; color: #A3341F">Thu hồi</a></td></tr>
+          <tr><th scope="row" style="font-weight: 600; color: #52646F">Máy cũ</th><td><code style="font-family: ui-monospace, Consolas, monospace; color: #52646F">ttc_x3Lp…</code></td><td style="color: #52646F">10/10/2026</td><td style="color: #52646F">—</td><td><span style="font-size: 12px; font-weight: 700; color: #52646F; background: #EEF3F6; border-radius: 6px; padding: 3px 8px">Đã thu hồi</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { shown: true }; }
+  renderVals() {
+    return { shown: this.state.shown, create: () => this.setState({ shown: true }) };
+  }
+}
+</script>
+</body>
+</html>

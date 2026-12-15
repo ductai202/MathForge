@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Tài khoản</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F6FB2;text-decoration:none}a:hover{color:#0B4F6C}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #F4F7F9; font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #1B2730">
+  <header style="background: #073B52; color: #FFFFFF; padding: 28px 16px 22px; display: flex; align-items: center; gap: 14px">
+    <span style="width: 64px; height: 64px; border-radius: 50%; background: #FFFFFF; color: #073B52; font-size: 22px; font-weight: 800; display: flex; align-items: center; justify-content: center">MA</span>
+    <div style="display: flex; flex-direction: column; gap: 3px">
+      <h1 style="margin: 0; font-size: 19px; font-weight: 800">Nguyễn Minh Anh</h1>
+      <span style="font-size: 13px; color: #B9D3E0">0912 345 678 · Mã HS: TTC-0142</span>
+    </div>
+  </header>
+  <main style="flex: 1; overflow: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 14px">
+    <section style="background: #FFFFFF; border-radius: 12px; padding: 4px 14px">
+      <span style="display: block; font-size: 12px; font-weight: 700; color: #52646F; padding: 10px 0 4px">LỚP ĐANG HỌC</span>
+      <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #E3EAEE"><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">Luyện thi HSA K25</span><span style="font-size: 12px; color: #52646F">Thầy Long · 38 học sinh</span></span><span style="font-size: 12px; font-weight: 700; color: #1E6B45; background: #E3F2EA; border-radius: 6px; padding: 3px 8px">Đang học</span></div>
+      <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0"><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">Chuyên đề Hình không gian</span><span style="font-size: 12px; color: #52646F">Thầy Long</span></span><span style="font-size: 12px; font-weight: 700; color: #6B4300; background: #FFF4DC; border-radius: 6px; padding: 3px 8px">Chờ duyệt</span></div>
+    </section>
+    <section style="background: #FFFFFF; border-radius: 12px; padding: 0 14px; display: flex; flex-direction: column">
+      <a href="#" style="display: flex; justify-content: space-between; align-items: center; min-height: 52px; border-bottom: 1px solid #E3EAEE; color: #1B2730; font-size: 14px">Thông tin cá nhân<span style="color: #52646F">›</span></a>
+      <a href="DoiMatKhau.dc.html" style="display: flex; justify-content: space-between; align-items: center; min-height: 52px; border-bottom: 1px solid #E3EAEE; color: #1B2730; font-size: 14px">Đổi mật khẩu<span style="color: #52646F">›</span></a>
+      <a href="DangKy.dc.html" style="display: flex; justify-content: space-between; align-items: center; min-height: 52px; border-bottom: 1px solid #E3EAEE; color: #1B2730; font-size: 14px">Tham gia lớp khác bằng mã<span style="color: #52646F">›</span></a>
+      <a href="#" style="display: flex; justify-content: space-between; align-items: center; min-height: 52px; color: #1B2730; font-size: 14px">Liên hệ thầy (Zalo)<span style="color: #52646F">›</span></a>
+    </section>
+    <a href="Main.dc.html" style="display: flex; align-items: center; justify-content: center; min-height: 50px; border-radius: 12px; background: #FFFFFF; border: 1px solid #C3D2DA; color: #A3341F; font-size: 15px; font-weight: 700">Đăng xuất</a>
+  </main>
+  <dc-import name="HsTabBar" active="me" hint-size="390px,70px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

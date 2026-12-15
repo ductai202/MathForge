@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Danh sách khách</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F6FB2;text-decoration:none}a:hover{color:#0B4F6C}
+button,input,select{font-family:inherit}
+button{cursor:pointer}
+.t{border-collapse:separate;border-spacing:0;overflow:clip}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+.t td,.t th{padding:12px 14px;border-bottom:1px solid #E3EAEE}
+.t thead th{font-size:12px;color:#52646F;font-weight:600;border-bottom:1px solid #D5E0E6}
+</style>
+</helmet>
+<div style="min-height: 860px; display: flex; flex-wrap: wrap; background: #F4F7F9; font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #1B2730">
+  <div style="flex: 1 1 220px; max-width: 240px; background: #073B52; display: flex"><dc-import name="GvSidebar" active="khach" hint-size="100%,860px"></dc-import></div>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px; display: flex; flex-direction: column; gap: 18px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+      <div style="display: flex; flex-direction: column; gap: 4px"><h1 style="margin: 0; font-size: 26px; color: #073B52">Danh sách khách</h1><span style="font-size: 14px; color: #52646F">Người đã làm đề qua link khách · 189 người</span></div>
+      <button style="min-height: 42px; padding: 0 16px; border-radius: 10px; border: none; background: #1E6B45; color: #FFFFFF; font-size: 14px; font-weight: 600">Xuất Excel</button>
+    </div>
+
+    <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center">
+      <label style="display: flex; align-items: center; gap: 8px; height: 40px; width: 280px; max-width: 100%; border: 1px solid #C3D2DA; border-radius: 10px; padding: 0 12px; background: #FFFFFF; box-sizing: border-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#52646F" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg><input aria-label="Tìm theo tên hoặc số điện thoại" placeholder="Tên hoặc số điện thoại" style="border: none; outline: none; font-size: 14px; flex: 1; min-width: 0"></label>
+      <select aria-label="Lọc theo link" style="height: 40px; border: 1px solid #C3D2DA; border-radius: 10px; padding: 0 10px; font-size: 14px; background: #FFFFFF"><option>Tất cả link</option></select>
+      <button style="min-height: 36px; padding: 0 12px; border-radius: 999px; border: none; background: #073B52; color: #FFFFFF; font-size: 13px; font-weight: 600">Tất cả</button>
+      <button style="min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid #C3D2DA; background: #FFFFFF; font-size: 13px">Muốn tư vấn (12)</button>
+      <button style="min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid #C3D2DA; background: #FFFFFF; font-size: 13px">Chưa liên hệ (9)</button>
+    </div>
+
+    <div style="overflow-x: auto; background: #FFFFFF; border-radius: 12px">
+      <table class="t" style="width: 100%; min-width: 860px; font-size: 14px; text-align: left">
+        <thead><tr>
+          <th scope="col" style="width: 20%">Họ tên</th>
+          <th scope="col" style="width: 15%">Số điện thoại</th>
+          <th scope="col" style="width: 17%">Trường · lớp</th>
+          <th scope="col" style="width: 10%; text-align: right">Điểm</th>
+          <th scope="col" style="width: 14%">Làm lúc</th>
+          <th scope="col" style="width: 24%">Trạng thái</th>
+        </tr></thead>
+        <tbody>
+          <tr><th scope="row" style="font-weight: 600"><a href="KhachKetQua.dc.html">Trần Gia Bảo</a></th><td>0987 654 321</td><td style="color: #52646F">THPT Kim Liên · 12</td><td style="text-align: right; font-weight: 700">31</td><td style="color: #52646F">14/12 21:05</td><td><span style="font-size: 12px; font-weight: 700; color: #A3341F; background: #FBE7E1; border-radius: 6px; padding: 3px 8px">Muốn tư vấn</span> <a href="#" style="font-size: 13px; margin-left: 6px">Đánh dấu đã gọi</a></td></tr>
+          <tr><th scope="row" style="font-weight: 600"><a href="KhachKetQua.dc.html">Ngô Thảo Vy</a></th><td>0936 112 470</td><td style="color: #52646F">THPT Yên Hoà · 11</td><td style="text-align: right; font-weight: 700">27</td><td style="color: #52646F">14/12 19:22</td><td><span style="font-size: 12px; font-weight: 700; color: #6B4300; background: #FFF4DC; border-radius: 6px; padding: 3px 8px">Chưa liên hệ</span></td></tr>
+          <tr><th scope="row" style="font-weight: 600"><a href="KhachKetQua.dc.html">Lý Minh Khôi</a></th><td>0915 803 226</td><td style="color: #52646F">THPT Lê Quý Đôn · 12</td><td style="text-align: right; font-weight: 700">40</td><td style="color: #52646F">13/12 22:10</td><td><span style="font-size: 12px; font-weight: 700; color: #1E6B45; background: #E3F2EA; border-radius: 6px; padding: 3px 8px">Đã gọi · đăng ký lớp</span></td></tr>
+          <tr><th scope="row" style="font-weight: 600"><a href="KhachKetQua.dc.html">Hoàng Anh Thư</a></th><td>0978 240 915</td><td style="color: #52646F">THPT Phan Đình Phùng · 12</td><td style="text-align: right; font-weight: 700">22</td><td style="color: #52646F">12/12 20:31</td><td><span style="font-size: 12px; font-weight: 700; color: #52646F; background: #EEF3F6; border-radius: 6px; padding: 3px 8px">Đã gọi · chưa chốt</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <span style="font-size: 12px; color: #52646F">Số điện thoại chỉ thầy xem được. Khách đồng ý cho liên hệ khi bắt đầu làm bài.</span>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

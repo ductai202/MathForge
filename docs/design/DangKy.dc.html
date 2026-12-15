@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Đăng ký</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F6FB2;text-decoration:none}a:hover{color:#0B4F6C}
+input,select{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 16px 24px 24px; display: flex; flex-direction: column; gap: 14px; background: #FFFFFF; font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #1B2730">
+  <a href="Main.dc.html" aria-label="Quay lại đăng nhập" style="width: 44px; height: 44px; margin-left: -12px; display: flex; align-items: center; justify-content: center; color: #073B52"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+  <div style="display: flex; flex-direction: column; gap: 4px">
+    <h1 style="margin: 0; font-size: 24px; font-weight: 800; color: #073B52">Đăng ký vào lớp</h1>
+    <span style="font-size: 14px; color: #52646F; line-height: 1.5">Thầy sẽ duyệt trước khi bạn làm bài. Đã được thầy cấp tài khoản thì <a href="Main.dc.html" style="font-weight: 600">đăng nhập</a>.</span>
+  </div>
+
+  <form style="display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; flex-direction: column; gap: 5px">
+      <label for="code" style="font-size: 13px; font-weight: 600">Mã lớp</label>
+      <input id="code" value="HSA-K25" style="height: 46px; border-radius: 10px; border: 2px solid #1E6B45; padding: 0 13px; font-size: 15px; letter-spacing: 0.06em; font-weight: 600; color: #1B2730">
+      <span style="font-size: 12px; color: #1E6B45; font-weight: 600">✓ Lớp Luyện thi HSA K25 · Thầy Long</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 5px">
+      <label for="n" style="font-size: 13px; font-weight: 600">Họ và tên</label>
+      <input id="n" value="Nguyễn Minh Anh" style="height: 46px; border-radius: 10px; border: 1px solid #C3D2DA; padding: 0 14px; font-size: 15px; color: #1B2730">
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 5px">
+      <label for="ph" style="font-size: 13px; font-weight: 600">Số điện thoại (dùng để đăng nhập)</label>
+      <input id="ph" type="tel" value="0912 345 678" style="height: 46px; border-radius: 10px; border: 1px solid #C3D2DA; padding: 0 14px; font-size: 15px; color: #1B2730">
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <div style="display: flex; flex-direction: column; gap: 5px">
+        <label for="g" style="font-size: 13px; font-weight: 600">Lớp</label>
+        <select id="g" style="height: 46px; border-radius: 10px; border: 1px solid #C3D2DA; padding: 0 10px; font-size: 15px; background: #FFFFFF; color: #1B2730"><option>12</option><option>11</option><option>10</option></select>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 5px">
+        <label for="s" style="font-size: 13px; font-weight: 600">Trường</label>
+        <input id="s" value="THPT Kim Liên" style="height: 46px; border-radius: 10px; border: 1px solid #C3D2DA; padding: 0 12px; font-size: 15px; color: #1B2730">
+      </div>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 5px">
+      <label for="pw" style="font-size: 13px; font-weight: 600">Mật khẩu</label>
+      <input id="pw" type="password" value="abcdefgh" style="height: 46px; border-radius: 10px; border: 1px solid #C3D2DA; padding: 0 14px; font-size: 15px; color: #1B2730">
+      <span style="font-size: 12px; color: #52646F">Tối thiểu 8 ký tự</span>
+    </div>
+  </form>
+
+  <div style="flex: 1"></div>
+  <a href="ChoDuyet.dc.html" style="display: flex; align-items: center; justify-content: center; min-height: 52px; border-radius: 12px; background: #1F6FB2; color: #FFFFFF; font-size: 16px; font-weight: 700">Gửi yêu cầu vào lớp</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

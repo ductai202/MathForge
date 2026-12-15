@@ -14,6 +14,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-16-toan-thuc-chien-design.md`
 
+**Design:** `docs/design/` (đọc `docs/design/README.md` trước). Mọi màn của `apps/web` làm theo file `*.dc.html` tương ứng.
+
 ## Global Constraints
 
 - Ngôn ngữ: TypeScript `strict: true` ở mọi package; ESM; Node ≥ 22 cho CLI và script.
@@ -29,6 +31,7 @@
 - Đề nhập qua API hoặc web luôn có `status = "draft"`.
 - Mọi lỗi API trả về dạng `{ "error": "<snake_case_code>", ... }`.
 - Toàn bộ giao diện bằng tiếng Việt.
+- Giao diện làm theo `docs/design/`: bố cục, token màu, font Be Vietnam Pro, nội dung chữ và luồng chuyển màn đúng như file `*.dc.html` của màn đó. Muốn làm khác thì sửa file thiết kế trước.
 - Cron đánh thức DB: `"*/4 11-15 * * *"` (tức 18h–23h giờ Việt Nam).
 
 ## Review Focus
@@ -57,7 +60,7 @@ apps/api/src/routes/{auth,api-keys,assets,exams,format}.ts · src/cron.ts
 apps/api/scripts/create-teacher.ts · drizzle.config.ts · drizzle/ · wrangler.jsonc
 apps/api/test/{helpers.ts,*.test.ts}
 apps/web/src/{main,router}.tsx · src/lib/{api,zip-bundle}.ts
-apps/web/src/components/{RichText,RichContent,QuestionView}.tsx
+apps/web/src/styles/tokens.css · apps/web/src/components/{RichText,RichContent,QuestionView,TeacherSidebar}.tsx
 apps/web/src/pages/{Login,teacher/Layout,teacher/Exams,teacher/ExamPreview,teacher/Import,teacher/ApiKeys}.tsx
 docs/runbook.md
 ```
@@ -474,7 +477,9 @@ docs/runbook.md
 ### Task 14: Khung web, đăng nhập, hiển thị nội dung
 
 **Files:**
-- Create: `apps/web/{package.json,vite.config.ts,index.html,tsconfig.json}`, `apps/web/src/{main,router}.tsx`, `apps/web/src/lib/api.ts`, `apps/web/src/components/{RichText,RichContent,QuestionView}.tsx`, `apps/web/src/pages/Login.tsx`, `apps/web/src/pages/teacher/Layout.tsx`, `apps/web/test/{RichContent,QuestionView}.test.tsx`
+- Create: `apps/web/{package.json,vite.config.ts,index.html,tsconfig.json}`, `apps/web/src/{main,router}.tsx`, `apps/web/src/styles/tokens.css`, `apps/web/public/logo-ttc.png` (chép từ `docs/design/assets/`), `apps/web/src/lib/api.ts`, `apps/web/src/components/{RichText,RichContent,QuestionView,TeacherSidebar}.tsx`, `apps/web/src/pages/Login.tsx`, `apps/web/src/pages/teacher/Layout.tsx`, `apps/web/test/{RichContent,QuestionView}.test.tsx`
+
+**Design:** `docs/design/Main.dc.html` (đăng nhập), `docs/design/GvSidebar.dc.html` (menu trái của layout giáo viên), `docs/design/GvXemTruoc.dc.html` (cách hiện câu hỏi, phương án, nhãn "Cần kiểm tra").
 
 **Interfaces:**
 - Consumes: `parseInlineMarkup`, `KATEX_MACROS`, `Block`, `QuestionInput`.
@@ -483,6 +488,8 @@ docs/runbook.md
   - `<RichText text={string} />`: dựng từ `parseInlineMarkup`, công thức render bằng `katex.renderToString(v, {displayMode, macros: KATEX_MACROS, throwOnError: false})`.
   - `<RichContent blocks={Block[]} assetBase="/api/v1/assets/" />`: block `image` có `src` dạng `asset:<id>` thì dùng `${assetBase}<id>`, kèm `loading="lazy"`. Block `table` render ra `<table>` có `colSpan` và `rowSpan`.
   - `<QuestionView q={QuestionInput} group?={Block[]} showAnswer={boolean} />`: phương án đánh nhãn A–D, ý đúng/sai đánh nhãn a–d. Khi `showAnswer` thì tô xanh đáp án đúng. Câu có tag `can-kiem-tra` hiện nhãn cảnh báo màu vàng "Cần kiểm tra".
+  - `tokens.css`: khai báo token trong `docs/design/README.md` thành biến Tailwind 4 (`@theme`: `--color-navy: #073B52`, `--color-blue: #1F6FB2`, `--color-bg: #F4F7F9`, `--color-ink: #1B2730`, `--color-muted: #52646F`, `--color-line: #D5E0E6`, `--color-ok: #1E6B45`, `--color-bad: #A3341F`, `--color-warn-bg: #FFF4DC`, `--font-sans: 'Be Vietnam Pro'`). Component dùng token, không viết mã màu rời.
+  - `<TeacherSidebar active={string} />`: theo `GvSidebar.dc.html`. Ở P1 chỉ hiện Đề thi, Nhập đề, Khoá API, Đăng xuất.
   - Các route: `/login`, `/teacher` (layout có bảo vệ, nếu `GET /auth/me` trả 401 thì chuyển sang `/login`).
 - Dev: dùng `vite` với proxy `/api` tới `http://localhost:8787` (`wrangler dev`).
 
@@ -493,9 +500,10 @@ docs/runbook.md
   - Bảng có `colSpan 2` render ra `td[colspan="2"]`.
   - `QuestionView` của câu mcq có `showAnswer` thì phương án đúng có `data-correct="true"`. Câu có tag `can-kiem-tra` hiện chữ "Cần kiểm tra".
 - [ ] **Step 2:** Chạy `pnpm --filter @ttc/web test`. Kết quả mong đợi: FAIL.
-- [ ] **Step 3:** Viết code. Màn hình đăng nhập gồm ô "Tên đăng nhập", ô "Mật khẩu", nút "Đăng nhập". Lỗi 401 thì hiện "Sai tên đăng nhập hoặc mật khẩu".
+- [ ] **Step 3:** Viết code. Màn đăng nhập dựng theo `Main.dc.html`: logo, ô "Số điện thoại hoặc mã học sinh" (giáo viên nhập tên đăng nhập vào ô này), ô "Mật khẩu" có nút hiện/ẩn, nút "Đăng nhập". Lỗi 401 thì hiện "Sai tên đăng nhập hoặc mật khẩu". Link "Đăng ký" và "Quên mật khẩu" để ẩn tới P2.
 - [ ] **Step 4:** Chạy test. Kết quả mong đợi: PASS. Chạy `pnpm --filter @ttc/web build`. Kết quả mong đợi: build thành công.
-- [ ] **Step 5:** Commit `feat(web): shell, login, rich content renderer`.
+- [ ] **Step 5:** So với thiết kế: mở `/login` ở khung 390×844 và `/teacher` ở khung 1280, đặt cạnh `Main.dc.html` và `GvSidebar.dc.html`. Bố cục, màu, chữ phải khớp.
+- [ ] **Step 6:** Commit `feat(web): shell, login, rich content renderer`.
 
 ---
 
@@ -504,8 +512,10 @@ docs/runbook.md
 **Files:**
 - Create: `apps/web/src/lib/zip-bundle.ts`, `apps/web/src/pages/teacher/{Exams,ExamPreview,Import,ApiKeys}.tsx`, `apps/web/test/zip-bundle.test.ts`
 
+**Design:** `/teacher/exams` theo `docs/design/GvDanhSachDe.dc.html`, `/teacher/exams/:id` theo `GvXemTruoc.dc.html`, `/teacher/import` theo `GvNhapDe.dc.html`, `/teacher/api-keys` theo `GvKhoaApi.dc.html`. Mỗi trang dùng `TeacherSidebar` với `active` tương ứng.
+
 **Interfaces:**
-- Consumes: `uploadBundle`, `validateBundle`, `api`, `QuestionView`.
+- Consumes: `uploadBundle`, `validateBundle`, `api`, `QuestionView`, `TeacherSidebar`.
 - Produces:
   - `readBundleZip(file: Blob): Promise<{bundles: {bundle: ExamBundle; files: Map<string, Blob>}[]; errors: {name: string; issues: {path: string; message: string}[]}[]}>`
     - Giải nén bằng `fflate.unzipSync`.
@@ -522,8 +532,8 @@ docs/runbook.md
   - `bundles.length === 1`, `files.has("images/a.webp")`;
   - `errors[0].name === "de02"` và có issue với `path` là `"exam.title"`.
 - [ ] **Step 2:** Chạy test. Kết quả mong đợi: FAIL.
-- [ ] **Step 3:** Viết `zip-bundle.ts` và 4 trang trên.
-- [ ] **Step 4:** Chạy test. Kết quả mong đợi: PASS. Kiểm tra thủ công bằng `wrangler dev` và `vite`: tạo giáo viên bằng `create-teacher` trên DB local, đăng nhập, nhập zip từ `bundle-out` của Task 7, xem trước, sửa một đáp án rồi xuất bản.
+- [ ] **Step 3:** Viết `zip-bundle.ts` và 4 trang trên, mỗi trang dựng theo file thiết kế của nó.
+- [ ] **Step 4:** Chạy test. Kết quả mong đợi: PASS. Kiểm tra thủ công bằng `wrangler dev` và `vite`: tạo giáo viên bằng `create-teacher` trên DB local, đăng nhập, nhập zip từ `bundle-out` của Task 7, xem trước, sửa một đáp án rồi xuất bản. Đặt từng trang cạnh file thiết kế ở khung 1280 để so: bố cục, màu, chữ phải khớp.
 - [ ] **Step 5:** Commit `feat(web): teacher exams, preview, import, api keys`.
 
 ---
@@ -570,4 +580,4 @@ docs/runbook.md
 
 ## Sau P1
 
-Các plan tiếp theo được viết sau khi P1 chạy ổn trên hệ thống thật: **P2** học sinh và làm bài, **P3** khách và phễu, **P4** thống kê và tài liệu (xem spec §12). Từ P2 trở đi sẽ dùng `gradeQuestion` (Task 3), `QuestionView` (Task 14) và bảng `exams`/`questions` (Task 8).
+Các plan tiếp theo được viết sau khi P1 chạy ổn trên hệ thống thật: **P2** học sinh và làm bài, **P3** khách và phễu, **P4** thống kê và tài liệu (xem spec §12). Từ P2 trở đi sẽ dùng `gradeQuestion` (Task 3), `QuestionView` (Task 14) và bảng `exams`/`questions` (Task 8). Mỗi plan sau liệt kê màn của giai đoạn đó theo bảng trong `docs/design/README.md` và dựng đúng theo file thiết kế.

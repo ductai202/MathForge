@@ -2,7 +2,7 @@
 
 Hệ thống luyện đề và kiểm tra môn Toán của **Toán Thực Chiến**. Giáo viên dùng nó để đăng đề và tài liệu, học sinh dùng để ôn tập và thi thử. Khách có thể làm đề test hoặc đề quảng cáo để được tư vấn học.
 
-> **Trạng thái:** mới xong giai đoạn lên kế hoạch, chưa có code. Xem [tài liệu thiết kế](docs/superpowers/specs/2026-12-16-toan-thuc-chien-design.md) và [plan giai đoạn 1](docs/superpowers/plans/2026-12-16-ttc-p1-nen-tang-va-nhap-de.md).
+> **Trạng thái:** mới xong giai đoạn lên kế hoạch, chưa có code. Xem [tài liệu thiết kế](docs/superpowers/specs/2026-12-16-toan-thuc-chien-design.md), [plan giai đoạn 1](docs/superpowers/plans/2026-12-16-ttc-p1-nen-tang-va-nhap-de.md) và [thiết kế giao diện](docs/design/README.md) (33 màn; code frontend phải làm theo).
 
 ## Tính năng chính
 

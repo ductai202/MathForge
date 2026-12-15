@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Quên mật khẩu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F6FB2;text-decoration:none}a:hover{color:#0B4F6C}
+input{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 16px 24px 28px; display: flex; flex-direction: column; gap: 18px; background: #FFFFFF; font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #1B2730">
+  <a href="Main.dc.html" aria-label="Quay lại đăng nhập" style="width: 44px; height: 44px; margin-left: -12px; display: flex; align-items: center; justify-content: center; color: #073B52"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <h1 style="margin: 0; font-size: 24px; font-weight: 800; color: #073B52">Quên mật khẩu</h1>
+    <span style="font-size: 14px; color: #52646F; line-height: 1.55">Hệ thống chưa gửi mã qua SMS. Bạn gửi yêu cầu, thầy sẽ đặt lại mật khẩu tạm và báo cho bạn.</span>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <label for="ph" style="font-size: 13px; font-weight: 600">Số điện thoại đã đăng ký</label>
+    <input id="ph" type="tel" value="0912 345 678" style="height: 48px; border-radius: 10px; border: 2px solid #1F6FB2; padding: 0 13px; font-size: 15px; color: #1B2730">
+  </div>
+  <a href="#" style="display: flex; align-items: center; justify-content: center; min-height: 52px; border-radius: 12px; background: #1F6FB2; color: #FFFFFF; font-size: 16px; font-weight: 700">Gửi yêu cầu cho thầy</a>
+
+  <div style="background: #E3F2EA; border-radius: 12px; padding: 14px; display: flex; gap: 12px; font-size: 14px; line-height: 1.5; color: #1B3A2A">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1E6B45" stroke-width="2.4" aria-hidden="true" style="flex: none; margin-top: 1px"><path d="M5 12l5 5L20 7"></path></svg>
+    <span><b>Đã gửi.</b> Khi thầy đặt lại, bạn đăng nhập bằng mật khẩu tạm và sẽ được yêu cầu đổi ngay.</span>
+  </div>
+
+  <div style="flex: 1"></div>
+  <span style="font-size: 13px; color: #52646F; text-align: center">Cần gấp? <a href="#" style="font-weight: 600">Nhắn thầy qua Zalo</a></span>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Quản lý tài liệu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F6FB2;text-decoration:none}a:hover{color:#0B4F6C}
+button,input,select{font-family:inherit}
+button{cursor:pointer}
+.t{border-collapse:separate;border-spacing:0;overflow:clip}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+.t td,.t th{padding:12px 14px;border-bottom:1px solid #E3EAEE}
+.t thead th{font-size:12px;color:#52646F;font-weight:600;border-bottom:1px solid #D5E0E6}
+</style>
+</helmet>
+<div style="min-height: 860px; display: flex; flex-wrap: wrap; background: #F4F7F9; font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #1B2730">
+  <div style="flex: 1 1 220px; max-width: 240px; background: #073B52; display: flex"><dc-import name="GvSidebar" active="tailieu" hint-size="100%,860px"></dc-import></div>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px; display: flex; flex-direction: column; gap: 18px; box-sizing: border-box">
+    <div style="display: flex; flex-direction: column; gap: 4px"><h1 style="margin: 0; font-size: 26px; color: #073B52">Tài liệu</h1><span style="font-size: 14px; color: #52646F">PDF và video cho học sinh · đã dùng 312 MB / 10 GB</span></div>
+
+    <section style="border: 2px dashed #8FB3C7; background: #FFFFFF; border-radius: 14px; padding: 22px; display: flex; gap: 18px; align-items: center; flex-wrap: wrap">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#1F6FB2" stroke-width="1.6" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"></path></svg>
+      <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 4px"><b style="font-size: 15px">Kéo thả file PDF vào đây</b><span style="font-size: 13px; color: #52646F">Tối đa 50 MB mỗi file · hoặc dán link YouTube</span></div>
+      <button style="min-height: 42px; padding: 0 16px; border-radius: 10px; border: none; background: #1F6FB2; color: #FFFFFF; font-size: 14px; font-weight: 600">Chọn file</button>
+      <button style="min-height: 42px; padding: 0 16px; border-radius: 10px; border: 1px solid #C3D2DA; background: #FFFFFF; color: #073B52; font-size: 14px; font-weight: 600">+ Link video</button>
+    </section>
+
+    <div style="overflow-x: auto; background: #FFFFFF; border-radius: 12px">
+      <table class="t" style="width: 100%; min-width: 820px; font-size: 14px; text-align: left">
+        <thead><tr>
+          <th scope="col" style="width: 32%">Tài liệu</th>
+          <th scope="col" style="width: 14%">Nhóm</th>
+          <th scope="col" style="width: 22%">Ai xem được</th>
+          <th scope="col" style="width: 12%; text-align: right">Lượt tải</th>
+          <th scope="col" style="width: 20%">Thao tác</th>
+        </tr></thead>
+        <tbody>
+          <tr><th scope="row" style="font-weight: 600">Tổng hợp công thức mũ – logarit <span style="display: block; font-size: 12px; color: #52646F; font-weight: 400">PDF · 1,2 MB · 14/12</span></th><td>Công thức</td><td>Lớp HSA K25</td><td style="text-align: right">31</td><td><a href="#" style="font-size: 13px">Sửa</a> · <a href="#" style="font-size: 13px; color: #A3341F">Xoá</a></td></tr>
+          <tr><th scope="row" style="font-weight: 600">Chữa đề minh họa HSA 2026 <span style="display: block; font-size: 12px; color: #52646F; font-weight: 400">PDF · 6,8 MB · 12/12</span></th><td>Đề + đáp án</td><td>Lớp HSA K25</td><td style="text-align: right">27</td><td><a href="#" style="font-size: 13px">Sửa</a> · <a href="#" style="font-size: 13px; color: #A3341F">Xoá</a></td></tr>
+          <tr><th scope="row" style="font-weight: 600">Bài giảng: Thể tích khối chóp <span style="display: block; font-size: 12px; color: #52646F; font-weight: 400">YouTube · 32 phút · 02/12</span></th><td>Lý thuyết</td><td>Công khai (cả khách)</td><td style="text-align: right">—</td><td><a href="#" style="font-size: 13px">Sửa</a> · <a href="#" style="font-size: 13px; color: #A3341F">Xoá</a></td></tr>
+          <tr><th scope="row" style="font-weight: 600">Lý thuyết xác suất có điều kiện <span style="display: block; font-size: 12px; color: #52646F; font-weight: 400">PDF · 2,1 MB · 28/11</span></th><td>Lý thuyết</td><td>Mọi học sinh</td><td style="text-align: right">46</td><td><a href="#" style="font-size: 13px">Sửa</a> · <a href="#" style="font-size: 13px; color: #A3341F">Xoá</a></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
