@@ -3,6 +3,7 @@ import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { convertProject } from "./dethi/project";
+import { pushBundles } from "./push";
 
 /** Mỗi lệnh đăng ký vào chương trình bằng một hàm `registerXxx(program)`. Thêm lệnh mới: viết hàm rồi thêm vào `REGISTRARS`. */
 export function registerConvert(program: Command): void {
@@ -27,7 +28,25 @@ export function registerConvert(program: Command): void {
     });
 }
 
-export const REGISTRARS: Array<(program: Command) => void> = [registerConvert];
+export function registerPush(program: Command): void {
+  program
+    .command("push")
+    .description("Đẩy các bundle (thư mục có exam.json, hoặc thư mục cha như bundle-out) lên site; đề luôn vào trạng thái nháp")
+    .argument("<bundleDir...>", "thư mục bundle hoặc thư mục chứa nhiều bundle")
+    .requiredOption("--api <url>", "địa chỉ site, ví dụ https://toanthucchien.vn hoặc http://localhost:8787")
+    .option("--key <key>", "khoá API (hoặc đặt biến môi trường TTC_API_KEY)")
+    .option("--replace", "ghi đè đề nháp cùng mã")
+    .action(async (dirs: string[], opts: { api: string; key?: string; replace?: boolean }) => {
+      const apiKey = opts.key ?? process.env.TTC_API_KEY;
+      if (!apiKey) throw new Error("Thiếu khoá API: dùng --key hoặc biến môi trường TTC_API_KEY");
+      const results = await pushBundles(dirs, { apiUrl: opts.api, apiKey, replace: opts.replace, log: (l) => console.log(l) });
+      const ok = results.filter((r) => r.ok).length;
+      console.log(`Xong: ${ok}/${results.length} đề đã đẩy lên.`);
+      if (ok < results.length || results.length === 0) process.exitCode = 1;
+    });
+}
+
+export const REGISTRARS: Array<(program: Command) => void> = [registerConvert, registerPush];
 
 export function buildProgram(): Command {
   const program = new Command();
