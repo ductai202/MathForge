@@ -33,7 +33,7 @@ describe("Login page", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/teacher"));
     const call = api.to("POST", "/auth/login")[0]!;
     expect(call.body).toEqual({ username: "thaylong", password: "matkhau123" });
-    expect(await screen.findByText("Chào Thầy Long")).toBeInTheDocument();
+    expect(await screen.findByText("Chào thầy Long")).toBeInTheDocument();
     // me was cached from the login response, no 401 bounce
     expect(router.state.location.pathname).toBe("/teacher");
   });

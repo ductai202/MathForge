@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { AssignmentSummary, TeacherOverview } from "@ttc/core";
+import { greeting } from "../src/pages/teacher/Overview";
 import { mockApi, renderRoute, teacher } from "./helpers";
 
 const asg = (o: Partial<AssignmentSummary> = {}): AssignmentSummary => ({
@@ -24,7 +25,7 @@ describe("Teacher Overview", () => {
   it("shows the stat cards with decimal comma and week delta", async () => {
     setup();
     renderRoute("/teacher");
-    expect(await screen.findByRole("heading", { name: "Chào Thầy Long" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Chào thầy Long" })).toBeInTheDocument();
     expect(await screen.findByText("+18 so với tuần trước")).toBeInTheDocument();
     expect(screen.getByText("126")).toBeInTheDocument();
     expect(screen.getByText("2 lớp đang mở")).toBeInTheDocument();
@@ -67,5 +68,15 @@ describe("Teacher Overview", () => {
     renderRoute("/teacher");
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).not.toMatch(/internal|Lỗi \d/);
+  });
+});
+
+describe("greeting", () => {
+  it("lowercases a leading title like the design (Chào thầy Long)", () => {
+    expect(greeting("Thầy Long")).toBe("Chào thầy Long");
+    expect(greeting("Cô Lan")).toBe("Chào cô Lan");
+    expect(greeting("thầy Long")).toBe("Chào thầy Long");
+    expect(greeting("Nguyễn Văn Long")).toBe("Chào Nguyễn Văn Long");
+    expect(greeting(undefined)).toBe("Chào thầy");
   });
 });

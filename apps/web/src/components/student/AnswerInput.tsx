@@ -49,7 +49,8 @@ export function AnswerInput({ item, value, onChange, disabled = false }: Props) 
               >
                 {LETTERS[i]}
               </span>
-              <span className="min-w-0 flex-1 overflow-x-auto">
+              {/* overflow-x-auto kéo theo overflow-y auto: chặn trục dọc để \dfrac không hiện thanh cuộn dọc; py/-my chừa chỗ cho phân số */}
+              <span className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden py-1 -my-1">
                 <RichContent blocks={c.content} />
               </span>
             </button>

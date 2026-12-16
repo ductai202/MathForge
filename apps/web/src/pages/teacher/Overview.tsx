@@ -9,6 +9,12 @@ import { formatAvg10, teacherError } from "../../lib/teacher-errors";
 
 export const OVERVIEW_KEY = ["teacher-overview"] as const;
 
+/** "Thầy Long" -> "Chào thầy Long" như design: danh xưng đầu tên viết thường giữa câu. */
+export function greeting(displayName: string | undefined): string {
+  if (!displayName) return "Chào thầy";
+  return `Chào ${displayName.replace(/^(Thầy|Cô)(?=\s)/u, (t) => t.toLowerCase())}`;
+}
+
 const CARD = "bg-white rounded-xl p-4 flex flex-col gap-1";
 
 function Stat({ label, value, sub, subClass = "text-muted font-normal" }: { label: string; value: string; sub?: string; subClass?: string }) {
@@ -67,7 +73,7 @@ export default function Overview() {
   return (
     <>
       <div className="flex flex-col gap-1">
-        <h1 className="m-0 text-[26px] text-navy">Chào {me.data?.user.displayName ?? "thầy"}</h1>
+        <h1 className="m-0 text-[26px] text-navy">{greeting(me.data?.user.displayName)}</h1>
         <span className="text-sm text-muted">{formatLongDate()}</span>
       </div>
 

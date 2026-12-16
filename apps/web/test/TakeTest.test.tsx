@@ -287,6 +287,16 @@ describe("TakeTest", () => {
 });
 
 describe("AnswerInput", () => {
+  it("choice content scrolls sideways only: no vertical scrollbar beside tall math like \\dfrac", async () => {
+    localStorage.clear();
+    setup(view());
+    renderTake();
+    await screen.findByText("Câu hỏi một");
+    const wrappers = document.querySelectorAll("main button .overflow-x-auto");
+    expect(wrappers.length).toBeGreaterThan(0);
+    for (const w of wrappers) expect(w).toHaveClass("overflow-y-hidden");
+  });
+
   it("true/false rows and short answer keys", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     localStorage.clear();

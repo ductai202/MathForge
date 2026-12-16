@@ -75,6 +75,6 @@ describe("Teacher layout (protected)", () => {
     api.set("GET /auth/me", { json: { user: teacher } });
     api.set("GET /teacher/overview", { status: 500, json: { error: "x" } });
     fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
-    expect(await screen.findByText("Chào Thầy Long")).toBeInTheDocument();
+    expect(await screen.findByText("Chào thầy Long")).toBeInTheDocument();
   });
 });
