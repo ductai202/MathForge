@@ -13,6 +13,34 @@ pnpm --filter @ttc/api dev
 Mở http://localhost:8787 và đăng nhập `thaylong` / `ttc-demo-123` (đổi bằng biến môi trường `TTC_TEACHER_USER`, `TTC_TEACHER_PASSWORD`).
 
 - Dữ liệu nằm ở thư mục `.local/` (DB nhúng PGlite và ảnh). Xoá thư mục này để về trạng thái trắng.
+- Đổi thư mục dữ liệu bằng `TTC_LOCAL_DIR`, đổi cổng bằng `PORT`. Đặt `ZALO_URL` để hiện nút Zalo ở các màn học sinh.
+
+### Tài khoản demo
+
+Khi DB còn trống (lần chạy đầu, hoặc sau khi xoá `.local/`), server tự tạo:
+
+| Vai trò | Đăng nhập | Mật khẩu | Ghi chú |
+|---|---|---|---|
+| Giáo viên | `thaylong` | `ttc-demo-123` | Tên hiển thị "Thầy Long" |
+| Học sinh | `0900000001` hoặc `TTC-0001` | `ttc-demo-123` | "Học sinh Demo", không bắt đổi mật khẩu, đã ở lớp `HSA-K25` |
+
+Lớp `HSA-K25` ("Luyện thi HSA K25") bật tự đăng ký, nên có thể thử luồng đăng ký ở `/register` với mã lớp này rồi duyệt ở **Lớp & học sinh**.
+
+DB đã có dữ liệu từ trước thì server không seed lại. Khi đó tạo lớp và học sinh bằng giao diện giáo viên: **Lớp & học sinh** → tạo lớp → **Cấp tài khoản**; học sinh đăng nhập bằng mật khẩu tạm rồi đổi mật khẩu.
+
+### Thử luồng học sinh trên điện thoại (cùng mạng LAN)
+
+1. Giáo viên: xuất bản một đề (đề phải có thời gian, hoặc nhập thời gian ở form giao đề), vào **Giao đề**, chọn lớp `HSA-K25`, bấm **Giao đề**.
+2. Server dev nghe trên mọi địa chỉ của máy (Node `listen(port)` không chỉ định host), nên điện thoại cùng Wi-Fi mở được `http://<IP máy tính>:8787`. Xem IP bằng `ipconfig` (dòng IPv4 của card Wi-Fi/Ethernet).
+3. Windows Firewall sẽ hỏi lần đầu Node mở cổng: chọn cho phép trên mạng **Private**. Nếu lỡ chặn, mở cổng bằng PowerShell quyền admin (xoá rule khi thử xong):
+   ```powershell
+   New-NetFirewallRule -DisplayName "TTC dev 8787" -Direction Inbound -Protocol TCP -LocalPort 8787 -Action Allow -Profile Private
+   Remove-NetFirewallRule -DisplayName "TTC dev 8787"
+   ```
+   Mạng Wi-Fi phải được đặt là Private; mạng Public chặn kết nối vào.
+4. Cookie phiên ở Worker thật có cờ `Secure`; riêng server dev bỏ cờ này (nó chỉ chạy HTTP), nên đăng nhập qua `http://<IP LAN>:8787` vẫn giữ được phiên. Đừng đưa server dev ra Internet.
+5. Trên điện thoại: đăng nhập `0900000001` / `ttc-demo-123` → bấm đề → **Bắt đầu làm bài** → chọn đáp án → tải lại trang (câu đã chọn còn nguyên, đồng hồ chạy tiếp) → **Nộp bài** ở bảng danh sách câu → xem kết quả.
+6. Giáo viên: **Bảng điểm** → chọn bài giao → bấm tên học sinh để xem bài làm.
 - Sửa giao diện có hot reload: chạy `pnpm dev` ở thư mục gốc (API cổng 8787 và Vite cổng 5173), rồi mở http://localhost:5173.
 - Chạy bằng Worker thật trên máy: `pnpm --filter @ttc/api dev:worker` (cần `.dev.vars` có `DB_URL` trỏ tới Postgres hỗ trợ giao thức Neon).
 

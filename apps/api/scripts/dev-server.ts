@@ -10,6 +10,7 @@ import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createApp } from "../src/app";
 import { upsertTeacher } from "../src/auth/teacher";
+import { createStudent } from "../src/classes/students";
 import type { Db } from "../src/db/client";
 import * as schema from "../src/db/schema";
 import type { BlobStore } from "../src/storage";
@@ -83,8 +84,29 @@ const username = process.env.TTC_TEACHER_USER ?? "thaylong";
 const password = process.env.TTC_TEACHER_PASSWORD ?? "ttc-demo-123";
 const existing = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.username, username));
 if (existing.length === 0) {
-  await upsertTeacher(db as unknown as Db, { username, displayName: "Thầy Long", password });
+  // DB trống: tạo giáo viên + lớp và học sinh demo để thử luồng học sinh ngay.
+  const t = await upsertTeacher(db as unknown as Db, { username, displayName: "Thầy Long", password });
   console.log(`Đã tạo tài khoản giáo viên: ${username} / ${password}`);
+  const now = new Date();
+  const [cls] = await db
+    .insert(schema.classes)
+    .values({ teacherId: t.id, name: "Luyện thi HSA K25", code: "HSA-K25", selfRegister: true, createdAt: now })
+    .returning({ id: schema.classes.id });
+  const s = await createStudent(
+    db as unknown as Db,
+    {
+      name: "Học sinh Demo",
+      phone: "0900000001",
+      school: null,
+      grade: null,
+      password: "ttc-demo-123",
+      mustChangePassword: false,
+      classId: cls!.id,
+      status: "active",
+    },
+    now,
+  );
+  console.log(`Đã tạo lớp demo HSA-K25 và học sinh ${s.username} (SĐT 0900000001) / ttc-demo-123`);
 }
 
 const app = createApp({
@@ -112,7 +134,9 @@ createServer(async (req, res) => {
     response.headers.forEach((v, k) => {
       if (k !== "set-cookie") headers[k] = v;
     });
-    const cookies = response.headers.getSetCookie();
+    // Server dev chỉ chạy HTTP: bỏ cờ Secure để điện thoại mở bằng http://<IP LAN> vẫn giữ được phiên
+    // (trình duyệt chỉ miễn Secure cho localhost). Worker thật vẫn đặt Secure.
+    const cookies = response.headers.getSetCookie().map((c) => c.replace(/;\s*Secure/gi, ""));
     if (cookies.length) headers["set-cookie"] = cookies;
     res.writeHead(response.status, headers);
     res.end(Buffer.from(await response.arrayBuffer()));
