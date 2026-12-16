@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { mockApi, renderRoute, student, teacher } from "./helpers";
 
@@ -8,10 +8,10 @@ describe("StudentLayout", () => {
     renderRoute("/");
     const nav = await screen.findByRole("navigation", { name: "Điều hướng chính" });
     expect(nav).toHaveTextContent("Trang chủ");
-    expect(screen.getByRole("link", { name: "Kết quả" })).toHaveAttribute("href", "/history");
-    expect(screen.getByRole("link", { name: "Tài khoản" })).toHaveAttribute("href", "/me");
+    expect(within(nav).getByRole("link", { name: "Kết quả" })).toHaveAttribute("href", "/history");
+    expect(within(nav).getByRole("link", { name: "Tài khoản" })).toHaveAttribute("href", "/me");
     expect(screen.queryByText("Tài liệu")).toBeNull();
-    expect(screen.getByRole("link", { name: "Trang chủ" })).toHaveClass("font-bold");
+    expect(within(nav).getByRole("link", { name: "Trang chủ" })).toHaveClass("font-bold");
   });
 
   it("redirects 401 to /login", async () => {

@@ -11,6 +11,10 @@ import Pending from "./pages/auth/Pending";
 import Forgot from "./pages/auth/Forgot";
 import ChangePassword from "./pages/auth/ChangePassword";
 import StudentLayout from "./pages/student/Layout";
+import Home from "./pages/student/Home";
+import AssignmentDetail from "./pages/student/AssignmentDetail";
+import History from "./pages/student/History";
+import Account from "./pages/student/Account";
 
 export const routes: RouteObject[] = [
   { path: "/login", element: <Login /> },
@@ -18,8 +22,17 @@ export const routes: RouteObject[] = [
   { path: "/pending", element: <Pending /> },
   { path: "/forgot", element: <Forgot /> },
   { path: "/change-password", element: <ChangePassword /> },
-  // Các route con của học sinh được thêm ở Task 9-12.
-  { path: "/", element: <StudentLayout />, children: [] },
+  // Các route con của học sinh: Task 9 (đây), 10-12 thêm làm bài, ôn tập, kết quả.
+  {
+    path: "/",
+    element: <StudentLayout />,
+    children: [
+      { index: true, element: <Home /> },
+      { path: "assignments/:id", element: <AssignmentDetail /> },
+      { path: "history", element: <History /> },
+      { path: "me", element: <Account /> },
+    ],
+  },
   {
     path: "/teacher",
     element: <TeacherLayout />,

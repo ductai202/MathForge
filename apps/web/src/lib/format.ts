@@ -28,3 +28,28 @@ export const STATUS_LABEL: Record<string, string> = {
   archived: "Lưu trữ",
 };
 export const FLAG_TAG = "can-kiem-tra";
+
+const PARTS = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+function parts(d: Date) {
+  const p = Object.fromEntries(PARTS.formatToParts(d).map((x) => [x.type, x.value]));
+  return { dm: `${p.day}/${p.month}`, hm: `${p.hour}:${p.minute}` };
+}
+const dm = (d: Date) => parts(d).dm;
+const hm = (d: Date) => parts(d).hm;
+
+/** 20/12 */
+export function formatDayMonth(iso: string | null | undefined): string {
+  const d = iso ? new Date(iso) : null;
+  return d && !Number.isNaN(d.getTime()) ? dm(d) : "—";
+}
+
+/** 20/12, 22:00 */
+export function formatDayMonthTime(iso: string | null | undefined): string {
+  const d = iso ? new Date(iso) : null;
+  return d && !Number.isNaN(d.getTime()) ? `${dm(d)}, ${hm(d)}` : "—";
+}
+
+/** Số có dấu phẩy thập phân, tối đa 2 chữ số: 7.5 -> "7,5", 38 -> "38". */
+export function formatScore(n: number): string {
+  return n.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
+}
