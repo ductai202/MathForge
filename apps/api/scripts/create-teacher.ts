@@ -1,4 +1,6 @@
 import { parseArgs } from "node:util";
+import { neonConfig } from "@neondatabase/serverless";
+import ws from "ws";
 import { createNeonDb } from "../src/db/client";
 import { upsertTeacher } from "../src/auth/teacher";
 
@@ -15,6 +17,7 @@ if (!url || !password || !values.username || !values.name) {
   process.exit(1);
 }
 
+neonConfig.webSocketConstructor = ws as unknown as typeof WebSocket;
 const db = createNeonDb(url);
 const r = await upsertTeacher(db, { username: values.username, displayName: values.name, password });
 console.log(`${r.created ? "Created" : "Updated"} teacher "${values.username}" (${r.id})`);

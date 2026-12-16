@@ -6,9 +6,10 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
-    "dev": "wrangler dev",
+    "dev": "tsx scripts/dev-server.ts",
     "create-teacher": "tsx scripts/create-teacher.ts",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "dev:worker": "wrangler dev"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.0",
