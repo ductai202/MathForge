@@ -6,7 +6,7 @@ import { ErrorBox } from "../../components/teacher/ErrorBox";
 import { TempPasswordDialog } from "../../components/teacher/TempPasswordDialog";
 import { api } from "../../lib/api";
 import { formatDayMonth, formatScore } from "../../lib/format";
-import { formatAvg10, formatPhone, teacherError } from "../../lib/teacher-errors";
+import { formatAvg10, formatPhone, maskPhone, teacherError } from "../../lib/teacher-errors";
 
 const TH = "px-4 py-3 border-b border-line text-xs text-muted font-semibold";
 const TD = "px-4 py-3 border-b border-line-soft";
@@ -29,6 +29,7 @@ type Issued = { name: string; username?: string; tempPassword: string };
 function IssueForm({ classId, onDone, onCancel }: { classId: string; onDone: (i: Issued) => void; onCancel: () => void }) {
   const [f, setF] = useState({ name: "", phone: "", school: "", grade: "" });
   const create = useMutation({
+    gcTime: 0, // mật khẩu tạm không nằm lại trong cache sau khi form đóng
     mutationFn: () =>
       api<{ userId: string; username: string; tempPassword: string }>(`/classes/${classId}/students`, {
         method: "POST",
@@ -103,7 +104,7 @@ function PendingBlock({ classId, pending }: { classId: string; pending: ClassMem
         <div key={m.userId} className="flex items-center gap-3 flex-wrap text-sm">
           <span className="flex-1 min-w-[240px]">
             <b>{m.name}</b>
-            {[m.phone ? formatPhone(m.phone) : null, m.school, m.grade ? `lớp ${m.grade}` : null]
+            {[m.phone ? maskPhone(m.phone) : null, m.school, m.grade ? `lớp ${m.grade}` : null]
               .filter(Boolean)
               .map((x) => ` · ${x}`)
               .join("")}
@@ -227,9 +228,11 @@ export default function ClassDetail() {
   const [tab, setTab] = useState<"students" | "assigned">("students");
   const [issuing, setIssuing] = useState(false);
   const [issued, setIssued] = useState<Issued | null>(null);
+  const [confirming, setConfirming] = useState<ClassMember | null>(null);
 
   const q = useQuery({ queryKey: ["class", id], queryFn: () => api<ClassDetailData>(`/classes/${id}`) });
   const reset = useMutation({
+    gcTime: 0,
     mutationFn: (m: ClassMember) => api<{ tempPassword: string }>(`/students/${m.userId}/reset-password`, { method: "POST" }),
     onSuccess: (r, m) => {
       setIssued({ name: m.name, tempPassword: r.tempPassword });
@@ -298,9 +301,39 @@ export default function ClassDetail() {
 
       {reset.isError && <ErrorBox>{teacherError(reset.error)}</ErrorBox>}
       {tab === "students" ? (
-        <StudentTable members={members} onReset={(m) => reset.mutate(m)} busyId={reset.isPending ? (reset.variables?.userId ?? null) : null} />
+        <StudentTable members={members} onReset={(m) => setConfirming(m)} busyId={reset.isPending ? (reset.variables?.userId ?? null) : null} />
       ) : (
         <AssignedTab classId={c.id} />
+      )}
+
+      {confirming && (
+        <div className="fixed inset-0 z-30 bg-navy/60 flex items-center justify-center p-4">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label="Xác nhận đặt lại mật khẩu"
+            className="bg-white rounded-[14px] p-6 w-full max-w-[440px] flex flex-col gap-4 box-border"
+          >
+            <p className="m-0 text-sm text-ink">{`Đặt lại mật khẩu cho ${confirming.name}? Mật khẩu cũ sẽ không dùng được và em sẽ bị đăng xuất khỏi mọi thiết bị.`}</p>
+            <div className="flex gap-2.5 justify-end">
+              <button type="button" onClick={() => setConfirming(null)} className="min-h-11 px-4 rounded-[10px] border border-border bg-white text-ink-2 text-sm">
+                Huỷ
+              </button>
+              <button
+                type="button"
+                autoFocus
+                onClick={() => {
+                  const m = confirming;
+                  setConfirming(null);
+                  reset.mutate(m);
+                }}
+                className="min-h-11 px-[18px] rounded-[10px] border-none bg-navy text-white text-sm font-semibold"
+              >
+                Đặt lại
+              </button>
+            </div>
+          </section>
+        </div>
       )}
 
       {issued && (
@@ -308,7 +341,10 @@ export default function ClassDetail() {
           studentName={issued.name}
           username={issued.username}
           tempPassword={issued.tempPassword}
-          onClose={() => setIssued(null)}
+          onClose={() => {
+            setIssued(null);
+            reset.reset();
+          }}
         />
       )}
     </>

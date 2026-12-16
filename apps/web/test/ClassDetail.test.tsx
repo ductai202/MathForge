@@ -81,7 +81,8 @@ describe("Teacher ClassDetail", () => {
     renderRoute("/teacher/classes/c1");
     const row = (await screen.findByText("Nguyễn Minh Anh")).closest("tr")!;
     fireEvent.click(within(row).getByRole("button", { name: "Đặt lại mật khẩu" }));
-    const dlg = await screen.findByRole("dialog");
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Đặt lại" }));
+    const dlg = await screen.findByRole("dialog", { name: "Mật khẩu tạm" });
     expect(within(dlg).getByText("k7m2pq9x")).toBeInTheDocument();
     expect(within(dlg).getByText(/Mật khẩu tạm:/)).toBeInTheDocument();
     expect(within(dlg).getByText(/Chỉ hiện một lần/)).toBeInTheDocument();
@@ -90,6 +91,34 @@ describe("Teacher ClassDetail", () => {
     fireEvent.click(within(dlg).getByRole("button", { name: "Đóng" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByText("k7m2pq9x")).toBeNull();
+  });
+
+  it("asks for confirmation naming the student before resetting; Huỷ does nothing", async () => {
+    const api = setup();
+    api.set("POST /students/u-anh/reset-password", { json: { tempPassword: "k7m2pq9x" } });
+    const { queryClient } = renderRoute("/teacher/classes/c1");
+    const row = (await screen.findByText("Nguyễn Minh Anh")).closest("tr")!;
+    fireEvent.click(within(row).getByRole("button", { name: "Đặt lại mật khẩu" }));
+    let dlg = await screen.findByRole("dialog");
+    expect(dlg).toHaveTextContent("Đặt lại mật khẩu cho Nguyễn Minh Anh? Mật khẩu cũ sẽ không dùng được và em sẽ bị đăng xuất khỏi mọi thiết bị.");
+    expect(api.to("POST", "/students/u-anh/reset-password")).toHaveLength(0);
+    fireEvent.click(within(dlg).getByRole("button", { name: "Huỷ" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(api.to("POST", "/students/u-anh/reset-password")).toHaveLength(0);
+    fireEvent.click(within(row).getByRole("button", { name: "Đặt lại mật khẩu" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Đặt lại" }));
+    dlg = await screen.findByRole("dialog", { name: "Mật khẩu tạm" });
+    expect(api.to("POST", "/students/u-anh/reset-password")).toHaveLength(1);
+    fireEvent.click(within(dlg).getByRole("button", { name: "Đóng" }));
+    // mật khẩu tạm không còn nằm trong cache mutation
+    await waitFor(() => expect(JSON.stringify(queryClient.getMutationCache().getAll().map((m) => m.state.data))).not.toContain("k7m2pq9x"));
+  });
+
+  it("masks pending phone numbers like the design", async () => {
+    setup();
+    renderRoute("/teacher/classes/c1");
+    expect(await screen.findByText(/0903 xxx 118/)).toBeInTheDocument();
+    expect(screen.queryByText(/0903 123 118/)).toBeNull();
   });
 
   it("labels reset actions by state", async () => {

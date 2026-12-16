@@ -73,6 +73,21 @@ describe("Teacher Assign", () => {
     expect(screen.queryByLabelText("Thời gian (phút)")).toBeNull();
   });
 
+  it("practice hides the reveal options, shows the note, and sends reveal after_submit", async () => {
+    const api = setup();
+    renderRoute("/teacher/assign?exam=e1");
+    await addClass();
+    fireEvent.click(screen.getByRole("button", { name: /Ôn tập/ }));
+    expect(screen.queryByLabelText(/Ngay khi nộp bài/)).toBeNull();
+    expect(screen.queryByLabelText(/Sau hạn nộp/)).toBeNull();
+    expect(screen.getAllByText("Ôn tập: đáp án hiện ngay khi học sinh kiểm tra từng câu.").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Lời giải mở/)).toBeNull();
+    expect(screen.queryByText(/không hiện lời giải/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Giao đề" }));
+    await waitFor(() => expect(api.to("POST", "/assignments")).toHaveLength(1));
+    expect(api.to("POST", "/assignments")[0]!.body).toMatchObject({ mode: "practice", reveal: "after_submit" });
+  });
+
   it("disables 'Sau hạn nộp' until a due date is set", async () => {
     setup();
     renderRoute("/teacher/assign?exam=e1");

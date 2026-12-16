@@ -126,7 +126,8 @@ export function createAutosaver(o: {
       const settle = (n: number) => {
         if ((version.get(n) ?? 0) === sentVersions.get(n)) pending.delete(n);
       };
-      const is400 = (e: unknown) => e instanceof ApiError && e.status === 400;
+      // 400 (dữ liệu sai) và 409 already_checked (câu ôn tập đã kiểm tra) là bị từ chối vĩnh viễn: bỏ mục đó, không thử lại.
+      const is400 = (e: unknown) => e instanceof ApiError && (e.status === 400 || (e.status === 409 && e.code === "already_checked"));
       try {
         try {
           // Qua một microtask để `inflight` luôn được gán trước khi lượt gửi kết thúc (kể cả khi send throw đồng bộ).

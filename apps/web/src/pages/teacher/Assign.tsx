@@ -73,7 +73,8 @@ export default function Assign() {
   const total = classChips.reduce((s, c) => s + c.count, 0) + extra;
 
   const dueIso = dueAt ? toIso(dueAt) : null;
-  const effReveal: Reveal = reveal === "after_due" && !dueAt ? "after_submit" : reveal;
+  // Ôn tập luôn hiện đáp án ngay khi kiểm tra từng câu: quy tắc hiện đáp án không áp dụng.
+  const effReveal: Reveal = mode === "practice" || (reveal === "after_due" && !dueAt) ? "after_submit" : reveal;
 
   const submit = useMutation({
     mutationFn: () =>
@@ -238,6 +239,9 @@ export default function Assign() {
             </div>
           </div>
 
+          {mode === "practice" ? (
+            <p className="m-0 text-[13px] text-muted">Ôn tập: đáp án hiện ngay khi học sinh kiểm tra từng câu.</p>
+          ) : (
           <fieldset className="border-none m-0 p-0 flex flex-col gap-2 text-sm">
             <legend className="text-[13px] font-semibold pb-1.5 px-0">Hiện đáp án và lời giải</legend>
             {(
@@ -260,6 +264,7 @@ export default function Assign() {
               </label>
             ))}
           </fieldset>
+          )}
         </form>
 
         <aside className="flex-[1_1_260px] max-w-[320px] flex flex-col gap-3">
@@ -267,7 +272,7 @@ export default function Assign() {
             <h2 className="m-0 text-[15px] text-navy">Tóm tắt</h2>
             <span>{`${total} học sinh sẽ nhận đề`}</span>
             <span>{summaryMode}</span>
-            <span>{revealText}</span>
+            {mode === "test" && <span>{revealText}</span>}
             <span className="text-muted text-[13px]">Học sinh thấy đề trong mục “Đề được giao” khi đến giờ mở.</span>
             {submit.isError && <ErrorBox>{teacherError(submit.error)}</ErrorBox>}
             <button

@@ -270,6 +270,24 @@ describe("autosave", () => {
     s.dispose();
   });
 
+  it("drops a practice entry the server rejects with 409 already_checked and does not retry forever", async () => {
+    const delivered: AnswerPatch[][] = [];
+    const send = vi.fn(async (list: AnswerPatch[]) => {
+      if (list.some((p) => p.number === 2)) throw new ApiError(409, "already_checked");
+      delivered.push(list);
+    });
+    const s = createAutosaver({ attemptId: "at1", send, storage: localStorage });
+    s.set({ number: 1, response: { choice: "A" } });
+    s.set({ number: 2, response: { choice: "B" } });
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(delivered).toEqual([[{ number: 1, response: { choice: "A" } }]]);
+    expect(s.pending()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(send).toHaveBeenCalledTimes(3);
+    await expect(s.flush()).resolves.toBeUndefined();
+    s.dispose();
+  });
+
   it("keeps entries pending when a per-entry resend hits 5xx", async () => {
     let phase = 0;
     const send = vi.fn(async (list: AnswerPatch[]) => {
