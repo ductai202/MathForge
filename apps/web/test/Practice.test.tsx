@@ -74,7 +74,7 @@ describe("Practice", () => {
     expect(screen.getByText("Vì a = -3 nên T = -3.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Xem video chữa bài/ })).toHaveAttribute("href", "https://v.example/x");
     expect(screen.getByLabelText("Đáp án của bạn")).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Câu tiếp ›" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Câu tiếp theo ›" })).toBeInTheDocument();
     expect(screen.getByText("1/2")).toBeInTheDocument();
     const call = api.to("POST", "/attempts/at1/check")[0]!;
     expect(call.body).toEqual({ number: 7, response: { text: "-3" } });
@@ -98,7 +98,7 @@ describe("Practice", () => {
     renderPractice();
     expect(await screen.findByText("Chính xác! Đáp án: -3")).toBeInTheDocument();
     expect(screen.getByLabelText("Đáp án của bạn")).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Câu tiếp ›" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Câu tiếp theo ›" })).toBeInTheDocument();
   });
 
   it("last checked question offers to finish, submits and goes to result", async () => {
@@ -111,7 +111,7 @@ describe("Practice", () => {
     }));
     renderPractice();
     await screen.findByText("Tính T bằng bao nhiêu");
-    fireEvent.click(screen.getByRole("button", { name: "Câu tiếp ›" }));
+    fireEvent.click(screen.getByRole("button", { name: "Câu tiếp theo ›" }));
     expect(await screen.findByText("Chưa đúng. Đáp án: B")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Kết thúc ôn tập" }));
     expect(await screen.findByText("TRANG KẾT QUẢ")).toBeInTheDocument();

@@ -33,10 +33,6 @@ function view(o: { deadlineMs?: number; mode?: "test" | "practice"; status?: "in
   };
 }
 
-function render_(fn: () => unknown) {
-  return fn() as { unmount: () => void };
-}
-
 function renderTake(path = "/attempts/at1") {
   const extra: RouteObject[] = [
     { path: "/attempts/:id/result", element: <p>TRANG KẾT QUẢ</p> },
@@ -231,7 +227,7 @@ describe("TakeTest", () => {
 
   it("best-effort flushes pending answers on unmount, pagehide and hidden visibility", async () => {
     const api = setup(view());
-    const { unmount } = render_(renderTake);
+    const { unmount } = renderTake();
     await screen.findByText("Câu hỏi một");
     fireEvent.click(choices()[1]!);
     window.dispatchEvent(new Event("pagehide"));
@@ -248,15 +244,21 @@ describe("TakeTest", () => {
   });
 
   it("stops retrying the time-up submit after unmount", async () => {
-    const api = setup(view({ deadlineMs: 1000 }), { "POST /attempts/at1/submit": { status: 503, json: { error: "x" } } });
-    const { unmount } = render_(renderTake);
+    let rejectSubmit!: () => void;
+    const api = setup(view({ deadlineMs: 1000 }), {
+      "POST /attempts/at1/submit": () =>
+        new Promise<{ status: number; json: unknown }>((res) => {
+          rejectSubmit = () => res({ status: 503, json: { error: "x" } });
+        }),
+    });
+    const { unmount } = renderTake();
     await screen.findByText("Câu hỏi một");
     await act(() => vi.advanceTimersByTimeAsync(2000));
-    await waitFor(() => expect(api.to("POST", "/attempts/at1/submit").length).toBeGreaterThanOrEqual(1));
+    await waitFor(() => expect(api.to("POST", "/attempts/at1/submit")).toHaveLength(1));
     unmount();
-    const n = api.to("POST", "/attempts/at1/submit").length;
+    rejectSubmit();
     await act(() => vi.advanceTimersByTimeAsync(20000));
-    expect(api.to("POST", "/attempts/at1/submit")).toHaveLength(n);
+    expect(api.to("POST", "/attempts/at1/submit")).toHaveLength(1);
   });
 
   it("keeps an auto time-up retry scheduled when a manual submit in flight fails", async () => {

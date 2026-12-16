@@ -190,7 +190,7 @@ function PracticeSession({ view }: { view: AttemptView }) {
     mainRef.current?.scrollTo?.({ top: 0 });
   };
 
-  const mainLabel = !reveal ? "Kiểm tra" : isLast ? "Kết thúc ôn tập" : "Câu tiếp ›";
+  const mainLabel = !reveal ? "Kiểm tra" : isLast ? "Kết thúc ôn tập" : "Câu tiếp theo ›";
   const mainDisabled = busy || (!reveal && !hasAnswer(cur.response));
   const onMain = !reveal ? check : isLast ? finish : goNext;
   const done = checked.size;

@@ -251,4 +251,56 @@ describe("autosave", () => {
     expect(stored()).toHaveLength(1);
     s.dispose();
   });
+
+  it("on a 400 batch resends entries one by one: valid delivered, invalid dropped", async () => {
+    const delivered: AnswerPatch[][] = [];
+    const send = vi.fn(async (list: AnswerPatch[]) => {
+      if (list.some((p) => p.number === 2)) throw new ApiError(400, "invalid_body");
+      delivered.push(list);
+    });
+    const s = createAutosaver({ attemptId: "at1", send, storage: localStorage });
+    s.set({ number: 1, response: { choice: "A" } });
+    s.set({ number: 2, response: { choice: "B" } });
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(delivered).toEqual([[{ number: 1, response: { choice: "A" } }]]);
+    expect(s.pending()).toEqual([]);
+    expect(localStorage.getItem(KEY)).toBeNull();
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(delivered).toHaveLength(1);
+    s.dispose();
+  });
+
+  it("keeps entries pending when a per-entry resend hits 5xx", async () => {
+    let phase = 0;
+    const send = vi.fn(async (list: AnswerPatch[]) => {
+      if (list.length > 1) throw new ApiError(400, "invalid_body");
+      if (phase === 0 && list[0]!.number === 2) {
+        phase = 1;
+        throw new ApiError(503, "x");
+      }
+    });
+    const s = createAutosaver({ attemptId: "at1", send, storage: localStorage });
+    s.set({ number: 1, response: { choice: "A" } });
+    s.set({ number: 2, response: { choice: "B" } });
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(s.pending()).toEqual([{ number: 2, response: { choice: "B" } }]);
+    expect(stored()).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(s.pending()).toEqual([]);
+    s.dispose();
+  });
+
+  it("rejects restored patches that break server rules", () => {
+    localStorage.setItem(
+      KEY,
+      JSON.stringify([
+        { number: 1, response: { text: "x".repeat(201) } },
+        { number: 2, response: { choice: "A", text: "x" } },
+        { number: 3, response: { text: "x".repeat(200) } },
+      ]),
+    );
+    const s = createAutosaver({ attemptId: "at1", send: vi.fn(() => new Promise<void>(() => {})), storage: localStorage });
+    expect(s.pending().map((p) => p.number)).toEqual([3]);
+    s.dispose();
+  });
 });

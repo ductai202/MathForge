@@ -21,9 +21,10 @@ const LETTERS = new Set(["A", "B", "C", "D"]);
 function validResponse(r: unknown): r is AnswerResponse {
   if (!r || typeof r !== "object") return false;
   const o = r as Record<string, unknown>;
+  if (Object.keys(o).length !== 1) return false;
   if ("choice" in o) return typeof o.choice === "string" && LETTERS.has(o.choice);
   if ("tf" in o) return Array.isArray(o.tf) && o.tf.length === 4 && o.tf.every((x) => x === null || typeof x === "boolean");
-  if ("text" in o) return typeof o.text === "string";
+  if ("text" in o) return typeof o.text === "string" && o.text.length <= 200;
   return false;
 }
 
@@ -121,24 +122,43 @@ export function createAutosaver(o: {
     const sentVersions = new Map(batch.map((p) => [p.number, version.get(p.number) ?? 0]));
     status("saving");
     const p = (async () => {
+      // Chỉ xoá đúng mục đã gửi mà chưa bị sửa lại trong lúc gửi.
+      const settle = (n: number) => {
+        if ((version.get(n) ?? 0) === sentVersions.get(n)) pending.delete(n);
+      };
+      const is400 = (e: unknown) => e instanceof ApiError && e.status === 400;
       try {
-        // Qua một microtask để `inflight` luôn được gán trước khi lượt gửi kết thúc (kể cả khi send throw đồng bộ).
-        await Promise.resolve().then(() => o.send(batch));
-      } catch (e) {
-        // 400: máy chủ từ chối nội dung này, gửi lại cũng vô ích; bỏ lượt này để không kẹt vĩnh viễn.
-        if (!(e instanceof ApiError && e.status === 400)) {
-          if (!disposed) {
-            failed = true;
-            status("error");
-            if (!retry) retry = setTimeout(trigger, RETRY_MS);
+        try {
+          // Qua một microtask để `inflight` luôn được gán trước khi lượt gửi kết thúc (kể cả khi send throw đồng bộ).
+          await Promise.resolve().then(() => o.send(batch));
+          for (const p of batch) settle(p.number);
+        } catch (e) {
+          if (!is400(e)) throw e;
+          // Máy chủ kiểm tra cả lô (được hoặc bị từ chối hết). Gửi từng câu để chỉ bỏ câu bị từ chối thật sự.
+          if (batch.length === 1) settle(batch[0]!.number);
+          else {
+            for (const p of batch) {
+              try {
+                await o.send([{ ...p }]);
+                settle(p.number);
+              } catch (e2) {
+                if (is400(e2)) settle(p.number);
+                else throw e2;
+              }
+            }
           }
-          throw e;
         }
+      } catch (e) {
+        persist(); // giữ tiến độ đã xong
+        if (!disposed) {
+          failed = true;
+          status("error");
+          if (!retry) retry = setTimeout(trigger, RETRY_MS);
+        }
+        throw e;
       } finally {
         inflight = null;
       }
-      // Chỉ xoá đúng các mục đã gửi mà chưa bị sửa lại trong lúc gửi.
-      for (const [n, v] of sentVersions) if ((version.get(n) ?? 0) === v) pending.delete(n);
       persist();
       failed = false;
       clearRetry();
