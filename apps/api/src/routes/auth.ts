@@ -83,7 +83,7 @@ authRoutes.post("/change-password", requireUser({ allowMustChange: true }), asyn
   const body = await c.req.json().catch(() => null);
   const newPassword = body && typeof body.newPassword === "string" ? body.newPassword : "";
   const currentPassword = body && typeof body.currentPassword === "string" ? body.currentPassword : "";
-  if (newPassword.length < 8) return c.json({ error: "weak_password" }, 400);
+  if (newPassword.length < 8 || newPassword.length > 128) return c.json({ error: "weak_password" }, 400);
 
   const db = c.get("db");
   const me = c.get("user");

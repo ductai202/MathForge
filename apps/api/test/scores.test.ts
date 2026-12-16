@@ -224,6 +224,48 @@ describe("regrade on answer edit", () => {
   });
 });
 
+describe("assignment lists finalize expired attempts first", () => {
+  it("GET /assignments and /classes/:id/assignments count an expired in-progress attempt as submitted", async () => {
+    const s = await student();
+    const cls = await seedClass(h.db, T.id, { code: `FL-${++n}`, members: [{ userId: s.id, status: "active" }] });
+    const aid = await assign(await publish(), [cls.id], { durationMinutes: 10 });
+    const { attemptId } = await j(await h.req("POST", `/me/assignments/${aid}/attempts`, { cookie: s.cookie }));
+    await h.req("PUT", `/attempts/${attemptId}/answers`, { cookie: s.cookie, body: { answers: [{ number: 1, response: { choice: "B" } }] } });
+    h.clock.now = new Date(T0.getTime() + 20 * MIN);
+    const all = await j(await h.req("GET", "/assignments", { cookie: T.cookie }));
+    expect(all.find((a: any) => a.id === aid)).toMatchObject({ submitted: 1, avgScore: 1 });
+    const { attemptId: a2 } = await j(await h.req("POST", `/me/assignments/${aid}/attempts`, { cookie: s.cookie }));
+    h.clock.now = new Date(T0.getTime() + 60 * MIN);
+    const byClass = await j(await h.req("GET", `/classes/${cls.id}/assignments`, { cookie: T.cookie }));
+    expect(byClass.find((a: any) => a.id === aid).submitted).toBe(1);
+    expect((await h.db.select().from(attempts).where(eq(attempts.id, a2)))[0]!.status).toBe("submitted");
+  });
+});
+
+describe("regrade true_false with custom tfScale", () => {
+  it("recomputes partial credit with exam tfScale and points=2; score equals sum of rows", async () => {
+    const bundle = makeBundle(`rt-${++n}`, undefined, { tfScale: [0.1, 0.25, 0.5, 1] });
+    (bundle.questions[1] as any).points = 2;
+    const { examId } = await j(await h.req("POST", "/exams/import", { cookie: T.cookie, body: bundle }));
+    await h.req("POST", `/exams/${examId}/publish?force=true`, { cookie: T.cookie });
+    const s = await student();
+    const cls = await seedClass(h.db, T.id, { code: `RT-${n}`, members: [{ userId: s.id, status: "active" }] });
+    const aid = await assign(examId, [cls.id]);
+    const id = await take(aid, s, { 1: { choice: "B" }, 2: { tf: [true, false, true, false] }, 3: { text: "-3" } });
+    const sc = async () => Number((await h.db.select().from(attempts).where(eq(attempts.id, id)))[0]!.score);
+    const rows = async () => (await h.db.select().from(attemptAnswers).where(eq(attemptAnswers.attemptId, id))).reduce((a, r) => a + Number(r.points), 0);
+    expect(await sc()).toBeCloseTo(1 + 2 + 1, 6);
+    // Đổi đáp án thành [true,false,true,true]: HS đúng 3/4 -> 0.5 * 2 = 1
+    const r = await h.req("PATCH", `/exams/${examId}/questions/2`, { cookie: T.cookie, body: { answer: [true, false, true, true] } });
+    expect((await j(r)).regraded).toBe(1);
+    expect(await sc()).toBeCloseTo(1 + 1 + 1, 6);
+    expect(await rows()).toBeCloseTo(await sc(), 6);
+    const q2 = (await h.db.select().from(attemptAnswers).where(eq(attemptAnswers.attemptId, id))).find((x) => x.questionNumber === 2)!;
+    expect(Number(q2.points)).toBeCloseTo(1, 6);
+    expect(q2.correct).toBe(false);
+  });
+});
+
 describe("result byTag order", () => {
   it("is ordered by question number, not shuffled order", async () => {
     const s = await student();

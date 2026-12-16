@@ -126,6 +126,7 @@ assignmentRoutes.get("/", async (c) => {
   if (classId && !(isUuid(classId) && (await ownsClass(db, c.get("user").id, classId)))) {
     return c.json({ error: "not_found" }, 404);
   }
+  await finalizeExpired(db, { teacherId: c.get("user").id }, c.get("now")());
   return c.json(await listAssignments(db, c.get("user").id, classId));
 });
 

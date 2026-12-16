@@ -54,6 +54,21 @@ describe("create assignment", () => {
     expect((await give({ examId: noDur, targets: t, mode: "test" })).status).toBe(400);
   });
 
+  it("direct targets must be ACTIVE members of the teacher's own classes", async () => {
+    const ex = await exam();
+    const B = await h.login();
+    const s = await seedStudent(h.db);
+    const r = await seedStudent(h.db);
+    await seedClass(h.db, T.id, { code: `AS-X${++n}`, members: [{ userId: s.id, status: "active" }, { userId: r.id, status: "active" }] });
+    await seedClass(h.db, B.id, { code: `AS-Y${++n}`, members: [{ userId: s.id, status: "pending" }, { userId: r.id, status: "rejected" }] });
+    for (const id of [s.id, r.id]) {
+      const res = await give({ examId: ex, targets: { classIds: [], studentIds: [id] } }, B.cookie);
+      expect(res.status).toBe(400);
+      expect((await j(res)).error).toBe("invalid_target");
+    }
+    expect((await give({ examId: ex, targets: { classIds: [], studentIds: [s.id] } })).status).toBe(201);
+  });
+
   it("counts targeted = active members + direct, taking duration from exam", async () => {
     const ex = await exam();
     const a1 = await seedStudent(h.db);

@@ -87,6 +87,7 @@ classRoutes.get("/:id/assignments", async (c) => {
   const db = c.get("db");
   const cls = await ownedClass(db, c.get("user").id, c.req.param("id"));
   if (!cls) return notFound(c);
+  await finalizeExpired(db, { teacherId: cls.teacherId }, c.get("now")());
   return c.json(await listAssignments(db, c.get("user").id, cls.id));
 });
 

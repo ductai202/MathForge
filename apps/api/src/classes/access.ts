@@ -16,13 +16,13 @@ export async function ownsClass(db: Db, teacherId: string, classId: string): Pro
   return !!r;
 }
 
-/** Học sinh là thành viên (mọi status) của một lớp do giáo viên này tạo. */
+/** Học sinh là thành viên đang học (active) của một lớp do giáo viên này tạo. */
 export async function teacherOwnsStudent(db: Db, teacherId: string, studentId: string): Promise<boolean> {
   const [r] = await db
     .select({ userId: classMembers.userId })
     .from(classMembers)
     .innerJoin(classes, eq(classes.id, classMembers.classId))
-    .where(and(eq(classMembers.userId, studentId), eq(classes.teacherId, teacherId)))
+    .where(and(eq(classMembers.userId, studentId), eq(classMembers.status, "active"), eq(classes.teacherId, teacherId)))
     .limit(1);
   return !!r;
 }

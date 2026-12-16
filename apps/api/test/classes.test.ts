@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createStudent, nextStudentCode } from "../src/classes/students";
-import { sessions, users } from "../src/db/schema";
+import { classMembers, sessions, users } from "../src/db/schema";
 import { createHarness, type Harness } from "./harness";
 import { j, seedClass, seedStudent } from "./helpers";
 
@@ -165,6 +165,21 @@ describe("reset password", () => {
     expect((await h.db.select().from(sessions).where(eq(sessions.userId, s.id)))).toHaveLength(0);
     const cookie = await h.loginWith(s.username, tempPassword);
     expect((await j(await h.req("GET", "/auth/me", { cookie }))).user.mustChangePassword).toBe(true);
+  });
+
+  it("is refused for students only pending/rejected in the teacher's class", async () => {
+    const a = await h.login();
+    const b = await h.login();
+    const s = await seedStudent(h.db);
+    const r = await seedStudent(h.db);
+    await seedClass(h.db, a.id, { code: "RST-A", members: [{ userId: s.id, status: "active" }, { userId: r.id, status: "active" }] });
+    const clsB = await seedClass(h.db, b.id, { code: "RST-B", members: [{ userId: s.id, status: "pending" }, { userId: r.id, status: "rejected" }] });
+    const old = await h.loginWith(s.username, s.password);
+    expect((await h.req("POST", `/students/${s.id}/reset-password`, { cookie: b.cookie })).status).toBe(404);
+    expect((await h.req("POST", `/students/${r.id}/reset-password`, { cookie: b.cookie })).status).toBe(404);
+    expect((await h.req("GET", "/auth/me", { cookie: old })).status).toBe(200);
+    await h.db.update(classMembers).set({ status: "active" }).where(and(eq(classMembers.classId, clsB.id), eq(classMembers.userId, s.id)));
+    expect((await h.req("POST", `/students/${s.id}/reset-password`, { cookie: b.cookie })).status).toBe(200);
   });
 
   it("searches active students of own classes", async () => {

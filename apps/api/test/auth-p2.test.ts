@@ -81,6 +81,16 @@ describe("must change password", () => {
     expect((await j(res)).error).toBe("weak_password");
   });
 
+  it("rejects passwords longer than 128 characters", async () => {
+    const s = await seedStudent(h.db, { mustChange: true });
+    const cookie = await h.loginWith(s.username, s.password);
+    const long = await h.req("POST", "/auth/change-password", { cookie, body: { newPassword: "a".repeat(129) } });
+    expect(long.status).toBe(400);
+    expect((await j(long)).error).toBe("weak_password");
+    const ok = await h.req("POST", "/auth/change-password", { cookie, body: { newPassword: "a".repeat(128) } });
+    expect(ok.status).toBe(204);
+  });
+
   it("requires a correct currentPassword otherwise", async () => {
     const s = await seedStudent(h.db);
     const cookie = await h.loginWith(s.username, s.password);
