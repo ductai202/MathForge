@@ -33,6 +33,10 @@ function view(o: { deadlineMs?: number; mode?: "test" | "practice"; status?: "in
   };
 }
 
+function render_(fn: () => unknown) {
+  return fn() as { unmount: () => void };
+}
+
 function renderTake(path = "/attempts/at1") {
   const extra: RouteObject[] = [
     { path: "/attempts/:id/result", element: <p>TRANG KẾT QUẢ</p> },
@@ -40,12 +44,12 @@ function renderTake(path = "/attempts/at1") {
   ];
   const router = createMemoryRouter([...extra, ...routes], { initialEntries: [path] });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } });
-  render(
+  const { unmount } = render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return { router };
+  return { router, unmount };
 }
 
 function setup(v: AttemptView, extra: Parameters<typeof mockApi>[0] = {}) {
@@ -223,6 +227,60 @@ describe("TakeTest", () => {
     renderTake();
     expect(await screen.findByRole("alert")).toHaveTextContent("Không tìm thấy bài làm này");
     expect(screen.queryByText(/not_found/)).toBeNull();
+  });
+
+  it("best-effort flushes pending answers on unmount, pagehide and hidden visibility", async () => {
+    const api = setup(view());
+    const { unmount } = render_(renderTake);
+    await screen.findByText("Câu hỏi một");
+    fireEvent.click(choices()[1]!);
+    window.dispatchEvent(new Event("pagehide"));
+    await waitFor(() => expect(api.to("PUT", "/attempts/at1/answers")).toHaveLength(1));
+    fireEvent.click(choices()[2]!);
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await waitFor(() => expect(api.to("PUT", "/attempts/at1/answers")).toHaveLength(2));
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+    fireEvent.click(choices()[3]!);
+    unmount();
+    await waitFor(() => expect(api.to("PUT", "/attempts/at1/answers")).toHaveLength(3));
+    expect(api.to("PUT", "/attempts/at1/answers")[2]!.body).toEqual({ answers: [{ number: 5, response: { choice: "B" } }] });
+  });
+
+  it("stops retrying the time-up submit after unmount", async () => {
+    const api = setup(view({ deadlineMs: 1000 }), { "POST /attempts/at1/submit": { status: 503, json: { error: "x" } } });
+    const { unmount } = render_(renderTake);
+    await screen.findByText("Câu hỏi một");
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    await waitFor(() => expect(api.to("POST", "/attempts/at1/submit").length).toBeGreaterThanOrEqual(1));
+    unmount();
+    const n = api.to("POST", "/attempts/at1/submit").length;
+    await act(() => vi.advanceTimersByTimeAsync(20000));
+    expect(api.to("POST", "/attempts/at1/submit")).toHaveLength(n);
+  });
+
+  it("keeps an auto time-up retry scheduled when a manual submit in flight fails", async () => {
+    let n = 0;
+    const api = setup(view({ deadlineMs: 4000 }), {
+      "POST /attempts/at1/submit": async () => {
+        n += 1;
+        if (n === 1) {
+          await new Promise((r) => setTimeout(r, 6000));
+          return { status: 503, json: { error: "x" } };
+        }
+        return { json: { attemptId: "at1", status: "submitted", score: 1, maxScore: 4, autoSubmitted: true } };
+      },
+    });
+    const { router } = renderTake();
+    await screen.findByText("Câu hỏi một");
+    fireEvent.click(screen.getByRole("button", { name: "Câu 1/4" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Nộp bài" }));
+    await waitFor(() => expect(api.to("POST", "/attempts/at1/submit")).toHaveLength(1));
+    await act(() => vi.advanceTimersByTimeAsync(5000)); // hết giờ trong lúc nộp tay
+    await act(() => vi.advanceTimersByTimeAsync(2000)); // nộp tay lỗi
+    await act(() => vi.advanceTimersByTimeAsync(6000)); // phải có lượt tự thử lại
+    await waitFor(() => expect(router.state.location.pathname).toBe("/attempts/at1/result"));
+    expect(n).toBe(2);
   });
 });
 

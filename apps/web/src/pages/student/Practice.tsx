@@ -6,7 +6,7 @@ import { RichContent } from "../../components/RichContent";
 import { AnswerInput } from "../../components/student/AnswerInput";
 import { api, ApiError } from "../../lib/api";
 import { hasAnswer, initialAnswers, type Local } from "../../lib/attempt-state";
-import { createAutosaver, pendingKey, type Autosaver } from "../../lib/autosave";
+import { attachLeaveFlush, bestEffortFlush, createAutosaver, pendingKey, type Autosaver } from "../../lib/autosave";
 import { studentError } from "../../lib/student-errors";
 
 const TYPE_LABEL = { mcq: "Trắc nghiệm", true_false: "Đúng / Sai", short_answer: "Trả lời ngắn" } as const;
@@ -108,7 +108,10 @@ function PracticeSession({ view }: { view: AttemptView }) {
       },
     });
     saver.current = s;
+    const detach = attachLeaveFlush(s);
     return () => {
+      detach();
+      if (!leaving.current) bestEffortFlush(s);
       s.dispose();
       if (saver.current === s) saver.current = null;
     };

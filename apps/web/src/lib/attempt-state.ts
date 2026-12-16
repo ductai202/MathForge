@@ -1,17 +1,9 @@
 import type { AnswerResponse, AttemptView } from "@ttc/core";
-import { pendingKey, type AnswerPatch } from "./autosave";
+import { readPendingPatches, type AnswerPatch } from "./autosave";
 
 export type Local = { response: AnswerResponse | null; flagged: boolean };
 
-export function readPending(attemptId: string): AnswerPatch[] {
-  try {
-    const raw = localStorage.getItem(pendingKey(attemptId));
-    const list: unknown = raw ? JSON.parse(raw) : [];
-    return Array.isArray(list) ? list.filter((p): p is AnswerPatch => !!p && typeof p.number === "number") : [];
-  } catch {
-    return [];
-  }
-}
+export const readPending = (attemptId: string): AnswerPatch[] => readPendingPatches(localStorage, attemptId);
 
 /** Câu trả lời máy chủ, đè lên bởi thay đổi chưa gửi trong localStorage. */
 export function initialAnswers(v: AttemptView): Map<number, Local> {

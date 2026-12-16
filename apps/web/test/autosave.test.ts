@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../src/lib/api";
 import { createAutosaver, type AnswerPatch } from "../src/lib/autosave";
 
 const KEY = "ttc:pending:at1";
@@ -184,5 +185,70 @@ describe("autosave", () => {
     window.dispatchEvent(new Event("online"));
     expect(send).toHaveBeenCalledTimes(1);
     expect(stored()).toHaveLength(1);
+  });
+  it("a disposed saver never touches storage when its in-flight send finishes", async () => {
+    const d = deferred();
+    const a = createAutosaver({ attemptId: "at1", send: vi.fn((_: AnswerPatch[]) => d.promise), storage: localStorage });
+    a.set({ number: 1, response: { choice: "A" } });
+    await vi.advanceTimersByTimeAsync(1500);
+    a.dispose();
+    const b = createAutosaver({ attemptId: "at1", send: vi.fn(() => new Promise<void>(() => {})), storage: localStorage });
+    b.set({ number: 1, response: { choice: "B" } });
+    d.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stored()).toEqual([{ number: 1, response: { choice: "B" } }]);
+    b.dispose();
+  });
+
+  it("drops invalid restored patches and keeps valid ones", async () => {
+    localStorage.setItem(
+      KEY,
+      JSON.stringify([
+        { number: 1.5, response: { choice: "A" } },
+        { number: 2, response: { choice: "Z" } },
+        { number: 3, response: { tf: [true, false] } },
+        { number: 4, response: { text: 5 } },
+        { number: 5, flagged: "yes" },
+        { number: 6 },
+        null,
+        "x",
+        { number: 7, response: { choice: "D" }, flagged: true },
+        { number: 8, response: null },
+        { number: 9, response: { tf: [true, null, false, true] } },
+      ]),
+    );
+    const send = vi.fn(async (_: AnswerPatch[]) => {});
+    const s = createAutosaver({ attemptId: "at1", send, storage: localStorage });
+    expect(s.pending().map((p) => p.number).sort()).toEqual([7, 8, 9]);
+    s.dispose();
+  });
+
+  it("drops a batch the server rejects with 400 and does not retry it", async () => {
+    const send = vi.fn(async (_: AnswerPatch[]) => {
+      throw new ApiError(400, "invalid_body");
+    });
+    const s = createAutosaver({ attemptId: "at1", send, storage: localStorage });
+    s.set({ number: 1, response: { choice: "A" } });
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(s.pending()).toEqual([]);
+    expect(localStorage.getItem(KEY)).toBeNull();
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(send).toHaveBeenCalledTimes(1);
+    await expect(s.flush()).resolves.toBeUndefined();
+    s.dispose();
+  });
+
+  it("keeps retrying on 5xx", async () => {
+    const send = vi.fn(async (_: AnswerPatch[]) => {
+      throw new ApiError(503, "unavailable");
+    });
+    const s = createAutosaver({ attemptId: "at1", send, storage: localStorage });
+    s.set({ number: 1, response: { choice: "A" } });
+    await vi.advanceTimersByTimeAsync(1500);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(stored()).toHaveLength(1);
+    s.dispose();
   });
 });

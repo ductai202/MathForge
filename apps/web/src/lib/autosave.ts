@@ -1,4 +1,5 @@
 import type { AnswerResponse } from "@ttc/core";
+import { ApiError } from "./api";
 
 export type AnswerPatch = { number: number; response?: AnswerResponse | null; flagged?: boolean };
 export type SaveStatus = "saved" | "saving" | "error";
@@ -15,8 +16,49 @@ export type Autosaver = {
 export const pendingKey = (attemptId: string) => `ttc:pending:${attemptId}`;
 const RETRY_MS = 5000;
 
-function isPatch(x: unknown): x is AnswerPatch {
-  return !!x && typeof x === "object" && typeof (x as { number?: unknown }).number === "number";
+const LETTERS = new Set(["A", "B", "C", "D"]);
+
+function validResponse(r: unknown): r is AnswerResponse {
+  if (!r || typeof r !== "object") return false;
+  const o = r as Record<string, unknown>;
+  if ("choice" in o) return typeof o.choice === "string" && LETTERS.has(o.choice);
+  if ("tf" in o) return Array.isArray(o.tf) && o.tf.length === 4 && o.tf.every((x) => x === null || typeof x === "boolean");
+  if ("text" in o) return typeof o.text === "string";
+  return false;
+}
+
+/** Kiểm tra chặt một thay đổi đọc từ storage; trả bản sạch (chỉ các khoá hợp lệ) hoặc null. */
+function cleanPatch(x: unknown): AnswerPatch | null {
+  if (!x || typeof x !== "object") return null;
+  const o = x as Record<string, unknown>;
+  if (typeof o.number !== "number" || !Number.isInteger(o.number) || o.number < 1) return null;
+  const out: AnswerPatch = { number: o.number };
+  if ("response" in o) {
+    if (o.response !== null && !validResponse(o.response)) return null;
+    out.response = o.response as AnswerResponse | null;
+  }
+  if ("flagged" in o) {
+    if (typeof o.flagged !== "boolean") return null;
+    out.flagged = o.flagged;
+  }
+  return "response" in out || "flagged" in out ? out : null;
+}
+
+/** Đọc các thay đổi chưa gửi từ storage, bỏ mục không hợp lệ. */
+export function readPendingPatches(storage: Storage, attemptId: string): AnswerPatch[] {
+  try {
+    const raw = storage.getItem(pendingKey(attemptId));
+    const list: unknown = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(list)) return [];
+    const out: AnswerPatch[] = [];
+    for (const x of list) {
+      const p = cleanPatch(x);
+      if (p) out.push(p);
+    }
+    return out;
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -52,6 +94,8 @@ export function createAutosaver(o: {
   const currentStatus = (): SaveStatus => (failed ? "error" : pending.size || inflight ? "saving" : "saved");
 
   const persist = () => {
+    // Saver đã dispose không được đụng storage: có thể đã có saver mới giữ dữ liệu mới hơn.
+    if (disposed) return;
     try {
       if (pending.size) o.storage.setItem(key, JSON.stringify([...pending.values()]));
       else o.storage.removeItem(key);
@@ -81,12 +125,15 @@ export function createAutosaver(o: {
         // Qua một microtask để `inflight` luôn được gán trước khi lượt gửi kết thúc (kể cả khi send throw đồng bộ).
         await Promise.resolve().then(() => o.send(batch));
       } catch (e) {
-        if (!disposed) {
-          failed = true;
-          status("error");
-          if (!retry) retry = setTimeout(trigger, RETRY_MS);
+        // 400: máy chủ từ chối nội dung này, gửi lại cũng vô ích; bỏ lượt này để không kẹt vĩnh viễn.
+        if (!(e instanceof ApiError && e.status === 400)) {
+          if (!disposed) {
+            failed = true;
+            status("error");
+            if (!retry) retry = setTimeout(trigger, RETRY_MS);
+          }
+          throw e;
         }
-        throw e;
       } finally {
         inflight = null;
       }
@@ -125,13 +172,8 @@ export function createAutosaver(o: {
   if (typeof window !== "undefined") window.addEventListener("online", onOnline);
 
   // Khôi phục thay đổi chưa gửi của lần trước và gửi ngay.
-  try {
-    const raw = o.storage.getItem(key);
-    const list: unknown = raw ? JSON.parse(raw) : [];
-    if (Array.isArray(list)) for (const p of list) if (isPatch(p)) pending.set(p.number, p);
-  } catch {
-    /* dữ liệu hỏng: bỏ qua */
-  }
+  for (const p of readPendingPatches(o.storage, o.attemptId)) pending.set(p.number, p);
+  if (pending.size) persist(); // ghi lại bản đã làm sạch
   if (pending.size) trigger();
 
   return {
@@ -170,5 +212,25 @@ export function createAutosaver(o: {
       clearRetry();
       if (typeof window !== "undefined") window.removeEventListener("online", onOnline);
     },
+  };
+}
+
+/** Gửi ngay những gì còn chờ, không đợi kết quả (dùng khi rời trang). Lỗi vẫn được giữ trong storage. */
+export function bestEffortFlush(s: Autosaver): void {
+  void s.flush().catch(() => {});
+}
+
+/** Khi tab bị ẩn hoặc trang sắp đóng thì gửi ngay; trả hàm gỡ listener. */
+export function attachLeaveFlush(s: Autosaver): () => void {
+  if (typeof window === "undefined") return () => {};
+  const onHide = () => bestEffortFlush(s);
+  const onVisibility = () => {
+    if (document.visibilityState === "hidden") bestEffortFlush(s);
+  };
+  window.addEventListener("pagehide", onHide);
+  document.addEventListener("visibilitychange", onVisibility);
+  return () => {
+    window.removeEventListener("pagehide", onHide);
+    document.removeEventListener("visibilitychange", onVisibility);
   };
 }

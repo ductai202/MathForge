@@ -31,12 +31,12 @@ function renderPractice(path = "/practice/at1") {
   const extra: RouteObject[] = [{ path: "/attempts/:id/result", element: <p>TRANG KẾT QUẢ</p> }];
   const router = createMemoryRouter([...extra, ...routes], { initialEntries: [path] });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } });
-  render(
+  const { unmount } = render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return { router };
+  return { router, unmount };
 }
 
 function setup(v: AttemptView, extra: Parameters<typeof mockApi>[0] = {}) {
@@ -141,5 +141,17 @@ describe("Practice", () => {
     setup(view({ mode: "test" }));
     const { router } = renderPractice();
     await waitFor(() => expect(router.state.location.pathname).toBe("/attempts/at1"));
+  });
+
+  it("best-effort flushes pending answers on unmount and pagehide", async () => {
+    const api = setup(view());
+    const { unmount } = renderPractice();
+    await screen.findByText("Tính T bằng bao nhiêu");
+    fireEvent.click(screen.getByRole("button", { name: "Đánh dấu câu khó" }));
+    window.dispatchEvent(new Event("pagehide"));
+    await waitFor(() => expect(api.to("PUT", "/attempts/at1/answers")).toHaveLength(1));
+    fireEvent.change(screen.getByLabelText("Đáp án của bạn"), { target: { value: "9" } });
+    unmount();
+    await waitFor(() => expect(api.to("PUT", "/attempts/at1/answers")).toHaveLength(2));
   });
 });

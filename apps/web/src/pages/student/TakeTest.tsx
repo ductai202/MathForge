@@ -7,7 +7,7 @@ import { AnswerInput } from "../../components/student/AnswerInput";
 import { QuestionNavSheet, type NavCell } from "../../components/student/QuestionNavSheet";
 import { Timer } from "../../components/student/Timer";
 import { api, ApiError } from "../../lib/api";
-import { createAutosaver, pendingKey, type Autosaver, type SaveStatus } from "../../lib/autosave";
+import { attachLeaveFlush, bestEffortFlush, createAutosaver, pendingKey, type Autosaver, type SaveStatus } from "../../lib/autosave";
 import { hasAnswer, initialAnswers, readPending, type Local } from "../../lib/attempt-state";
 import { formatClock, remainingMs, serverOffsetMs } from "../../lib/clock";
 import { studentError } from "../../lib/student-errors";
@@ -89,6 +89,9 @@ function TestSession({ view }: { view: AttemptView }) {
   const leaving = useRef(false);
   const submittingRef = useRef(false);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mounted = useRef(false);
+  // Đã có yêu cầu nộp tự động (hết giờ) mà chưa nộp xong: lượt nộp tay đang chạy mà lỗi thì vẫn phải thử lại.
+  const autoWanted = useRef(false);
   const mainRef = useRef<HTMLElement>(null);
 
   const leave = useCallback(() => {
@@ -119,7 +122,10 @@ function TestSession({ view }: { view: AttemptView }) {
       },
     });
     saver.current = s;
+    const detach = attachLeaveFlush(s);
     return () => {
+      detach();
+      if (!leaving.current) bestEffortFlush(s);
       s.dispose();
       if (saver.current === s) saver.current = null;
     };
@@ -131,43 +137,63 @@ function TestSession({ view }: { view: AttemptView }) {
     return () => clearInterval(t);
   }, [deadline]);
 
-  useEffect(() => () => {
-    if (retryTimer.current) clearTimeout(retryTimer.current);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (retryTimer.current) clearTimeout(retryTimer.current);
+      retryTimer.current = null;
+    };
   }, []);
 
   const submit = useCallback(
     async (auto: boolean) => {
-      if (submittingRef.current || leaving.current) return;
+      if (auto) autoWanted.current = true;
+      if (submittingRef.current || leaving.current || !mounted.current) return;
       submittingRef.current = true;
       setSubmitting(true);
       setSubmitError(null);
       const fail = (msg: string) => {
         submittingRef.current = false;
+        if (!mounted.current) return;
         setSubmitting(false);
         setSubmitError(msg);
         // Hết giờ: cứ thử lại; máy chủ còn nhận lưu và nộp thêm 30 giây, sau đó tự chốt bài (lưu sẽ nhận 409).
-        if (auto && !leaving.current) retryTimer.current = setTimeout(() => void submit(true), RETRY_SUBMIT_MS);
+        if (autoWanted.current && !leaving.current) {
+          if (retryTimer.current) clearTimeout(retryTimer.current);
+          retryTimer.current = setTimeout(() => void submit(true), RETRY_SUBMIT_MS);
+        }
       };
+      const wasAuto = () => auto || autoWanted.current;
       try {
         await saver.current?.flush();
       } catch (e) {
-        if (isClosed(e) || leaving.current) return;
+        if (!mounted.current || leaving.current) return;
+        if (isClosed(e)) return;
         fail(
-          auto
+          wasAuto()
             ? "Hết giờ nhưng chưa gửi được bài vì mất mạng. Đang thử lại…"
             : "Chưa lưu được câu trả lời. Kiểm tra mạng rồi bấm Nộp bài lần nữa.",
         );
         return;
       }
+      if (!mounted.current) {
+        submittingRef.current = false;
+        return;
+      }
       try {
         await api(`/attempts/${attemptId}/submit`, { method: "POST" });
-        leave();
+        if (mounted.current) leave();
       } catch (e) {
+        if (!mounted.current) {
+          submittingRef.current = false;
+          return;
+        }
         if (isClosed(e)) {
           leave();
           return;
         }
-        fail(auto ? "Hết giờ nhưng chưa nộp được bài. Đang thử lại…" : `Chưa nộp được bài. ${studentError(e)}`);
+        fail(wasAuto() ? "Hết giờ nhưng chưa nộp được bài. Đang thử lại…" : `Chưa nộp được bài. ${studentError(e)}`);
       }
     },
     [attemptId, leave],
