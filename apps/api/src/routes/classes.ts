@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
 import { generateTempPassword } from "../auth/passwords-temp";
 import { CLASS_CODE_RE, normalizeClassCode } from "../classes/access";
+import { listAssignments } from "./assignments";
 import { classStats, memberStats } from "../classes/stats";
 import { createStudent, parseOptText, phoneTaken } from "../classes/students";
 import type { Db } from "../db/client";
@@ -15,8 +16,8 @@ classRoutes.use("*", requireUser({ roles: ["teacher"] }));
 
 type ClassRow = typeof classes.$inferSelect;
 
-async function toSummaries(db: Db, rows: ClassRow[]): Promise<ClassSummary[]> {
-  const stats = await classStats(db, rows.map((r) => r.id));
+async function toSummaries(db: Db, rows: ClassRow[], now: Date): Promise<ClassSummary[]> {
+  const stats = await classStats(db, rows.map((r) => r.id), now);
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
@@ -62,7 +63,7 @@ classRoutes.post("/", async (c) => {
         createdAt: c.get("now")(),
       })
       .returning();
-    return c.json((await toSummaries(db, [row!]))[0], 201);
+    return c.json((await toSummaries(db, [row!], c.get("now")()))[0], 201);
   } catch (e) {
     if (isUniqueViolation(e)) return c.json({ error: "class_code_exists" }, 409);
     throw e;
@@ -76,7 +77,14 @@ classRoutes.get("/", async (c) => {
     .from(classes)
     .where(eq(classes.teacherId, c.get("user").id))
     .orderBy(sql`${classes.archivedAt} is not null`, desc(classes.createdAt), asc(classes.name));
-  return c.json(await toSummaries(db, rows));
+  return c.json(await toSummaries(db, rows, c.get("now")()));
+});
+
+classRoutes.get("/:id/assignments", async (c) => {
+  const db = c.get("db");
+  const cls = await ownedClass(db, c.get("user").id, c.req.param("id"));
+  if (!cls) return notFound(c);
+  return c.json(await listAssignments(db, c.get("user").id, cls.id));
 });
 
 classRoutes.get("/:id", async (c) => {
@@ -115,7 +123,7 @@ classRoutes.get("/:id", async (c) => {
     ...stats.get(r.userId)!,
   }));
   const detail: ClassDetail = {
-    class: (await toSummaries(db, [cls]))[0]!,
+    class: (await toSummaries(db, [cls], c.get("now")()))[0]!,
     members: all.filter((m) => m.status === "active"),
     pending: all.filter((m) => m.status === "pending"),
   };
@@ -145,7 +153,7 @@ classRoutes.patch("/:id", async (c) => {
   const [row] = Object.keys(set).length
     ? await db.update(classes).set(set).where(eq(classes.id, cls.id)).returning()
     : [cls];
-  return c.json((await toSummaries(db, [row!]))[0]);
+  return c.json((await toSummaries(db, [row!], c.get("now")()))[0]);
 });
 
 async function decide(db: Db, classId: string, userId: string, to: "active" | "rejected", now: Date) {

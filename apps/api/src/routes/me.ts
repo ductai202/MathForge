@@ -1,9 +1,12 @@
+import { isBlank, type StudentAssignment, type StudentAssignmentDetail } from "@ttc/core";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
+import { studentAssignmentIds } from "../assignments/access";
 import { findJoinableClass } from "../classes/access";
-import { classMembers, classes, users } from "../db/schema";
-import { isObject, readJson } from "../util";
+import type { Db } from "../db/client";
+import { assignmentTargets, assignments, attemptAnswers, attempts, classMembers, classes, exams, questions, users } from "../db/schema";
+import { isObject, isUuid, readJson } from "../util";
 
 export const meRoutes = new Hono<AppEnv>();
 meRoutes.use("*", requireUser({ roles: ["student"] }));
@@ -60,4 +63,137 @@ meRoutes.post("/classes/join", async (c) => {
       .onConflictDoNothing();
   }
   return c.json({ status: "pending" }, 201);
+});
+
+type AsgRow = typeof assignments.$inferSelect;
+
+/** Dựng StudentAssignment cho một tập assignment đã lọc quyền, bằng các truy vấn gộp. */
+async function buildStudentAssignments(db: Db, studentId: string, rows: AsgRow[], now: Date) {
+  const ids = rows.map((r) => r.id);
+  const examIds = [...new Set(rows.map((r) => r.examId))];
+  const [exs, qs, myClasses, mine] = await Promise.all([
+    db.select().from(exams).where(inArray(exams.id, examIds)),
+    db
+      .select({ examId: questions.examId, tags: questions.tags })
+      .from(questions)
+      .where(inArray(questions.examId, examIds))
+      .orderBy(asc(questions.examId), asc(questions.number)),
+    db
+      .select({ a: assignmentTargets.assignmentId, name: classes.name })
+      .from(assignmentTargets)
+      .innerJoin(classMembers, and(eq(classMembers.classId, assignmentTargets.classId), eq(classMembers.userId, studentId), eq(classMembers.status, "active")))
+      .innerJoin(classes, eq(classes.id, assignmentTargets.classId))
+      .where(inArray(assignmentTargets.assignmentId, ids))
+      .orderBy(asc(classes.name)),
+    db.select().from(attempts).where(and(eq(attempts.studentId, studentId), inArray(attempts.assignmentId, ids))),
+  ]);
+  const open = mine.filter((a) => a.status === "in_progress");
+  const answers = open.length
+    ? await db
+        .select({ attemptId: attemptAnswers.attemptId, response: attemptAnswers.response })
+        .from(attemptAnswers)
+        .where(inArray(attemptAnswers.attemptId, open.map((a) => a.id)))
+    : [];
+  const answered = new Map<string, number>();
+  for (const r of answers) if (!isBlank(r.response as never)) answered.set(r.attemptId, (answered.get(r.attemptId) ?? 0) + 1);
+
+  const exById = new Map(exs.map((e) => [e.id, e]));
+  const qCount = new Map<string, number>();
+  const topics = new Map<string, string[]>();
+  for (const q of qs) {
+    qCount.set(q.examId, (qCount.get(q.examId) ?? 0) + 1);
+    const t = topics.get(q.examId) ?? [];
+    for (const tag of q.tags) if (!t.includes(tag)) t.push(tag);
+    topics.set(q.examId, t);
+  }
+  const className = new Map<string, string>();
+  for (const c of myClasses) if (!className.has(c.a)) className.set(c.a, c.name);
+  const byAsg = new Map<string, (typeof mine)[number][]>();
+  for (const a of mine) byAsg.set(a.assignmentId, [...(byAsg.get(a.assignmentId) ?? []), a]);
+
+  return rows.map((r) => {
+    const ex = exById.get(r.examId)!;
+    const att = byAsg.get(r.id) ?? [];
+    const cur = att.find((a) => a.status === "in_progress") ?? null;
+    const subs = att.filter((a) => a.status === "submitted" && a.submittedAt);
+    const best = subs.reduce<(typeof subs)[number] | null>(
+      (b, a) => (!b || (a.score ?? 0) > (b.score ?? 0) ? a : b),
+      null,
+    );
+    const pastDue = r.dueAt != null && r.dueAt <= now;
+    const exhausted = r.maxAttempts != null && att.length >= r.maxAttempts;
+    const state: StudentAssignment["state"] = cur
+      ? "in_progress"
+      : subs.length > 0 && (exhausted || pastDue)
+        ? "done"
+        : subs.length === 0 && pastDue && att.length === 0
+          ? "closed"
+          : "not_started";
+    const base: StudentAssignment = {
+      id: r.id,
+      examTitle: ex.title,
+      mode: r.mode as StudentAssignment["mode"],
+      className: className.get(r.id) ?? null,
+      questionCount: qCount.get(r.examId) ?? 0,
+      durationMinutes: r.durationMinutes,
+      opensAt: r.opensAt.toISOString(),
+      dueAt: r.dueAt ? r.dueAt.toISOString() : null,
+      maxAttempts: r.maxAttempts,
+      attemptsUsed: att.length,
+      tags: ex.tags,
+      state,
+      current: cur
+        ? { attemptId: cur.id, answered: answered.get(cur.id) ?? 0, deadlineAt: cur.deadlineAt ? cur.deadlineAt.toISOString() : null }
+        : null,
+      best: best
+        ? {
+            attemptId: best.id,
+            score: best.score ?? 0,
+            maxScore: best.maxScore,
+            submittedAt: best.submittedAt!.toISOString(),
+            durationMinutes: Math.round((best.submittedAt!.getTime() - best.startedAt.getTime()) / 60000),
+          }
+        : null,
+    };
+    const detail: StudentAssignmentDetail = {
+      ...base,
+      description: ex.description,
+      reveal: r.reveal as StudentAssignmentDetail["reveal"],
+      shuffleQuestions: r.shuffleQuestions,
+      shuffleChoices: r.shuffleChoices,
+      topics: topics.get(r.examId) ?? [],
+    };
+    return detail;
+  });
+}
+
+const visibleToStudent = (studentId: string, now: Date, db: Db) =>
+  and(sql`${assignments.id} in ${studentAssignmentIds(db, studentId)}`, sql`${assignments.opensAt} <= ${now.toISOString()}::timestamptz`);
+
+meRoutes.get("/assignments", async (c) => {
+  const db = c.get("db");
+  const now = c.get("now")();
+  const rows = await db
+    .select()
+    .from(assignments)
+    .where(visibleToStudent(c.get("user").id, now, db))
+    .orderBy(sql`${assignments.dueAt} asc nulls last`, asc(assignments.createdAt), asc(assignments.id));
+  if (!rows.length) return c.json([]);
+  const out = await buildStudentAssignments(db, c.get("user").id, rows, now);
+  // Danh sách không kèm trường chi tiết.
+  return c.json(out.map(({ description: _d, reveal: _r, shuffleQuestions: _sq, shuffleChoices: _sc, topics: _t, ...a }) => a));
+});
+
+meRoutes.get("/assignments/:id", async (c) => {
+  const db = c.get("db");
+  const now = c.get("now")();
+  const id = c.req.param("id");
+  if (!isUuid(id)) return c.json({ error: "not_found" }, 404);
+  const [row] = await db
+    .select()
+    .from(assignments)
+    .where(and(eq(assignments.id, id), visibleToStudent(c.get("user").id, now, db)))
+    .limit(1);
+  if (!row) return c.json({ error: "not_found" }, 404);
+  return c.json((await buildStudentAssignments(db, c.get("user").id, [row], now))[0]);
 });

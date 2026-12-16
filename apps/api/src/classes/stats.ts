@@ -1,6 +1,6 @@
-import { inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { classMembers } from "../db/schema";
+import { assignmentTargets, assignments, classMembers } from "../db/schema";
 
 export type ClassStat = { studentCount: number; pendingCount: number; openAssignments: number; avg10: number | null };
 export type MemberStat = { submittedCount: number; avg10: number | null };
@@ -9,7 +9,7 @@ export type MemberStat = { submittedCount: number; avg10: number | null };
  * Số liệu cho danh sách lớp, mỗi loại một truy vấn gộp (không truy vấn lặp theo dòng).
  * Task 5+ mở rộng `openAssignments` và `avg10` bằng cách thêm truy vấn gộp tại đây.
  */
-export async function classStats(db: Db, classIds: string[]): Promise<Map<string, ClassStat>> {
+export async function classStats(db: Db, classIds: string[], now: Date): Promise<Map<string, ClassStat>> {
   const out = new Map<string, ClassStat>();
   for (const id of classIds) out.set(id, { studentCount: 0, pendingCount: 0, openAssignments: 0, avg10: null });
   if (!classIds.length) return out;
@@ -27,6 +27,20 @@ export async function classStats(db: Db, classIds: string[]): Promise<Map<string
     s.studentCount = r.active;
     s.pendingCount = r.pending;
   }
+  // Giao đề đang mở: đã mở (opensAt <= now) và chưa quá hạn (dueAt null hoặc > now).
+  const open = await db
+    .select({ classId: assignmentTargets.classId, n: sql<number>`count(distinct ${assignments.id})::int` })
+    .from(assignmentTargets)
+    .innerJoin(assignments, eq(assignments.id, assignmentTargets.assignmentId))
+    .where(
+      and(
+        inArray(assignmentTargets.classId, classIds),
+        sql`${assignments.opensAt} <= ${now.toISOString()}::timestamptz`,
+        sql`(${assignments.dueAt} is null or ${assignments.dueAt} > ${now.toISOString()}::timestamptz)`,
+      ),
+    )
+    .groupBy(assignmentTargets.classId);
+  for (const r of open) out.get(r.classId!)!.openAssignments = r.n;
   return out;
 }
 
