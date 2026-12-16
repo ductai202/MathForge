@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { AppEnv } from "./auth/middleware";
 import type { Db } from "./db/client";
+import { apiKeyRoutes } from "./routes/api-keys";
 import { authRoutes } from "./routes/auth";
 import type { BlobStore } from "./storage";
 
@@ -18,6 +19,7 @@ export function createApp(deps: AppDeps) {
   });
 
   app.route("/auth", authRoutes);
+  app.route("/api-keys", apiKeyRoutes);
 
   app.notFound((c) => c.json({ error: "not_found" }, 404));
   app.onError((err, c) => {
