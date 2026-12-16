@@ -54,7 +54,7 @@ export function toStudentItems(
 }
 
 /** Lời giải của một câu đã kiểm tra (chỉ dùng cho chế độ ôn tập). */
-function toReveal(q: QuestionRow, correct: boolean, points: number): Reveal1 {
+export function toReveal(q: QuestionRow, correct: boolean, points: number): Reveal1 {
   const r: Reveal1 = { number: q.number, correct, points, answer: q.answer as Reveal1["answer"] };
   if (q.accept != null) r.accept = q.accept as string[];
   if (q.solution != null) r.solution = q.solution as Block[];

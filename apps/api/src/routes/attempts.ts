@@ -1,14 +1,18 @@
+import { DEFAULT_TF_SCALE, gradeQuestion, type AnswerResponse } from "@ttc/core";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
 import { finalizeAttempt, finalizeExpired, isExpired } from "../attempts/finalize";
-import { buildAttemptView } from "../attempts/view";
+import { buildResult } from "../attempts/result";
+import { buildAttemptView, loadExamQuestions, toReveal } from "../attempts/view";
 import type { Db } from "../db/client";
-import { assignments, attemptAnswers, attempts, questions } from "../db/schema";
+import { assignments, attemptAnswers, attempts, exams, questions } from "../db/schema";
+import { rowToQuestion } from "../exams/mapping";
 import { isObject, isUuid, readJson } from "../util";
 
 export const attemptRoutes = new Hono<AppEnv>();
-attemptRoutes.use("*", requireUser({ roles: ["student"] }));
+const studentOnly = requireUser({ roles: ["student"] });
+const studentOrTeacher = requireUser({ roles: ["student", "teacher"] });
 
 const bad = { error: "invalid_body" } as const;
 const MAX_BATCH = 200;
@@ -51,7 +55,7 @@ function validResponse(type: string, r: unknown): boolean {
 /** So sánh hai response đã qua `validResponse` (khoá duy nhất nên JSON ổn định). */
 const sameResponse = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
-attemptRoutes.get("/:id", async (c) => {
+attemptRoutes.get("/:id", studentOnly, async (c) => {
   const db = c.get("db");
   const now = c.get("now")();
   const studentId = c.get("user").id;
@@ -63,7 +67,7 @@ attemptRoutes.get("/:id", async (c) => {
 
 type Entry = { number: number; response?: unknown; flagged?: boolean };
 
-attemptRoutes.put("/:id/answers", async (c) => {
+attemptRoutes.put("/:id/answers", studentOnly, async (c) => {
   const db = c.get("db");
   const now = c.get("now")();
   const studentId = c.get("user").id;
@@ -159,7 +163,7 @@ attemptRoutes.put("/:id/answers", async (c) => {
   return c.json({ savedAt: now.toISOString(), serverNow: now.toISOString() });
 });
 
-attemptRoutes.post("/:id/submit", async (c) => {
+attemptRoutes.post("/:id/submit", studentOnly, async (c) => {
   const db = c.get("db");
   const now = c.get("now")();
   const a = await ownAttempt(db, c.req.param("id"), c.get("user").id);
@@ -173,4 +177,74 @@ attemptRoutes.post("/:id/submit", async (c) => {
     maxScore: done!.maxScore,
     autoSubmitted: done!.autoSubmitted,
   });
+});
+
+attemptRoutes.post("/:id/check", studentOnly, async (c) => {
+  const db = c.get("db");
+  const now = c.get("now")();
+  const studentId = c.get("user").id;
+  await finalizeExpired(db, { studentId }, now);
+  const a = await ownAttempt(db, c.req.param("id"), studentId);
+  if (!a) return c.json({ error: "not_found" }, 404);
+  const [asg] = await db
+    .select({ mode: assignments.mode, examId: assignments.examId, tfScale: exams.tfScale })
+    .from(assignments)
+    .innerJoin(exams, eq(exams.id, assignments.examId))
+    .where(eq(assignments.id, a.assignmentId))
+    .limit(1);
+  if (asg!.mode !== "practice") return c.json({ error: "not_practice" }, 400);
+
+  const body = await readJson(c);
+  if (!isObject(body) || typeof body.number !== "number") return c.json(bad, 400);
+  const { questions: qs, groupKeys } = await loadExamQuestions(db, asg!.examId);
+  const q = qs.find((x) => x.number === body.number);
+  if (!q) return c.json(bad, 400);
+  if (body.response === null || !validResponse(q.type, body.response)) return c.json(bad, 400);
+  const response = body.response as AnswerResponse;
+  const tfScale = (asg!.tfScale as [number, number, number, number] | null) ?? DEFAULT_TF_SCALE;
+  const g = gradeQuestion(rowToQuestion(q, q.groupId ? (groupKeys.get(q.groupId) ?? null) : null), response, tfScale);
+
+  const outcome = await db.transaction(async (tx) => {
+    const [cur] = await tx.select().from(attempts).where(eq(attempts.id, a.id)).for("update");
+    if (!cur || cur.status !== "in_progress") return "closed" as const;
+    if (isExpired(cur.deadlineAt, now)) return "expired" as const;
+    const [ex] = await tx
+      .select()
+      .from(attemptAnswers)
+      .where(and(eq(attemptAnswers.attemptId, cur.id), eq(attemptAnswers.questionNumber, q.number)));
+    if (ex?.checkedAt) return "already_checked" as const;
+    await tx
+      .insert(attemptAnswers)
+      .values({ attemptId: cur.id, questionNumber: q.number, response: response as never, checkedAt: now, correct: g.correct, points: g.points, updatedAt: now })
+      .onConflictDoUpdate({
+        target: [attemptAnswers.attemptId, attemptAnswers.questionNumber],
+        set: { response: sql`excluded.response`, checkedAt: sql`excluded.checked_at`, correct: sql`excluded.correct`, points: sql`excluded.points`, updatedAt: sql`excluded.updated_at` },
+      });
+    return "ok" as const;
+  });
+  if (outcome === "expired") await finalizeAttempt(db, a.id, now, true);
+  if (outcome === "closed" || outcome === "expired") return c.json({ error: "attempt_closed", attemptId: a.id }, 409);
+  if (outcome === "already_checked") return c.json({ error: "already_checked" }, 409);
+  return c.json(toReveal(q, g.correct, g.points));
+});
+
+attemptRoutes.get("/:id/result", studentOrTeacher, async (c) => {
+  const db = c.get("db");
+  const now = c.get("now")();
+  const user = c.get("user");
+  const id = c.req.param("id");
+  if (!isUuid(id)) return c.json({ error: "not_found" }, 404);
+  if (user.role === "student") await finalizeExpired(db, { studentId: user.id }, now);
+  else {
+    const [r] = await db.select({ aid: attempts.assignmentId }).from(attempts).where(eq(attempts.id, id)).limit(1);
+    if (r) await finalizeExpired(db, { assignmentId: r.aid }, now);
+  }
+  try {
+    const res = await buildResult(db, id, { role: user.role as "teacher" | "student", id: user.id }, now);
+    if (!res) return c.json({ error: "not_found" }, 404);
+    return c.json(res);
+  } catch (e) {
+    if (e instanceof Error && e.message === "not_submitted") return c.json({ error: "not_submitted" }, 409);
+    throw e;
+  }
 });

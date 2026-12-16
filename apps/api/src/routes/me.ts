@@ -1,4 +1,4 @@
-import { isBlank, type StudentAssignment, type StudentAssignmentDetail } from "@ttc/core";
+import { isBlank, type HistoryItem, type StudentAssignment, type StudentAssignmentDetail } from "@ttc/core";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
@@ -249,10 +249,11 @@ meRoutes.post("/assignments/:id/attempts", async (c) => {
     asg.shuffleChoices,
     rand,
   );
-  let deadlineAt: Date | null = null;
-  if (mode === "test") {
-    const byDuration = asg.durationMinutes != null ? new Date(now.getTime() + asg.durationMinutes * 60_000) : null;
-    deadlineAt = byDuration && asg.dueAt ? (byDuration < asg.dueAt ? byDuration : asg.dueAt) : (byDuration ?? asg.dueAt);
+  // Test: min(bắt đầu + thời lượng, hạn nộp). Ôn tập: đóng đúng hạn nộp (null nếu không có hạn).
+  let deadlineAt: Date | null = asg.dueAt ?? null;
+  if (mode === "test" && asg.durationMinutes != null) {
+    const byDuration = new Date(now.getTime() + asg.durationMinutes * 60_000);
+    deadlineAt = asg.dueAt && asg.dueAt < byDuration ? asg.dueAt : byDuration;
   }
   try {
     const [row] = await db
@@ -277,4 +278,32 @@ meRoutes.post("/assignments/:id/attempts", async (c) => {
     if (!winner) throw e;
     return c.json({ attemptId: winner.id, mode }, 200);
   }
+});
+
+meRoutes.get("/attempts", async (c) => {
+  const db = c.get("db");
+  await finalizeExpired(db, { studentId: c.get("user").id }, c.get("now")());
+  const rows = await db
+    .select({
+      attemptId: attempts.id,
+      examTitle: exams.title,
+      mode: assignments.mode,
+      score: attempts.score,
+      maxScore: attempts.maxScore,
+      submittedAt: attempts.submittedAt,
+    })
+    .from(attempts)
+    .innerJoin(assignments, eq(assignments.id, attempts.assignmentId))
+    .innerJoin(exams, eq(exams.id, assignments.examId))
+    .where(and(eq(attempts.studentId, c.get("user").id), eq(attempts.status, "submitted")))
+    .orderBy(sql`${attempts.submittedAt} desc`, sql`${attempts.startedAt} desc`);
+  const out: HistoryItem[] = rows.map((r) => ({
+    attemptId: r.attemptId,
+    examTitle: r.examTitle,
+    mode: r.mode as HistoryItem["mode"],
+    score: r.score ?? 0,
+    maxScore: r.maxScore,
+    submittedAt: (r.submittedAt ?? new Date(0)).toISOString(),
+  }));
+  return c.json(out);
 });
