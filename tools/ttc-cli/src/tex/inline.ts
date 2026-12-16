@@ -6,7 +6,7 @@ type Style = { italic: boolean; bold: boolean };
 const ITALIC = new Set(["textit", "emph", "textsl", "underline", "uline"]);
 const BOLD = new Set(["textbf", "bfseries_arg"]);
 /** Lệnh nhận 1 đối số, chỉ lấy nội dung bên trong. */
-const TRANSPARENT = new Set(["text", "textrm", "textsf", "texttt", "textnormal", "textup", "textmd", "textsc", "mbox", "hbox", "fbox", "makebox", "textcolor_dummy"]);
+const TRANSPARENT = new Set(["text", "textrm", "textsf", "texttt", "textnormal", "textup", "textmd", "textsc", "mbox", "hbox", "fbox", "makebox", "shortstack", "cellcolor_dummy"]);
 /** Lệnh không có đối số, bị xoá không cảnh báo (xếp trang, cỡ chữ ...). */
 const VOID = new Set([
   "noindent", "hsaO", "small", "footnotesize", "scriptsize", "tiny", "large", "Large", "LARGE", "normalsize", "centering",
@@ -15,7 +15,7 @@ const VOID = new Set([
   "upshape", "oNhoe_dummy", "okq", "indent", "break", "protect", "leavevmode",
 ]);
 /** Lệnh nhận đúng 1 đối số (có thể kèm [..] phía trước) bị xoá không cảnh báo. */
-const DROP1 = new Set(["vspace", "needspace", "hspace", "addvspace", "vphantom", "hphantom", "label", "pagebreak_dummy", "phantomsection_dummy"]);
+const DROP1 = new Set(["vspace", "needspace", "hspace", "addvspace", "vphantom", "hphantom", "label", "color", "rowcolor", "cellcolor", "columncolor"]);
 /** Lệnh nhận 2 đối số bị xoá không cảnh báo. */
 const DROP2 = new Set(["setlength", "renewcommand", "newcommand", "providecommand", "setcounter", "addtolength"]);
 /** Lệnh chỉ nhận [..] tuỳ chọn bị xoá. */
@@ -303,7 +303,23 @@ function convert(src: string, st: Style, out: Out, warn: Warn, lists: { kind: "i
         }
         continue;
       }
+      if (name === "textcolor") {
+        // \textcolor{màu}{chữ}: bỏ màu, giữ chữ
+        skipWs();
+        if (src[i] === "{") i = readGroup(src, i).end;
+        skipWs();
+        if (src[i] === "{") {
+          const g = readGroup(src, i);
+          i = g.end;
+          out.text(sub(g.content, st));
+        }
+        continue;
+      }
       if (ITALIC.has(name) || BOLD.has(name) || TRANSPARENT.has(name)) {
+        if (name === "shortstack" || name === "makebox" || name === "fbox") {
+          const o = readOptional(src, i);
+          if (o) i = o.end;
+        }
         skipWs();
         if (src[i] !== "{") {
           warn(`\\${name} thiếu đối số {..}`);
