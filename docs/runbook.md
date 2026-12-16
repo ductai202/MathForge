@@ -1,0 +1,71 @@
+# Runbook: chạy thử và triển khai
+
+## A. Chạy thử trên máy (không cần tài khoản nào)
+
+Yêu cầu: Node ≥ 22 và pnpm.
+
+```powershell
+pnpm install
+pnpm --filter @ttc/web build
+pnpm --filter @ttc/api dev
+```
+
+Mở http://localhost:8787 và đăng nhập `thaylong` / `ttc-demo-123` (đổi bằng biến môi trường `TTC_TEACHER_USER`, `TTC_TEACHER_PASSWORD`).
+
+- Dữ liệu nằm ở thư mục `.local/` (DB nhúng PGlite và ảnh). Xoá thư mục này để về trạng thái trắng.
+- Sửa giao diện có hot reload: chạy `pnpm dev` ở thư mục gốc (API cổng 8787 và Vite cổng 5173), rồi mở http://localhost:5173.
+- Chạy bằng Worker thật trên máy: `pnpm --filter @ttc/api dev:worker` (cần `.dev.vars` có `DB_URL` trỏ tới Postgres hỗ trợ giao thức Neon).
+
+## B. Quy trình nhập đề
+
+1. **Chuyển LaTeX sang bundle** (trên máy giáo viên, cần XeLaTeX và poppler để cắt/vẽ hình):
+
+   ```powershell
+   pnpm --filter @ttc/cli exec tsx src/cli.ts convert "<thư mục project dethi>" -o bundle-out --prefix hsa21 --book "<file book.pdf>"
+   ```
+
+   Lưu ý: lệnh `pnpm --filter ... exec` chạy trong thư mục `tools/ttc-cli`, nên hãy dùng **đường dẫn tuyệt đối** cho thư mục project, `-o`, `--book` và thư mục bundle.
+
+   Thiếu `--book`, XeLaTeX hoặc poppler thì hình thành ảnh giữ chỗ và có cảnh báo. Thêm `--skip-figures` để bỏ qua hoàn toàn việc render hình.
+2. **Đẩy lên** bằng một trong hai cách:
+   - Dòng lệnh: tạo khoá ở trang **Khoá API**, rồi
+     ```powershell
+     $env:TTC_API_KEY = "ttc_..."
+     pnpm --filter @ttc/cli exec tsx src/cli.ts push bundle-out --api https://<tên miền>
+     ```
+     Thêm `--replace` để ghi đè đề nháp cùng mã.
+   - Web: nén thư mục bundle thành `.zip` rồi vào **Nhập đề**.
+3. Đề vào trạng thái **nháp**. Mở **Xem trước**, lọc các câu "Cần kiểm tra", sửa đáp án, rồi **Xuất bản**.
+
+AI cục bộ cũng đẩy đề theo cách này: đọc JSON Schema ở `GET /api/v1/format/schema`, sinh bundle `ttc-exam/v1`, gọi `ttc push`.
+
+## C. Triển khai 0đ (Cloudflare + Neon)
+
+Làm một lần:
+
+1. Tạo tài khoản [Cloudflare](https://dash.cloudflare.com) và [Neon](https://neon.tech).
+2. Neon: tạo project ở vùng Singapore. Trong cài đặt compute, đặt autoscaling tối thiểu và tối đa đều **0,25 CU**. Lấy chuỗi kết nối (dạng `postgresql://...`).
+3. Cloudflare: tạo bucket ảnh.
+   ```powershell
+   pnpm --filter @ttc/api exec wrangler r2 bucket create ttc-assets
+   ```
+4. Đặt secret cho Worker.
+   ```powershell
+   pnpm --filter @ttc/api exec wrangler secret put DB_URL
+   ```
+5. Thêm GitHub secrets cho repo: `CLOUDFLARE_API_TOKEN` (quyền Workers và R2), `CLOUDFLARE_ACCOUNT_ID`, `DATABASE_URL`.
+6. Push lên `main`: workflow `deploy.yml` sẽ test, build web, chạy migration rồi `wrangler deploy`.
+7. Tạo tài khoản giáo viên đầu tiên:
+   ```powershell
+   $env:DATABASE_URL = "postgresql://..."; $env:TTC_PASSWORD = "<mật khẩu>"
+   pnpm --filter @ttc/api create-teacher --username thaylong --name "Thầy Long"
+   ```
+8. Gắn tên miền riêng trong Cloudflare (Workers → Settings → Domains).
+
+Cron `*/4 11-15 * * *` (UTC, tức 18h–23h giờ Việt Nam) chạy `select 1` để Neon không ngủ trong giờ học sinh làm bài. Ngoài giờ này DB được phép ngủ.
+
+## D. Kiểm tra sau khi deploy
+
+1. Mở `https://<tên miền>/login` và đăng nhập.
+2. `ttc push` một đề, xem trước có đủ công thức và hình.
+3. Trên dashboard Cloudflare, thời gian CPU trung bình của các request `/api/v1/*` phải dưới 10 ms. Riêng `login` (PBKDF2 100.000 vòng) có thể vượt; nếu vậy ghi lại để cân nhắc gói 5 USD/tháng (spec §11).

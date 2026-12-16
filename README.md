@@ -2,7 +2,7 @@
 
 Hệ thống luyện đề và kiểm tra môn Toán của **Toán Thực Chiến**. Giáo viên dùng nó để đăng đề và tài liệu, học sinh dùng để ôn tập và thi thử. Khách có thể làm đề test hoặc đề quảng cáo để được tư vấn học.
 
-> **Trạng thái:** mới xong giai đoạn lên kế hoạch, chưa có code. Xem [tài liệu thiết kế](docs/superpowers/specs/2026-12-16-toan-thuc-chien-design.md), [plan giai đoạn 1](docs/superpowers/plans/2026-12-16-ttc-p1-nen-tang-va-nhap-de.md) và [thiết kế giao diện](docs/design/README.md) (33 màn; code frontend phải làm theo).
+> **Trạng thái:** giai đoạn 1 (nền tảng và nhập đề) đã xong code và test, xem [tiến độ](docs/progress.md); cách chạy thử ở [runbook](docs/runbook.md). Xem [tài liệu thiết kế](docs/superpowers/specs/2026-12-16-toan-thuc-chien-design.md), [plan giai đoạn 1](docs/superpowers/plans/2026-12-16-ttc-p1-nen-tang-va-nhap-de.md) và [thiết kế giao diện](docs/design/README.md) (33 màn; code frontend phải làm theo).
 
 ## Tính năng chính
 
@@ -32,7 +32,17 @@ Trình duyệt: React SPA ──────────────► Cloudfla
 - **Việc chuyển LaTeX chạy trên máy giáo viên**, nên máy chủ không cần cài XeLaTeX.
 - **Web không giữ trạng thái**, nên khi học sinh tăng chỉ cần đổi gói hoặc chuyển hạ tầng, không phải viết lại code.
 
-## Cấu trúc dự kiến
+## Chạy thử nhanh
+
+```powershell
+pnpm install
+pnpm --filter @ttc/web build
+pnpm --filter @ttc/api dev
+```
+
+Mở http://localhost:8787, đăng nhập `thaylong` / `ttc-demo-123`. Chi tiết (nhập đề, triển khai 0đ) trong [runbook](docs/runbook.md).
+
+## Cấu trúc
 
 ```
 packages/core     định dạng đề, chấm điểm, markup, upload bundle (dùng chung)

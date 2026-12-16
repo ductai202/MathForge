@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Trạng thái thực hiện (2026-12-16):** cả 16 task đã làm xong. Chi tiết, số test và giới hạn đã biết: [docs/progress.md](../../progress.md). Khác plan: dùng `test` từng package (`pnpm -r test`) thay cho `vitest.workspace.ts`; `Response` của core có thêm alias `AnswerResponse`; thêm server dev local `apps/api/scripts/dev-server.ts`.
+
 **Goal:** Thầy Long chuyển bộ đề LaTeX `dethi` thành bundle chuẩn ngay trên máy mình, rồi đẩy lên site thật (bằng CLI hoặc qua web). Thầy xem trước đề với công thức và hình đầy đủ, sau đó xuất bản. Toàn bộ hạ tầng chạy ở mức 0đ.
 
 **Architecture:** Monorepo pnpm gồm 4 phần:
