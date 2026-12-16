@@ -1,4 +1,4 @@
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, ne } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { sessions, users } from "../db/schema";
 import { randomToken, sha256Hex } from "./tokens";
@@ -11,6 +11,8 @@ export type AuthUser = {
   role: "teacher" | "student";
   username: string;
   displayName: string;
+  phone: string | null;
+  mustChangePassword: boolean;
   via: "session" | "api_key";
 };
 
@@ -32,6 +34,8 @@ export async function getSessionUser(db: Db, token: string, now: Date): Promise<
       role: users.role,
       username: users.username,
       displayName: users.displayName,
+      phone: users.phone,
+      mustChangePassword: users.mustChangePassword,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
@@ -46,6 +50,14 @@ export async function getSessionUser(db: Db, token: string, now: Date): Promise<
   const r = rows[0];
   if (!r) return null;
   return { ...r, role: r.role as AuthUser["role"], via: "session" };
+}
+
+/** Xoá mọi phiên của user, trừ phiên có token đã cho (nếu có). */
+export async function deleteOtherSessions(db: Db, userId: string, keepToken?: string): Promise<void> {
+  const keep = keepToken ? await sha256Hex(keepToken) : null;
+  await db
+    .delete(sessions)
+    .where(keep ? and(eq(sessions.userId, userId), ne(sessions.tokenHash, keep)) : eq(sessions.userId, userId));
 }
 
 export async function deleteSession(db: Db, token: string): Promise<void> {

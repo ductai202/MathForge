@@ -1,12 +1,29 @@
-import { eq } from "drizzle-orm";
+import { normalizePhone, type Me } from "@ttc/core";
+import { and, eq, ne, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { DUMMY_HASH, verifyPassword } from "../auth/password";
+import { DUMMY_HASH, hashPassword, verifyPassword } from "../auth/password";
 import { requireUser, type AppEnv } from "../auth/middleware";
-import { SESSION_COOKIE, SESSION_MAX_AGE, createSession, deleteSession } from "../auth/session";
-import { users } from "../db/schema";
+import {
+  SESSION_COOKIE,
+  SESSION_MAX_AGE,
+  createSession,
+  deleteOtherSessions,
+  deleteSession,
+  type AuthUser,
+} from "../auth/session";
+import { classMembers, users } from "../db/schema";
 
 export const authRoutes = new Hono<AppEnv>();
+
+const toMe = (u: Pick<AuthUser, "id" | "role" | "username" | "displayName" | "phone" | "mustChangePassword">): Me => ({
+  id: u.id,
+  role: u.role,
+  username: u.username,
+  displayName: u.displayName,
+  phone: u.phone,
+  mustChangePassword: u.mustChangePassword,
+});
 
 authRoutes.post("/login", async (c) => {
   const body = await c.req.json().catch(() => null);
@@ -15,12 +32,31 @@ authRoutes.post("/login", async (c) => {
   if (!username || !password) return c.json({ error: "invalid_body" }, 400);
 
   const db = c.get("db");
-  const [u] = await db.select().from(users).where(eq(users.username, username)).limit(1);
+  const phone = normalizePhone(username);
+  const where = phone
+    ? eq(users.phone, phone)
+    : or(
+        eq(users.username, username),
+        and(eq(users.role, "student"), sql`lower(${users.username}) = lower(${username})`),
+      );
+  const [u] = await db.select().from(users).where(where).limit(1);
   // Luôn băm một lần dù user không tồn tại, để thời gian phản hồi không lộ thông tin.
   const ok = await verifyPassword(password, u?.passwordHash ?? DUMMY_HASH);
   if (!u || !ok || u.disabled) return c.json({ error: "invalid_credentials" }, 401);
 
-  const token = await createSession(db, u.id, c.get("now")());
+  if (u.role === "student") {
+    const ms = await db
+      .select({ status: classMembers.status })
+      .from(classMembers)
+      .where(eq(classMembers.userId, u.id));
+    if (ms.some((m) => m.status === "pending") && !ms.some((m) => m.status === "active")) {
+      return c.json({ error: "pending_approval" }, 403);
+    }
+  }
+
+  const now = c.get("now")();
+  await db.update(users).set({ lastLoginAt: now }).where(eq(users.id, u.id));
+  const token = await createSession(db, u.id, now);
   setCookie(c, SESSION_COOKIE, token, {
     httpOnly: true,
     secure: true,
@@ -28,9 +64,7 @@ authRoutes.post("/login", async (c) => {
     path: "/",
     maxAge: SESSION_MAX_AGE,
   });
-  return c.json({
-    user: { id: u.id, role: u.role, username: u.username, displayName: u.displayName },
-  });
+  return c.json({ user: toMe({ ...u, role: u.role as AuthUser["role"] }) });
 });
 
 authRoutes.post("/logout", async (c) => {
@@ -40,7 +74,40 @@ authRoutes.post("/logout", async (c) => {
   return c.body(null, 204);
 });
 
-authRoutes.get("/me", requireUser(), (c) => {
-  const { id, role, username, displayName } = c.get("user");
-  return c.json({ user: { id, role, username, displayName } });
+authRoutes.get("/me", requireUser({ allowMustChange: true }), (c) => c.json({ user: toMe(c.get("user")) }));
+
+authRoutes.post("/change-password", requireUser({ allowMustChange: true }), async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const newPassword = body && typeof body.newPassword === "string" ? body.newPassword : "";
+  const currentPassword = body && typeof body.currentPassword === "string" ? body.currentPassword : "";
+  if (newPassword.length < 8) return c.json({ error: "weak_password" }, 400);
+
+  const db = c.get("db");
+  const me = c.get("user");
+  const [u] = await db.select().from(users).where(eq(users.id, me.id)).limit(1);
+  if (!u) return c.json({ error: "unauthorized" }, 401);
+  if (!u.mustChangePassword) {
+    if (!currentPassword || !(await verifyPassword(currentPassword, u.passwordHash))) {
+      return c.json({ error: "invalid_credentials" }, 401);
+    }
+  }
+  await db
+    .update(users)
+    .set({ passwordHash: await hashPassword(newPassword), mustChangePassword: false })
+    .where(eq(users.id, u.id));
+  await deleteOtherSessions(db, u.id, getCookie(c, SESSION_COOKIE));
+  return c.body(null, 204);
+});
+
+authRoutes.post("/forgot", async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const phone = body && typeof body.phone === "string" ? normalizePhone(body.phone) : null;
+  if (phone) {
+    await c
+      .get("db")
+      .update(users)
+      .set({ resetRequestedAt: c.get("now")() })
+      .where(and(eq(users.phone, phone), eq(users.role, "student"), ne(users.disabled, true)));
+  }
+  return c.body(null, 204);
 });
