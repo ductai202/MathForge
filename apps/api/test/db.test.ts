@@ -85,4 +85,20 @@ describe("db schema", () => {
     expect(r!.points).toBe(1);
     expect(r!.tags).toEqual([]);
   });
+
+  it("round-trips string jsonb answers without turning them into numbers/booleans", async () => {
+    const e = await mkExam("jsonb-roundtrip");
+    const answers = ["4", "-3", "1,5", "true", "null", "4/3", "−3", ""];
+    let n = 0;
+    for (const a of answers) await db.insert(questions).values({ ...q(e.id, ++n), answer: a });
+    const rows = await db.select().from(questions).where(eq(questions.examId, e.id));
+    expect(rows.sort((x, y) => x.number - y.number).map((r) => r.answer)).toEqual(answers);
+    const [r] = await db
+      .insert(questions)
+      .values({ ...q(e.id, 99), type: "true_false", answer: [true, false, true, false], accept: ["1", "2"], choices: null })
+      .returning();
+    expect(r!.answer).toEqual([true, false, true, false]);
+    expect(r!.accept).toEqual(["1", "2"]);
+    expect(r!.choices).toBeNull();
+  });
 });

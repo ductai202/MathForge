@@ -1,8 +1,8 @@
 import {
   boolean,
   check,
+  customType,
   integer,
-  jsonb,
   numeric,
   pgTable,
   text,
@@ -11,6 +11,17 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+
+/**
+ * jsonb không qua cơ chế tự JSON.parse của Drizzle: pg/neon/pglite đã parse jsonb sẵn,
+ * nên khi giá trị là chuỗi (vd đáp án "-3") Drizzle sẽ parse lần hai và biến nó thành số -3.
+ */
+const jsonb = <T = unknown>(name: string) =>
+  customType<{ data: T; driverData: unknown }>({
+    dataType: () => "jsonb",
+    toDriver: (v) => JSON.stringify(v),
+    fromDriver: (v) => v as T,
+  })(name);
 
 const id = () => uuid("id").primaryKey().defaultRandom();
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });

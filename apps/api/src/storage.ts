@@ -23,7 +23,7 @@ export function r2Store(bucket: R2Bucket): BlobStore {
   };
 }
 
-export function memoryStore(): BlobStore & { size(): number } {
+export function memoryStore(): BlobStore & { size(): number; delete(key: string): void } {
   const m = new Map<string, { data: ArrayBuffer; contentType: string }>();
   return {
     async put(key, body, contentType) {
@@ -47,5 +47,6 @@ export function memoryStore(): BlobStore & { size(): number } {
       return m.has(key);
     },
     size: () => m.size,
+    delete: (key) => void m.delete(key),
   };
 }
