@@ -53,3 +53,9 @@ export function formatDayMonthTime(iso: string | null | undefined): string {
 export function formatScore(n: number): string {
   return n.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
 }
+
+/** "Thứ Tư, 16/12/2026" (giờ Việt Nam). */
+export function formatLongDate(d: Date = new Date()): string {
+  const wd = d.toLocaleDateString("vi-VN", { timeZone: TZ, weekday: "long" });
+  return `${wd.charAt(0).toUpperCase()}${wd.slice(1)}, ${formatDate(d.toISOString())}`;
+}

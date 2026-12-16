@@ -1,8 +1,9 @@
 import { Link } from "react-router";
 
-export type SidebarKey = "de" | "nhap" | "api" | "";
+export type SidebarKey = "tongquan" | "de" | "nhap" | "lop" | "giao" | "diem" | "api" | "";
 
 const GROUPS: { label: string; items: { key: SidebarKey; label: string; to: string }[] }[] = [
+  { label: "CHUNG", items: [{ key: "tongquan", label: "Tổng quan", to: "/teacher" }] },
   {
     label: "NỘI DUNG",
     items: [
@@ -10,12 +11,20 @@ const GROUPS: { label: string; items: { key: SidebarKey; label: string; to: stri
       { key: "nhap", label: "Nhập đề", to: "/teacher/import" },
     ],
   },
+  {
+    label: "LỚP HỌC",
+    items: [
+      { key: "lop", label: "Lớp & học sinh", to: "/teacher/classes" },
+      { key: "giao", label: "Giao đề", to: "/teacher/assign" },
+      { key: "diem", label: "Bảng điểm", to: "/teacher/scores" },
+    ],
+  },
   { label: "HỆ THỐNG", items: [{ key: "api", label: "Khoá API", to: "/teacher/api-keys" }] },
 ];
 
 const ITEM = "block no-underline rounded-lg px-3 py-[9px] text-sm min-h-11 box-border flex items-center";
 
-/** Menu trái của giáo viên (GvSidebar.dc.html). Ở P1 chỉ có các mục đã có màn. */
+/** Menu trái của giáo viên (GvSidebar.dc.html). Chỉ hiện các mục của P1-P2; mục của P3 và P4 ẩn tới giai đoạn của chúng. */
 export function TeacherSidebar({
   active,
   userName,

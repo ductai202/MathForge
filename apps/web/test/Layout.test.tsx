@@ -22,14 +22,18 @@ describe("Teacher layout (protected)", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/teacher"));
   });
 
-  it("renders the sidebar with only the P1 items", async () => {
-    mockApi({ "GET /auth/me": { json: { user: teacher } } });
+  it("renders the sidebar with the P2 groups and items only", async () => {
+    mockApi({ "GET /auth/me": { json: { user: teacher } }, "GET /teacher/overview": { status: 500, json: { error: "x" } } });
     renderRoute("/teacher");
     const nav = await screen.findByRole("navigation", { name: "Menu giáo viên" });
     const links = within(nav).getAllByRole("link").map((l) => l.textContent);
-    expect(links).toEqual(expect.arrayContaining(["Đề thi", "Nhập đề", "Khoá API"]));
+    expect(links).toEqual(expect.arrayContaining(["Tổng quan", "Đề thi", "Nhập đề", "Lớp & học sinh", "Giao đề", "Bảng điểm", "Khoá API"]));
+    expect(within(nav).getByRole("link", { name: "Bảng điểm" })).toHaveAttribute("href", "/teacher/scores");
+    expect(within(nav).getByRole("link", { name: "Giao đề" })).toHaveAttribute("href", "/teacher/assign");
+    expect(within(nav).getByRole("link", { name: "Lớp & học sinh" })).toHaveAttribute("href", "/teacher/classes");
+    for (const g of ["CHUNG", "NỘI DUNG", "LỚP HỌC", "HỆ THỐNG"]) expect(within(nav).getByText(g)).toBeInTheDocument();
     expect(within(nav).getByRole("button", { name: "Đăng xuất" })).toBeInTheDocument();
-    for (const hidden of ["Tổng quan", "Ngân hàng câu hỏi", "Lớp & học sinh", "Cài đặt", "Bảng điểm"]) {
+    for (const hidden of ["Ngân hàng câu hỏi", "Cài đặt", "Link khách", "Tài liệu"]) {
       expect(within(nav).queryByText(hidden)).toBeNull();
     }
     expect(within(nav).getByText("Thầy Long · Giáo viên")).toBeInTheDocument();
@@ -69,6 +73,7 @@ describe("Teacher layout (protected)", () => {
     renderRoute("/teacher");
     expect(await screen.findByRole("alert")).toHaveTextContent("Không tải được");
     api.set("GET /auth/me", { json: { user: teacher } });
+    api.set("GET /teacher/overview", { status: 500, json: { error: "x" } });
     fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
     expect(await screen.findByText("Chào Thầy Long")).toBeInTheDocument();
   });

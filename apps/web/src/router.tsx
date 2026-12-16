@@ -1,7 +1,9 @@
 import { createBrowserRouter, createMemoryRouter, Navigate, type RouteObject } from "react-router";
 import Login from "./pages/Login";
 import TeacherLayout from "./pages/teacher/Layout";
-import TeacherHome from "./pages/teacher/Home";
+import Overview from "./pages/teacher/Overview";
+import Classes from "./pages/teacher/Classes";
+import ClassDetail from "./pages/teacher/ClassDetail";
 import Exams from "./pages/teacher/Exams";
 import ExamPreview from "./pages/teacher/ExamPreview";
 import Import from "./pages/teacher/Import";
@@ -43,10 +45,12 @@ export const routes: RouteObject[] = [
     path: "/teacher",
     element: <TeacherLayout />,
     children: [
-      { index: true, element: <TeacherHome /> },
+      { index: true, element: <Overview /> },
       { path: "exams", element: <Exams /> },
       { path: "exams/:id", element: <ExamPreview /> },
       { path: "import", element: <Import /> },
+      { path: "classes", element: <Classes /> },
+      { path: "classes/:id", element: <ClassDetail /> },
       { path: "api-keys", element: <ApiKeys /> },
       { path: "attempts/:id", element: <Result /> },
     ],
