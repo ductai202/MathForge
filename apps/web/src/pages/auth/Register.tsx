@@ -5,7 +5,8 @@ import { api, ApiError, errorMessage } from "../../lib/api";
 import { BackLink, FIELD, MobileFrame, PRIMARY } from "../../components/student/Frame";
 
 type ClassInfo = { name: string; teacherName: string };
-type Lookup = { state: "idle" } | { state: "ok"; info: ClassInfo } | { state: "missing" };
+type Lookup = { state: "idle" } | { state: "ok"; info: ClassInfo } | { state: "missing" } | { state: "closed" } | { state: "error" };
+const CLOSED = "Lớp này đang đóng đăng ký. Hãy nhắn thầy để được thêm vào lớp.";
 
 export default function Register() {
   const navigate = useNavigate();
@@ -24,8 +25,10 @@ export default function Register() {
     try {
       const info = await api<ClassInfo>(`/public/classes/${encodeURIComponent(c)}`);
       setLookup({ state: "ok", info });
-    } catch {
-      setLookup({ state: "missing" });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) setLookup({ state: "missing" });
+      else if (e instanceof ApiError && e.code === "registration_closed") setLookup({ state: "closed" });
+      else setLookup({ state: "error" });
     }
   };
 
@@ -49,7 +52,7 @@ export default function Register() {
     e.preventDefault();
     if (register.isPending) return;
     if (!code.trim() || !name.trim() || !phone.trim()) return setLocalErr("Nhập đủ mã lớp, họ tên và số điện thoại");
-    if (password.length < 8) return setLocalErr("Mật khẩu tối thiểu 8 ký tự");
+    if (password.length < 8) return setLocalErr("Mật khẩu cần từ 8 đến 128 ký tự.");
     setLocalErr(null);
     register.mutate();
   };
@@ -61,7 +64,13 @@ export default function Register() {
       ? "Số điện thoại đã có tài khoản. Hãy đăng nhập rồi tham gia lớp bằng mã trong mục Tài khoản."
       : e instanceof ApiError && e.code === "class_not_found"
         ? "Không tìm thấy lớp với mã này"
-        : `Không gửi được yêu cầu. ${errorMessage(e)}`;
+        : e instanceof ApiError && e.code === "registration_closed"
+          ? CLOSED
+          : e instanceof ApiError && e.code === "weak_password"
+            ? "Mật khẩu cần từ 8 đến 128 ký tự."
+            : e instanceof ApiError && e.code === "invalid_body"
+              ? "Thông tin chưa hợp lệ. Hãy kiểm tra lại số điện thoại và các ô đã nhập."
+              : `Không gửi được yêu cầu. ${errorMessage(e)}`;
   const err = localErr ?? apiErr;
 
   return (
@@ -93,15 +102,19 @@ export default function Register() {
             }}
             onBlur={check}
             className={`h-[46px] rounded-[10px] px-[13px] text-[15px] tracking-[0.06em] font-semibold text-ink box-border ${
-              lookup.state === "ok" ? "border-2 border-ok" : lookup.state === "missing" ? "border-2 border-bad" : "border border-border"
+              lookup.state === "ok" ? "border-2 border-ok" : lookup.state !== "idle" ? "border-2 border-bad" : "border border-border"
             }`}
           />
-          {lookup.state === "ok" && (
-            <span className="text-xs text-ok font-semibold">
-              ✓ {lookup.info.name} · {lookup.info.teacherName}
-            </span>
-          )}
-          {lookup.state === "missing" && <span className="text-xs text-bad font-semibold">Không tìm thấy lớp với mã này</span>}
+          <div aria-live="polite">
+            {lookup.state === "ok" && (
+              <span className="text-xs text-ok font-semibold">
+                ✓ {lookup.info.name} · {lookup.info.teacherName}
+              </span>
+            )}
+            {lookup.state === "missing" && <span className="text-xs text-bad font-semibold">Không tìm thấy lớp với mã này</span>}
+            {lookup.state === "closed" && <span className="text-xs text-bad font-semibold">{CLOSED}</span>}
+            {lookup.state === "error" && <span className="text-xs text-bad font-semibold">Không kiểm tra được mã lớp. Thử lại sau.</span>}
+          </div>
         </div>
 
         <div className="flex flex-col gap-[5px]">
@@ -138,7 +151,7 @@ export default function Register() {
           <label htmlFor="pw" className="text-[13px] font-semibold">
             Mật khẩu
           </label>
-          <input id="pw" type="password" autoComplete="new-password" value={password} onChange={(ev) => setPassword(ev.target.value)} className={FIELD} />
+          <input id="pw" type="password" maxLength={128} autoComplete="new-password" value={password} onChange={(ev) => setPassword(ev.target.value)} className={FIELD} />
           <span className="text-xs text-muted">Tối thiểu 8 ký tự</span>
         </div>
 

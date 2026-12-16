@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { mockApi, renderRoute, student, teacher } from "./helpers";
+import { mockApi, renderRoute, student } from "./helpers";
 
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
@@ -171,6 +171,78 @@ describe("Forgot and Pending", () => {
   });
 });
 
-describe("keeps teacher fixture", () => {
-  it("is a teacher", () => expect(teacher.role).toBe("teacher"));
+
+describe("error mapping", () => {
+  const fillRegister = () => {
+    type("Mã lớp", "HSA-K25");
+    type("Họ và tên", "A");
+    type("Số điện thoại (dùng để đăng nhập)", "0912345678");
+    type("Mật khẩu", "abcdefgh");
+    fireEvent.click(screen.getByRole("button", { name: "Gửi yêu cầu vào lớp" }));
+  };
+
+  it("blur: 404 not found, 403 closed, other error", async () => {
+    const api = mockApi({ "GET /public/classes/X1": { status: 404, json: { error: "class_not_found" } } });
+    renderRoute("/register");
+    type("Mã lớp", "x1");
+    fireEvent.blur(screen.getByLabelText("Mã lớp"));
+    expect(await screen.findByText("Không tìm thấy lớp với mã này")).toBeInTheDocument();
+    api.set("GET /public/classes/X1", { status: 403, json: { error: "registration_closed" } });
+    fireEvent.blur(screen.getByLabelText("Mã lớp"));
+    expect(await screen.findByText(/đang đóng đăng ký/)).toBeInTheDocument();
+    api.set("GET /public/classes/X1", { status: 500, text: "boom" });
+    fireEvent.blur(screen.getByLabelText("Mã lớp"));
+    expect(await screen.findByText("Không kiểm tra được mã lớp. Thử lại sau.")).toBeInTheDocument();
+  });
+
+  it.each([
+    [404, "class_not_found", "Không tìm thấy lớp với mã này"],
+    [403, "registration_closed", "Lớp này đang đóng đăng ký. Hãy nhắn thầy để được thêm vào lớp."],
+    [400, "weak_password", "Mật khẩu cần từ 8 đến 128 ký tự."],
+    [400, "invalid_body", "Thông tin chưa hợp lệ. Hãy kiểm tra lại số điện thoại và các ô đã nhập."],
+  ])("register submit %i %s", async (status, error, msg) => {
+    mockApi({ "POST /auth/register": { status, json: { error } } });
+    renderRoute("/register");
+    fillRegister();
+    expect(await screen.findByRole("alert")).toHaveTextContent(msg);
+  });
+
+  it("change-password maps weak_password and invalid_credentials", async () => {
+    const api = mockApi({
+      "GET /auth/me": { json: { user: student } },
+      "POST /auth/change-password": { status: 400, json: { error: "weak_password" } },
+    });
+    renderRoute("/change-password");
+    await screen.findByLabelText("Mật khẩu hiện tại");
+    type("Mật khẩu hiện tại", "cu12345678");
+    type("Mật khẩu mới", "minhanh2008");
+    type("Nhập lại mật khẩu mới", "minhanh2008");
+    fireEvent.click(screen.getByRole("button", { name: "Lưu và tiếp tục" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Mật khẩu cần từ 8 đến 128 ký tự.");
+    api.set("POST /auth/change-password", { status: 401, json: { error: "invalid_credentials" } });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu và tiếp tục" }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Mật khẩu hiện tại không đúng"));
+  });
+
+  it("change-password shows retry when /auth/me fails (non-401)", async () => {
+    mockApi({ "GET /auth/me": { status: 500, text: "boom" } });
+    renderRoute("/change-password");
+    expect(await screen.findByRole("button", { name: "Thử lại" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Mật khẩu mới")).toBeNull();
+  });
+
+  it("forgot with empty phone shows a message and does not call the API", async () => {
+    const api = mockApi();
+    renderRoute("/forgot");
+    fireEvent.click(screen.getByRole("button", { name: "Gửi yêu cầu cho thầy" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Nhập số điện thoại đã đăng ký.");
+    expect(api.to("POST", "/auth/forgot")).toHaveLength(0);
+  });
+
+  it("login shows invalid credentials message", async () => {
+    mockApi({ "POST /auth/login": { status: 401, json: { error: "invalid_credentials" } } });
+    renderRoute("/login");
+    login();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Sai tên đăng nhập hoặc mật khẩu");
+  });
 });

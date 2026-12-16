@@ -6,12 +6,15 @@ import { BackLink, MobileFrame, PRIMARY } from "../../components/student/Frame";
 
 export default function Forgot() {
   const [phone, setPhone] = useState("");
+  const [empty, setEmpty] = useState(false);
   const zalo = useZaloUrl();
   const send = useMutation({ mutationFn: () => api<void>("/auth/forgot", { method: "POST", json: { phone: phone.trim() } }) });
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (send.isPending || !phone.trim()) return;
+    if (send.isPending) return;
+    if (!phone.trim()) return setEmpty(true);
+    setEmpty(false);
     send.mutate();
   };
 
@@ -38,6 +41,11 @@ export default function Forgot() {
             className="h-12 rounded-[10px] border-2 border-blue px-[13px] text-[15px] text-ink box-border"
           />
         </div>
+        {empty && (
+          <div role="alert" className="bg-bad-bg text-bad rounded-lg px-3 py-2.5 text-[13px]">
+            Nhập số điện thoại đã đăng ký.
+          </div>
+        )}
         {send.error && (
           <div role="alert" className="bg-bad-bg text-bad rounded-lg px-3 py-2.5 text-[13px]">
             Không gửi được yêu cầu. {errorMessage(send.error)}

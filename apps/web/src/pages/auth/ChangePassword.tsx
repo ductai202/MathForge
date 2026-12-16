@@ -23,7 +23,7 @@ export default function ChangePassword() {
   const [pw2, setPw2] = useState("");
   const [localErr, setLocalErr] = useState<string | null>(null);
 
-  const mustChange = me.data?.user.mustChangePassword ?? true;
+  const mustChange = me.data?.user.mustChangePassword ?? false;
 
   const save = useMutation({
     mutationFn: () =>
@@ -38,7 +38,17 @@ export default function ChangePassword() {
   });
 
   if (me.error instanceof ApiError && me.error.status === 401) return <Navigate to="/login" replace />;
-  if (me.isPending) return <div className="min-h-dvh flex items-center justify-center text-muted text-sm">Đang tải…</div>;
+  if (me.error || !me.data)
+    return me.isPending ? (
+      <div className="min-h-dvh flex items-center justify-center text-muted text-sm">Đang tải…</div>
+    ) : (
+      <div className="min-h-dvh flex flex-col items-center justify-center gap-3 text-muted text-sm p-6 text-center">
+        <span role="alert">Không tải được thông tin tài khoản. {errorMessage(me.error)}</span>
+        <button type="button" onClick={() => me.refetch()} className="min-h-11 px-4 rounded-[10px] bg-blue text-white font-semibold border-none">
+          Thử lại
+        </button>
+      </div>
+    );
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -54,7 +64,9 @@ export default function ChangePassword() {
   const apiErr =
     save.error instanceof ApiError && save.error.code === "invalid_credentials"
       ? "Mật khẩu hiện tại không đúng"
-      : save.error
+      : save.error instanceof ApiError && save.error.code === "weak_password"
+        ? "Mật khẩu cần từ 8 đến 128 ký tự."
+        : save.error
         ? `Không đổi được mật khẩu. ${errorMessage(save.error)}`
         : null;
   const err = localErr ?? apiErr;
@@ -82,7 +94,7 @@ export default function ChangePassword() {
             <label htmlFor="n0" className="text-[13px] font-semibold">
               Mật khẩu hiện tại
             </label>
-            <input id="n0" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} className={BOX} />
+            <input id="n0" type="password" maxLength={128} autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} className={BOX} />
           </div>
         )}
 
@@ -112,7 +124,7 @@ export default function ChangePassword() {
           <label htmlFor="n2" className="text-[13px] font-semibold">
             Nhập lại mật khẩu mới
           </label>
-          <input id="n2" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} className={BOX} />
+          <input id="n2" type="password" maxLength={128} autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} className={BOX} />
         </div>
 
         {err && (
