@@ -1,0 +1,71 @@
+import { and, eq, isNull } from "drizzle-orm";
+import type { Context, MiddlewareHandler } from "hono";
+import { getCookie } from "hono/cookie";
+import type { Db } from "../db/client";
+import { apiKeys, users } from "../db/schema";
+import type { BlobStore } from "../storage";
+import { SESSION_COOKIE, getSessionUser, type AuthUser } from "./session";
+import { sha256Hex } from "./tokens";
+
+export type AppEnv = {
+  Variables: {
+    db: Db;
+    blobs: BlobStore;
+    now: () => Date;
+    user: AuthUser;
+  };
+};
+
+export type RequireUserOpts = { roles?: AuthUser["role"][]; allowApiKey?: boolean };
+
+export const API_KEY_PREFIX = "ttc_";
+
+async function userFromApiKey(c: Context<AppEnv>, key: string): Promise<AuthUser | null> {
+  if (!key.startsWith(API_KEY_PREFIX)) return null;
+  const db = c.get("db");
+  const keyHash = await sha256Hex(key);
+  const rows = await db
+    .select({
+      keyId: apiKeys.id,
+      id: users.id,
+      role: users.role,
+      username: users.username,
+      displayName: users.displayName,
+    })
+    .from(apiKeys)
+    .innerJoin(users, eq(users.id, apiKeys.userId))
+    .where(and(eq(apiKeys.keyHash, keyHash), isNull(apiKeys.revokedAt), eq(users.disabled, false)))
+    .limit(1);
+  const r = rows[0];
+  if (!r) return null;
+  await db.update(apiKeys).set({ lastUsedAt: c.get("now")() }).where(eq(apiKeys.id, r.keyId));
+  return {
+    id: r.id,
+    role: r.role as AuthUser["role"],
+    username: r.username,
+    displayName: r.displayName,
+    via: "api_key",
+  };
+}
+
+/**
+ * Xác thực bằng cookie phiên; nếu `allowApiKey` thì header `Authorization: Bearer ttc_...`
+ * cũng được chấp nhận. 401 `unauthorized` khi thiếu/sai, 403 `forbidden` khi sai vai trò.
+ */
+export function requireUser(opts: RequireUserOpts = {}): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    let user: AuthUser | null = null;
+    const authz = c.req.header("authorization");
+    if (opts.allowApiKey && authz) {
+      const m = /^Bearer\s+(\S+)$/i.exec(authz.trim());
+      user = m ? await userFromApiKey(c, m[1]!) : null;
+    } else {
+      const token = getCookie(c, SESSION_COOKIE);
+      if (token) user = await getSessionUser(c.get("db"), token, c.get("now")());
+    }
+    if (!user) return c.json({ error: "unauthorized" }, 401);
+    if (opts.roles && !opts.roles.includes(user.role)) return c.json({ error: "forbidden" }, 403);
+    c.set("user", user);
+    await next();
+  };
+}

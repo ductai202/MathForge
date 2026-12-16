@@ -47,3 +47,5 @@ export async function seedUser(
     .returning({ id: users.id });
   return { id: row!.id, username, password };
 }
+
+export const j = (r: Response) => r.json() as Promise<any>;
