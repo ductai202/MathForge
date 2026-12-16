@@ -16,6 +16,7 @@ import AssignmentDetail from "./pages/student/AssignmentDetail";
 import History from "./pages/student/History";
 import Account from "./pages/student/Account";
 import TakeTest from "./pages/student/TakeTest";
+import Practice from "./pages/student/Practice";
 
 export const routes: RouteObject[] = [
   { path: "/login", element: <Login /> },
@@ -31,6 +32,7 @@ export const routes: RouteObject[] = [
       { index: true, element: <Home /> },
       { path: "assignments/:id", element: <AssignmentDetail /> },
       { path: "attempts/:id", element: <TakeTest /> },
+      { path: "practice/:id", element: <Practice /> },
       { path: "history", element: <History /> },
       { path: "me", element: <Account /> },
     ],

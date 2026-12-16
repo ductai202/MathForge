@@ -7,47 +7,15 @@ import { AnswerInput } from "../../components/student/AnswerInput";
 import { QuestionNavSheet, type NavCell } from "../../components/student/QuestionNavSheet";
 import { Timer } from "../../components/student/Timer";
 import { api, ApiError } from "../../lib/api";
-import { createAutosaver, pendingKey, type AnswerPatch, type Autosaver, type SaveStatus } from "../../lib/autosave";
+import { createAutosaver, pendingKey, type Autosaver, type SaveStatus } from "../../lib/autosave";
+import { hasAnswer, initialAnswers, readPending, type Local } from "../../lib/attempt-state";
 import { formatClock, remainingMs, serverOffsetMs } from "../../lib/clock";
 import { studentError } from "../../lib/student-errors";
 
 const TYPE_LABEL = { mcq: "Trắc nghiệm", true_false: "Đúng / Sai", short_answer: "Trả lời ngắn" } as const;
 const RETRY_SUBMIT_MS = 5000;
 
-type Local = { response: AnswerResponse | null; flagged: boolean };
-
 const isClosed = (e: unknown) => e instanceof ApiError && e.status === 409 && e.code === "attempt_closed";
-
-function readPending(attemptId: string): AnswerPatch[] {
-  try {
-    const raw = localStorage.getItem(pendingKey(attemptId));
-    const list: unknown = raw ? JSON.parse(raw) : [];
-    return Array.isArray(list) ? list.filter((p): p is AnswerPatch => !!p && typeof p.number === "number") : [];
-  } catch {
-    return [];
-  }
-}
-
-/** Câu trả lời máy chủ, đè lên bởi thay đổi chưa gửi trong localStorage. */
-function initialAnswers(v: AttemptView): Map<number, Local> {
-  const m = new Map<number, Local>();
-  for (const a of v.answers) m.set(a.number, { response: a.response, flagged: a.flagged });
-  for (const p of readPending(v.attempt.id)) {
-    const cur = m.get(p.number) ?? { response: null, flagged: false };
-    m.set(p.number, {
-      response: "response" in p ? (p.response ?? null) : cur.response,
-      flagged: "flagged" in p ? !!p.flagged : cur.flagged,
-    });
-  }
-  return m;
-}
-
-function hasAnswer(r: AnswerResponse | null | undefined): boolean {
-  if (!r) return false;
-  if ("choice" in r) return true;
-  if ("tf" in r) return r.tf.some((x) => x !== null);
-  return r.text.trim() !== "";
-}
 
 function Centered({ children }: { children: React.ReactNode }) {
   return <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted">{children}</div>;
