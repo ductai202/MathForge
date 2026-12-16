@@ -1,4 +1,4 @@
-import { createApp } from "../src/app";
+import { createApp, type AppDeps } from "../src/app";
 import type { Db } from "../src/db/client";
 import { memoryStore } from "../src/storage";
 import { createTestDb, j, seedUser } from "./helpers";
@@ -12,11 +12,11 @@ export type Opts = {
   headers?: Record<string, string>;
 };
 
-export async function createHarness() {
+export async function createHarness(deps: { config?: AppDeps["config"] } = {}) {
   const db = await createTestDb();
   const blobs = memoryStore();
   const clock = { now: new Date("2026-12-16T10:00:00Z") };
-  const app = createApp({ db, blobs, now: () => clock.now });
+  const app = createApp({ db, blobs, now: () => clock.now, config: deps.config });
 
   const req = (method: string, path: string, o: Opts = {}) => {
     const headers: Record<string, string> = { ...o.headers };

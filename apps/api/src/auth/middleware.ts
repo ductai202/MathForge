@@ -12,6 +12,7 @@ export type AppEnv = {
     db: Db;
     blobs: BlobStore;
     now: () => Date;
+    config: { zaloUrl: string | null };
     user: AuthUser;
   };
 };

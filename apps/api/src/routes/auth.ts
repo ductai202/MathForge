@@ -12,7 +12,10 @@ import {
   deleteSession,
   type AuthUser,
 } from "../auth/session";
+import { findJoinableClass } from "../classes/access";
+import { createStudent, phoneTaken } from "../classes/students";
 import { classMembers, users } from "../db/schema";
+import { isObject, readJson } from "../util";
 
 export const authRoutes = new Hono<AppEnv>();
 
@@ -110,4 +113,41 @@ authRoutes.post("/forgot", async (c) => {
       .where(and(eq(users.phone, phone), eq(users.role, "student"), ne(users.disabled, true)));
   }
   return c.body(null, 204);
+});
+
+authRoutes.post("/register", async (c) => {
+  const body = await readJson(c);
+  if (!isObject(body)) return c.json({ error: "invalid_body" }, 400);
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  const phone = typeof body.phone === "string" ? normalizePhone(body.phone) : null;
+  const classCode = typeof body.classCode === "string" ? body.classCode : "";
+  const opt = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 100) : null);
+  if (!name || name.length > 100 || !phone || !classCode.trim()) return c.json({ error: "invalid_body" }, 400);
+  const password = typeof body.password === "string" ? body.password : "";
+  if (password.length < 8) return c.json({ error: "weak_password" }, 400);
+
+  const db = c.get("db");
+  const cls = await findJoinableClass(db, classCode);
+  if (!cls.ok) return c.json({ error: cls.error }, cls.status);
+  if (await phoneTaken(db, phone)) return c.json({ error: "phone_exists" }, 409);
+  try {
+    await createStudent(
+      db,
+      {
+        name,
+        phone,
+        school: opt(body.school),
+        grade: opt(body.grade),
+        password,
+        mustChangePassword: false,
+        classId: cls.cls.id,
+        status: "pending",
+      },
+      c.get("now")(),
+    );
+  } catch (e) {
+    if (e instanceof Error && e.message === "phone_exists") return c.json({ error: "phone_exists" }, 409);
+    throw e;
+  }
+  return c.json({ status: "pending" }, 201);
 });

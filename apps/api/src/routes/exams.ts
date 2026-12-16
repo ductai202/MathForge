@@ -12,7 +12,7 @@ import {
   questionToRow,
   rowToQuestion,
 } from "../exams/mapping";
-import { isObject, isUuid, readJson } from "../util";
+import { isObject, isUniqueViolation, isUuid, readJson } from "../util";
 
 export const examRoutes = new Hono<AppEnv>();
 
@@ -20,15 +20,6 @@ const manage = requireUser({ roles: ["teacher"] });
 const importer = requireUser({ roles: ["teacher"], allowApiKey: true });
 
 const STATUSES = ["draft", "published", "archived"] as const;
-
-function isUniqueViolation(e: unknown): boolean {
-  let cur: unknown = e;
-  for (let i = 0; i < 4 && cur; i++) {
-    if (isObject(cur) && cur.code === "23505") return true;
-    cur = isObject(cur) ? cur.cause : undefined;
-  }
-  return false;
-}
 
 // ---------------------------------------------------------------- import
 

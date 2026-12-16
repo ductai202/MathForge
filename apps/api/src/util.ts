@@ -14,3 +14,13 @@ export async function readJson(c: Context): Promise<unknown> {
 
 export const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** Lỗi unique (SQLSTATE 23505), kể cả khi driver bọc trong `cause`. */
+export function isUniqueViolation(e: unknown): boolean {
+  let cur: unknown = e;
+  for (let i = 0; i < 4 && cur; i++) {
+    if (isObject(cur) && cur.code === "23505") return true;
+    cur = isObject(cur) ? cur.cause : undefined;
+  }
+  return false;
+}

@@ -175,6 +175,7 @@ export const classMembers = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.classId, t.userId] }),
+    index("class_members_user_idx").on(t.userId),
     check("class_members_status_check", sql`${t.status} in ('pending','active','rejected')`),
   ],
 );

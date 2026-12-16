@@ -87,7 +87,11 @@ if (existing.length === 0) {
   console.log(`Đã tạo tài khoản giáo viên: ${username} / ${password}`);
 }
 
-const app = createApp({ db: db as unknown as Db, blobs: fsStore(join(localDir, "blobs")) });
+const app = createApp({
+  db: db as unknown as Db,
+  blobs: fsStore(join(localDir, "blobs")),
+  config: { zaloUrl: process.env.ZALO_URL || null },
+});
 
 createServer(async (req, res) => {
   try {
