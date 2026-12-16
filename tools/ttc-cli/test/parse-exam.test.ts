@@ -242,3 +242,22 @@ describe("parseDethiExam: nội dung", () => {
     expect(textOf(e.questions[0].content as never)).toBe("Tiếng");
   });
 });
+
+describe("hồi quy từ dữ liệu thật (nguồn tự soạn)", () => {
+  it("khoảng viết dạng 'từ Câu 46 đến Câu 48'", () => {
+    const e = parse("\\cau{A}\\hsaO\n\\par\\noindent\\emph{Sử dụng thông tin sau để trả lời các câu hỏi từ Câu 2 đến Câu 3.}\n\\cau{B}\\hsaO\n\\cau{C}\\hsaO\n\\cau{D}\\hsaO");
+    expect(e.questions.map((q) => q.groupId ?? null)).toEqual([null, "g1", "g1", null]);
+    expect(e.warnings).toEqual([]);
+  });
+  it("hình \\hinh đứng sau \\hsaO thuộc câu đó, không thuộc đoạn dẫn", () => {
+    const e = parse("\\cau{A}\\hsaO\n\\hinh{3}{0bp 0bp 0bp 0bp}\n\\emph{Dựa vào hình, trả lời các câu từ 2 đến 2.} Văn bản.\n\\cau{B}\\hsaO");
+    expect(e.questions[0].content.map((b) => b.type)).toEqual(["text", "image"]);
+    expect(e.groups).toHaveLength(1);
+    expect(e.groups[0].content.every((b) => b.type === "text")).toBe(true);
+  });
+  it("\\oNhoe ngoài và trong công thức không cảnh báo", () => {
+    const e = parse("\\cau{Ô \\oNhoe và $[\\oNhoe;5)$}\\hsaO");
+    expect(textOf(e.questions[0].content as never)).toBe("Ô ??? và $[\\text{???};5)$");
+    expect(e.warnings).toEqual([]);
+  });
+});

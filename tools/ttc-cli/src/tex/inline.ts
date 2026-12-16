@@ -21,7 +21,7 @@ const DROP2 = new Set(["setlength", "renewcommand", "newcommand", "providecomman
 /** Lệnh chỉ nhận [..] tuỳ chọn bị xoá. */
 const DROP_OPT = new Set(["pagebreak", "nopagebreak", "linebreak", "nolinebreak", "KQ"]);
 /** Biểu tượng giữ khoảng trắng đứng sau. */
-const SYMBOLS: Record<string, string> = { ldots: "…", dots: "…", cdots: "…", degree: "°", quad: " ", qquad: " ", textbackslash: "\\\\" };
+const SYMBOLS: Record<string, string> = { ldots: "…", dots: "…", cdots: "…", degree: "°", quad: " ", qquad: " ", textbackslash: "\\\\", oNhoe: "???" };
 
 /** Mở rộng các macro riêng của `dethi.sty` mà KaTeX không biết, bên trong công thức. */
 export function expandMath(m: string): string {

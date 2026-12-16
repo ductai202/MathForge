@@ -230,9 +230,9 @@ function splitTasks(envBody: string): string[] {
   return parts; // parts[0] là phần trước \task đầu tiên
 }
 
-const RANGE_STRICT = /(?:câu|Câu)(?:\s+hỏi)?\s+từ\s+(\d+)\s+đến\s+(\d+)/;
-const RANGE_LOOSE = /từ\s+(\d+)\s+đến\s+(\d+)/;
-const EMBEDDED_PASSAGE = /^\s*\\(?:emph|textit)\{\s*Dựa vào[^{}]*?từ\s+(\d+)\s+đến\s+(\d+)[^{}]*\}/i;
+const RANGE_STRICT = /câu(?:\s+hỏi)?\s+từ\s+(?:câu\s+)?(\d+)\s+đến\s+(?:câu\s+)?(\d+)/i;
+const RANGE_LOOSE = /từ\s+(?:câu\s+)?(\d+)\s+đến\s+(?:câu\s+)?(\d+)/i;
+const EMBEDDED_PASSAGE = /^\s*\\(?:emph|textit)\{\s*(?:Dựa vào|Sử dụng)[^{}]*?từ\s+(?:câu\s+)?(\d+)\s+đến\s+(?:câu\s+)?(\d+)[^{}]*\}/i;
 
 type PendingGroup = { id: string; range: [number, number] | null; used: boolean };
 
