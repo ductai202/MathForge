@@ -40,6 +40,12 @@ export async function createHarness() {
     return { ...u, cookie: `ttc_session=${token}` };
   }
 
+  async function loginWith(username: string, password: string) {
+    const res = await req("POST", "/auth/login", { body: { username, password } });
+    const token = /ttc_session=([^;]+)/.exec(res.headers.get("set-cookie") ?? "")![1]!;
+    return `ttc_session=${token}`;
+  }
+
   async function makeKey(cookie: string, name = "test") {
     return (await j(await req("POST", "/api-keys", { cookie, body: { name } }))).key as string;
   }
@@ -49,7 +55,7 @@ export async function createHarness() {
     return { res, body: await j(res) };
   }
 
-  return { db, blobs, clock, app, req, login, makeKey, upload };
+  return { db, blobs, clock, app, req, login, loginWith, makeKey, upload };
 }
 export type Harness = Awaited<ReturnType<typeof createHarness>>;
 
