@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
 import { generateTempPassword } from "../auth/passwords-temp";
 import { CLASS_CODE_RE, normalizeClassCode } from "../classes/access";
+import { finalizeExpired } from "../attempts/finalize";
 import { listAssignments } from "./assignments";
 import { classStats, memberStats } from "../classes/stats";
 import { createStudent, parseOptText, phoneTaken } from "../classes/students";
@@ -17,6 +18,8 @@ classRoutes.use("*", requireUser({ roles: ["teacher"] }));
 type ClassRow = typeof classes.$inferSelect;
 
 async function toSummaries(db: Db, rows: ClassRow[], now: Date): Promise<ClassSummary[]> {
+  // Điểm TB phụ thuộc bài đã nộp: chốt các bài quá hạn trước khi tính.
+  if (rows.length) await finalizeExpired(db, { teacherId: rows[0]!.teacherId }, now);
   const stats = await classStats(db, rows.map((r) => r.id), now);
   return rows.map((r) => ({
     id: r.id,
@@ -91,6 +94,7 @@ classRoutes.get("/:id", async (c) => {
   const db = c.get("db");
   const cls = await ownedClass(db, c.get("user").id, c.req.param("id"));
   if (!cls) return notFound(c);
+  await finalizeExpired(db, { teacherId: cls.teacherId }, c.get("now")());
   const rows = await db
     .select({
       userId: users.id,

@@ -10,6 +10,7 @@ import { authRoutes } from "./routes/auth";
 import { classRoutes } from "./routes/classes";
 import { meRoutes } from "./routes/me";
 import { publicRoutes } from "./routes/public";
+import { teacherRoutes } from "./routes/teacher";
 import { studentRoutes } from "./routes/students";
 import { examRoutes } from "./routes/exams";
 import { formatRoutes } from "./routes/format";
@@ -49,6 +50,7 @@ export function createApp(deps: AppDeps) {
   app.route("/public", publicRoutes);
   app.route("/me", meRoutes);
   app.route("/attempts", attemptRoutes);
+  app.route("/teacher", teacherRoutes);
 
   app.notFound((c) => c.json({ error: "not_found" }, 404));
   app.onError((err, c) => {

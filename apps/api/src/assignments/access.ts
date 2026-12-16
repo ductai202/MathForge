@@ -45,7 +45,7 @@ export async function examMaxScores(db: Db, examIds: string[]): Promise<Map<stri
 }
 
 /** Học sinh được nhận mỗi assignment: thành viên active của lớp được giao, cộng học sinh được giao trực tiếp. */
-async function targetedStudents(db: Db, ids: string[]): Promise<Map<string, Set<string>>> {
+export async function targetedStudents(db: Db, ids: string[]): Promise<Map<string, Set<string>>> {
   const out = new Map<string, Set<string>>(ids.map((i) => [i, new Set()]));
   const direct = await db
     .select({ a: assignmentTargets.assignmentId, s: assignmentTargets.studentId })

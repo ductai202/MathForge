@@ -1,6 +1,10 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { assignmentTargets, assignments, classMembers } from "../db/schema";
+import { assignmentTargets, assignments, attempts, classMembers } from "../db/schema";
+
+const avg10Sql = sql<number | null>`avg(${attempts.score} / ${attempts.maxScore} * 10)::float8`;
+const submittedScored = and(eq(attempts.status, "submitted"), sql`${attempts.score} is not null`, sql`${attempts.maxScore} > 0`);
+const round1 = (v: number | null): number | null => (v == null ? null : Math.round(v * 10) / 10);
 
 export type ClassStat = { studentCount: number; pendingCount: number; openAssignments: number; avg10: number | null };
 export type MemberStat = { submittedCount: number; avg10: number | null };
@@ -41,11 +45,28 @@ export async function classStats(db: Db, classIds: string[], now: Date): Promise
     )
     .groupBy(assignmentTargets.classId);
   for (const r of open) out.get(r.classId!)!.openAssignments = r.n;
+  // Điểm TB lớp: mọi bài đã nộp của học sinh đang active, thuộc đề giao cho lớp (không chọn bài tốt nhất).
+  const avgs = await db
+    .select({ classId: assignmentTargets.classId, avg: avg10Sql })
+    .from(assignmentTargets)
+    .innerJoin(attempts, eq(attempts.assignmentId, assignmentTargets.assignmentId))
+    .innerJoin(classMembers, and(eq(classMembers.classId, assignmentTargets.classId), eq(classMembers.userId, attempts.studentId)))
+    .where(and(inArray(assignmentTargets.classId, classIds), eq(classMembers.status, "active"), submittedScored))
+    .groupBy(assignmentTargets.classId);
+  for (const r of avgs) out.get(r.classId!)!.avg10 = round1(r.avg);
   return out;
 }
 
-/** Số liệu từng học sinh trong một lớp; chưa có bài nộp nên mặc định 0/null (Task 5 bổ sung). */
-export async function memberStats(_db: Db, _classId: string, userIds: string[]): Promise<Map<string, MemberStat>> {
-  return new Map(userIds.map((id) => [id, { submittedCount: 0, avg10: null }]));
+/** Số liệu từng học sinh trong một lớp: số bài đã nộp và điểm TB thang 10 (mọi bài nộp thuộc đề giao cho lớp). */
+export async function memberStats(db: Db, classId: string, userIds: string[]): Promise<Map<string, MemberStat>> {
+  const out = new Map<string, MemberStat>(userIds.map((id) => [id, { submittedCount: 0, avg10: null }]));
+  if (!userIds.length) return out;
+  const rows = await db
+    .select({ userId: attempts.studentId, n: sql<number>`count(*)::int`, avg: avg10Sql })
+    .from(assignmentTargets)
+    .innerJoin(attempts, eq(attempts.assignmentId, assignmentTargets.assignmentId))
+    .where(and(eq(assignmentTargets.classId, classId), inArray(attempts.studentId, userIds), submittedScored))
+    .groupBy(attempts.studentId);
+  for (const r of rows) out.set(r.userId, { submittedCount: r.n, avg10: round1(r.avg) });
+  return out;
 }
-

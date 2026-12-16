@@ -66,7 +66,7 @@ export async function finalizeAttempt(
 /** Chốt mọi attempt `in_progress` có `deadlineAt + 30 giây < now`. Trả số attempt đã chốt. */
 export async function finalizeExpired(
   db: Db,
-  filter: { studentId?: string; assignmentId?: string },
+  filter: { studentId?: string; assignmentId?: string; teacherId?: string },
   now: Date,
 ): Promise<number> {
   const conds: SQL[] = [
@@ -76,6 +76,9 @@ export async function finalizeExpired(
   ];
   if (filter.studentId) conds.push(eq(attempts.studentId, filter.studentId));
   if (filter.assignmentId) conds.push(eq(attempts.assignmentId, filter.assignmentId));
+  if (filter.teacherId) {
+    conds.push(sql`${attempts.assignmentId} in (select ${assignments.id} from ${assignments} where ${assignments.teacherId} = ${filter.teacherId})`);
+  }
   const due = await db.select({ id: attempts.id }).from(attempts).where(and(...conds));
   for (const d of due) await finalizeAttempt(db, d.id, now, true);
   return due.length;

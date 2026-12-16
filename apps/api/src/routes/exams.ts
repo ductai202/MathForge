@@ -3,6 +3,7 @@ import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
 import type { Db } from "../db/client";
+import { regradeQuestion } from "../attempts/regrade";
 import { assignments, exams, questionGroups, questions } from "../db/schema";
 import {
   FLAG_TAG,
@@ -332,5 +333,7 @@ examRoutes.patch("/:id/questions/:number", manage, async (c) => {
     })
     .where(eq(questions.id, row.id))
     .returning();
-  return c.json({ question: rowToQuestion(updated!, group?.key ?? null) });
+  // Đổi đáp án/chấp nhận: chấm lại mọi bài đã nộp của đề này để đáp án sai không còn tác động tới học sinh.
+  const regraded = "answer" in body || "accept" in body ? await regradeQuestion(db, e.id, num, c.get("now")()) : 0;
+  return c.json({ question: rowToQuestion(updated!, group?.key ?? null), regraded });
 });

@@ -66,12 +66,6 @@ export async function buildResult(db: Db, attemptId: string, viewer: Viewer, now
     if (isBlank(response)) summary.blank++;
     else if (correct) summary.correct++;
     else summary.wrong++;
-    for (const tag of new Set(q.tags)) {
-      const t = tagStats.get(tag) ?? { correct: 0, total: 0 };
-      t.total++;
-      if (correct) t.correct++;
-      tagStats.set(tag, t);
-    }
     const rq: ResultQuestion = { ...item, response, correct, points };
     if (reveal === "full") {
       const rv = toReveal(q, correct, points);
@@ -81,6 +75,17 @@ export async function buildResult(db: Db, attemptId: string, viewer: Viewer, now
       if (rv.videoUrl != null) rq.videoUrl = rv.videoUrl;
     }
     full.push(rq);
+  }
+
+  // Thống kê theo tag đi theo thứ tự số câu (không theo thứ tự trộn của attempt) để kết quả ổn định.
+  for (const q of qs) {
+    const correct = byAnswer.get(q.number)?.correct === true;
+    for (const tag of new Set(q.tags)) {
+      const t = tagStats.get(tag) ?? { correct: 0, total: 0 };
+      t.total++;
+      if (correct) t.correct++;
+      tagStats.set(tag, t);
+    }
   }
 
   return {

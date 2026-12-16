@@ -1,10 +1,12 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import type { ScoreRow, ScoresView } from "@ttc/core";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
-import { summarize } from "../assignments/access";
+import { summarize, targetedStudents } from "../assignments/access";
+import { finalizeExpired } from "../attempts/finalize";
 import { ownsClass, teacherOwnsStudent } from "../classes/access";
 import type { Db } from "../db/client";
-import { assignmentTargets, assignments, attempts, exams } from "../db/schema";
+import { assignmentTargets, assignments, attempts, exams, users } from "../db/schema";
 import { isObject, isUuid, readJson } from "../util";
 
 export const assignmentRoutes = new Hono<AppEnv>();
@@ -174,4 +176,72 @@ assignmentRoutes.delete("/:id", async (c) => {
   if (has) return c.json({ error: "has_attempts" }, 409);
   await db.delete(assignments).where(eq(assignments.id, a.id));
   return c.body(null, 204);
+});
+
+assignmentRoutes.get("/:id/scores", async (c) => {
+  const db = c.get("db");
+  const a = await owned(db, c.get("user").id, c.req.param("id"));
+  if (!a) return c.json({ error: "not_found" }, 404);
+  await finalizeExpired(db, { assignmentId: a.id }, c.get("now")());
+
+  const targeted = [...((await targetedStudents(db, [a.id])).get(a.id) ?? [])];
+  const [people, best, [summary]] = await Promise.all([
+    targeted.length
+      ? db
+          .select({ id: users.id, name: users.displayName, username: users.username })
+          .from(users)
+          .where(inArray(users.id, targeted))
+      : Promise.resolve([]),
+    // Mỗi học sinh một dòng: bài nộp điểm cao nhất, bằng điểm thì bài nộp sớm hơn.
+    db
+      .selectDistinctOn([attempts.studentId], {
+        studentId: attempts.studentId,
+        id: attempts.id,
+        score: attempts.score,
+        startedAt: attempts.startedAt,
+        submittedAt: attempts.submittedAt,
+        autoSubmitted: attempts.autoSubmitted,
+      })
+      .from(attempts)
+      .where(and(eq(attempts.assignmentId, a.id), eq(attempts.status, "submitted")))
+      .orderBy(attempts.studentId, desc(attempts.score), attempts.submittedAt),
+    summarize(db, [a]),
+  ]);
+  const bestOf = new Map(best.map((b) => [b.studentId, b]));
+  const rows: ScoreRow[] = people.map((p) => {
+    const b = bestOf.get(p.id);
+    return {
+      studentId: p.id,
+      name: p.name,
+      username: p.username,
+      attemptId: b?.id ?? null,
+      score: b ? Number(b.score ?? 0) : null,
+      durationMinutes: b?.submittedAt ? Math.round((b.submittedAt.getTime() - b.startedAt.getTime()) / 60000) : null,
+      submittedAt: b?.submittedAt ? b.submittedAt.toISOString() : null,
+      autoSubmitted: b?.autoSubmitted ?? false,
+    };
+  });
+  rows.sort(
+    (x, y) =>
+      (x.score == null ? 1 : 0) - (y.score == null ? 1 : 0) ||
+      (y.score ?? 0) - (x.score ?? 0) ||
+      x.name.localeCompare(y.name, "vi") ||
+      x.username.localeCompare(y.username),
+  );
+  const done = rows.filter((r) => r.score != null);
+  const avg = (xs: number[]) => (xs.length ? xs.reduce((s, v) => s + v, 0) / xs.length : null);
+  const avgScore = avg(done.map((r) => r.score!));
+  const avgDur = avg(done.map((r) => r.durationMinutes!));
+  const view: ScoresView = {
+    assignment: summary!,
+    stats: {
+      submitted: done.length,
+      targeted: rows.length,
+      avgScore: avgScore == null ? null : Math.round(avgScore * 100) / 100,
+      topScore: done.length ? done[0]!.score : null,
+      avgDurationMinutes: avgDur == null ? null : Math.round(avgDur * 10) / 10,
+    },
+    rows,
+  };
+  return c.json(view);
 });
