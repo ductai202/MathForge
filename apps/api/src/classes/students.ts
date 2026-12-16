@@ -34,13 +34,18 @@ export type NewStudent = {
  * gặp lỗi unique (đụng mã học sinh do tạo song song) thì thử lại tối đa 3 lần.
  * Ném `phone_exists` nếu SĐT trùng.
  */
-export async function createStudent(db: Db, input: NewStudent, now: Date): Promise<{ id: string; username: string }> {
+export async function createStudent(
+  db: Db,
+  input: NewStudent,
+  now: Date,
+  nextCode: (db: Db) => Promise<string> = nextStudentCode,
+): Promise<{ id: string; username: string }> {
   const passwordHash = await hashPassword(input.password);
   let lastErr: unknown;
   for (let i = 0; i < 3; i++) {
     try {
       return await db.transaction(async (tx) => {
-        const username = await nextStudentCode(tx as unknown as Db);
+        const username = await nextCode(tx as unknown as Db);
         const [u] = await tx
           .insert(users)
           .values({
@@ -72,3 +77,12 @@ export async function createStudent(db: Db, input: NewStudent, now: Date): Promi
   throw lastErr;
 }
 
+
+/** Trường văn bản tuỳ chọn: chuỗi rỗng/null/undefined -> null; không phải chuỗi hoặc quá dài -> "invalid". */
+export function parseOptText(v: unknown, max: number): string | null | "invalid" {
+  if (v === undefined || v === null) return null;
+  if (typeof v !== "string") return "invalid";
+  const t = v.trim();
+  if (t.length > max) return "invalid";
+  return t || null;
+}

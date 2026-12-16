@@ -22,6 +22,7 @@ studentRoutes.post("/:id/reset-password", async (c) => {
     .set({ passwordHash: await hashPassword(tempPassword), mustChangePassword: true, resetRequestedAt: null })
     .where(and(eq(users.id, id), eq(users.role, "student")));
   await db.delete(sessions).where(eq(sessions.userId, id));
+  c.header("Cache-Control", "no-store");
   return c.json({ tempPassword });
 });
 

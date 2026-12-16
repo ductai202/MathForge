@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
+import { createStudent, nextStudentCode } from "../src/classes/students";
 import { sessions, users } from "../src/db/schema";
 import { createHarness, type Harness } from "./harness";
 import { j, seedClass, seedStudent } from "./helpers";
@@ -120,8 +121,13 @@ describe("self registration & approval", () => {
     expect(weak.status).toBe(400);
     expect((await j(weak)).error).toBe("weak_password");
     expect((await post({ classCode: "NOPE-1" })).status).toBe(404);
-    expect((await post({})).status).toBe(201);
-    const dup = await post({ name: "F" });
+    const long = await post({ password: "x".repeat(129) });
+    expect(long.status).toBe(400);
+    expect((await j(long)).error).toBe("weak_password");
+    expect((await post({ school: "s".repeat(101) })).status).toBe(400);
+    expect((await post({ grade: "g".repeat(21) })).status).toBe(400);
+    expect((await post({ password: "x".repeat(128) })).status).toBe(201);
+    const dup = await post({ name: "F", password: "matkhau123" });
     expect(dup.status).toBe(409);
     expect((await j(dup)).error).toBe("phone_exists");
   });
@@ -210,5 +216,52 @@ describe("public + me", () => {
     expect((await join()).status).toBe(201);
     expect((await j(await h.req("GET", "/me/classes", { cookie })))[0].status).toBe("pending");
     expect((await h.req("GET", "/me/classes", { cookie: t.cookie })).status).toBe(403);
+  });
+});
+
+describe("teacher isolation on mutations", () => {
+  it("teacher B gets 404 on approve, reject, approve-all and create student", async () => {
+    const t = await h.login();
+    const other = await h.login();
+    const s = await seedStudent(h.db);
+    const c = await seedClass(h.db, t.id, { code: "ISO-1", members: [{ userId: s.id, status: "pending" }] });
+    const ck = other.cookie;
+    expect((await h.req("POST", `/classes/${c.id}/members/${s.id}/approve`, { cookie: ck })).status).toBe(404);
+    expect((await h.req("POST", `/classes/${c.id}/members/${s.id}/reject`, { cookie: ck })).status).toBe(404);
+    expect((await h.req("POST", `/classes/${c.id}/approve-all`, { cookie: ck })).status).toBe(404);
+    expect((await h.req("POST", `/classes/${c.id}/students`, { cookie: ck, body: { name: "X" } })).status).toBe(404);
+    const d = await j(await h.req("GET", `/classes/${c.id}`, { cookie: t.cookie }));
+    expect(d.pending).toHaveLength(1);
+    expect(d.members).toHaveLength(0);
+  });
+
+  it("sets no-store on tempPassword responses", async () => {
+    const t = await h.login();
+    const c = await j(await mk(t.cookie, "NS-1"));
+    const r = await h.req("POST", `/classes/${c.id}/students`, { cookie: t.cookie, body: { name: "N" } });
+    expect(r.headers.get("cache-control")).toBe("no-store");
+    const { userId } = await j(r);
+    const rr = await h.req("POST", `/students/${userId}/reset-password`, { cookie: t.cookie });
+    expect(rr.headers.get("cache-control")).toBe("no-store");
+    expect((await h.req("POST", `/classes/${c.id}/students`, { cookie: t.cookie, body: { name: "N", school: "s".repeat(101) } })).status).toBe(400);
+  });
+});
+
+describe("createStudent retry", () => {
+  it("retries with a fresh code after a unique violation on the username", async () => {
+    const h3 = await createHarness();
+    const t = await h3.login();
+    const cls = await seedClass(h3.db, t.id, { code: "RT-1" });
+    await seedStudent(h3.db, { code: "TTC-0001" });
+    let calls = 0;
+    const racing = async (db: Parameters<typeof nextStudentCode>[0]) => (calls++ === 0 ? "TTC-0001" : nextStudentCode(db));
+    const s = await createStudent(
+      h3.db,
+      { name: "R", phone: null, school: null, grade: null, password: "matkhau123", mustChangePassword: false, classId: cls.id, status: "active" },
+      new Date(),
+      racing,
+    );
+    expect(calls).toBe(2);
+    expect(s.username).toBe("TTC-0002");
   });
 });

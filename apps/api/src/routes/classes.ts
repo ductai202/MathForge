@@ -5,7 +5,7 @@ import { requireUser, type AppEnv } from "../auth/middleware";
 import { generateTempPassword } from "../auth/passwords-temp";
 import { CLASS_CODE_RE, normalizeClassCode } from "../classes/access";
 import { classStats, memberStats } from "../classes/stats";
-import { createStudent, phoneTaken } from "../classes/students";
+import { createStudent, parseOptText, phoneTaken } from "../classes/students";
 import type { Db } from "../db/client";
 import { classMembers, classes, users } from "../db/schema";
 import { isObject, isUniqueViolation, isUuid, readJson } from "../util";
@@ -201,11 +201,9 @@ classRoutes.post("/:id/students", async (c) => {
     phone = typeof body.phone === "string" ? normalizePhone(body.phone) : null;
     if (!phone) return c.json({ error: "invalid_body" }, 400);
   }
-  for (const k of ["school", "grade"] as const) {
-    if (body[k] !== undefined && body[k] !== null && typeof body[k] !== "string") {
-      return c.json({ error: "invalid_body" }, 400);
-    }
-  }
+  const school = parseOptText(body.school, 100);
+  const grade = parseOptText(body.grade, 20);
+  if (school === "invalid" || grade === "invalid") return c.json({ error: "invalid_body" }, 400);
   if (phone && (await phoneTaken(db, phone))) return c.json({ error: "phone_exists" }, 409);
   const tempPassword = generateTempPassword();
   try {
@@ -214,8 +212,8 @@ classRoutes.post("/:id/students", async (c) => {
       {
         name,
         phone,
-        school: str(body.school),
-        grade: str(body.grade, 20),
+        school,
+        grade,
         password: tempPassword,
         mustChangePassword: true,
         classId: cls.id,
@@ -223,6 +221,7 @@ classRoutes.post("/:id/students", async (c) => {
       },
       c.get("now")(),
     );
+    c.header("Cache-Control", "no-store");
     return c.json({ userId: s.id, username: s.username, tempPassword }, 201);
   } catch (e) {
     if (e instanceof Error && e.message === "phone_exists") return c.json({ error: "phone_exists" }, 409);

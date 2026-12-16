@@ -13,7 +13,7 @@ import {
   type AuthUser,
 } from "../auth/session";
 import { findJoinableClass } from "../classes/access";
-import { createStudent, phoneTaken } from "../classes/students";
+import { createStudent, parseOptText, phoneTaken } from "../classes/students";
 import { classMembers, users } from "../db/schema";
 import { isObject, readJson } from "../util";
 
@@ -121,10 +121,12 @@ authRoutes.post("/register", async (c) => {
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const phone = typeof body.phone === "string" ? normalizePhone(body.phone) : null;
   const classCode = typeof body.classCode === "string" ? body.classCode : "";
-  const opt = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 100) : null);
   if (!name || name.length > 100 || !phone || !classCode.trim()) return c.json({ error: "invalid_body" }, 400);
   const password = typeof body.password === "string" ? body.password : "";
-  if (password.length < 8) return c.json({ error: "weak_password" }, 400);
+  if (password.length < 8 || password.length > 128) return c.json({ error: "weak_password" }, 400);
+  const school = parseOptText(body.school, 100);
+  const grade = parseOptText(body.grade, 20);
+  if (school === "invalid" || grade === "invalid") return c.json({ error: "invalid_body" }, 400);
 
   const db = c.get("db");
   const cls = await findJoinableClass(db, classCode);
@@ -136,8 +138,8 @@ authRoutes.post("/register", async (c) => {
       {
         name,
         phone,
-        school: opt(body.school),
-        grade: opt(body.grade),
+        school,
+        grade,
         password,
         mustChangePassword: false,
         classId: cls.cls.id,
