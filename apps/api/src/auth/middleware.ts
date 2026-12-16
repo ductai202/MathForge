@@ -12,6 +12,8 @@ export type AppEnv = {
     db: Db;
     blobs: BlobStore;
     now: () => Date;
+    /** Nguồn ngẫu nhiên trong [0, 1) (trộn câu, trộn phương án). */
+    rand: () => number;
     config: { zaloUrl: string | null };
     user: AuthUser;
   };

@@ -12,11 +12,11 @@ export type Opts = {
   headers?: Record<string, string>;
 };
 
-export async function createHarness(deps: { config?: AppDeps["config"] } = {}) {
+export async function createHarness(deps: { config?: AppDeps["config"]; rand?: AppDeps["rand"] } = {}) {
   const db = await createTestDb();
   const blobs = memoryStore();
   const clock = { now: new Date("2026-12-16T10:00:00Z") };
-  const app = createApp({ db, blobs, now: () => clock.now, config: deps.config });
+  const app = createApp({ db, blobs, now: () => clock.now, config: deps.config, rand: deps.rand });
 
   const req = (method: string, path: string, o: Opts = {}) => {
     const headers: Record<string, string> = { ...o.headers };
@@ -58,6 +58,18 @@ export async function createHarness(deps: { config?: AppDeps["config"] } = {}) {
   return { db, blobs, clock, app, req, login, loginWith, makeKey, upload };
 }
 export type Harness = Awaited<ReturnType<typeof createHarness>>;
+
+/** Mọi tên khoá có trong một giá trị JSON (duyệt đệ quy). */
+export function deepKeys(v: unknown, out: Set<string> = new Set()): Set<string> {
+  if (Array.isArray(v)) for (const x of v) deepKeys(x, out);
+  else if (v && typeof v === "object") {
+    for (const [k, x] of Object.entries(v)) {
+      out.add(k);
+      deepKeys(x, out);
+    }
+  }
+  return out;
+}
 
 /** PNG giả nhưng khác nhau theo `seed` (nội dung byte khác -> sha256 khác). */
 export function fakePng(seed = 1): Uint8Array {

@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { createHarness, makeBundle, type Harness } from "./harness";
 import { j, seedClass, seedStudent } from "./helpers";
+import { eq } from "drizzle-orm";
 import { attempts } from "../src/db/schema";
 
 let h: Harness;
@@ -146,7 +147,10 @@ describe("student view", () => {
     expect(d.state).toBe("in_progress");
     expect(d.current.answered).toBe(0);
     expect(d.attemptsUsed).toBe(1);
-    await h.db.update(attempts).set({ status: "submitted", submittedAt: new Date("2026-12-16T10:30:00Z"), score: 2 });
+    await h.db
+      .update(attempts)
+      .set({ status: "submitted", submittedAt: new Date("2026-12-16T10:30:00Z"), score: 2 })
+      .where(eq(attempts.assignmentId, a.id));
     d = await j(await h.req("GET", `/me/assignments/${a.id}`, { cookie: mc }));
     expect(d.state).toBe("done"); // maxAttempts 1 used up
     expect(d.best).toMatchObject({ score: 2, maxScore: 3, durationMinutes: 30 });
