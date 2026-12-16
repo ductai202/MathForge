@@ -112,8 +112,9 @@ examRoutes.post("/import", importer, async (c) => {
 
 // ---------------------------------------------------------------- list / detail
 
-const questionCount = sql<number>`(select count(*)::int from ${questions} where ${questions.examId} = ${exams.id})`;
-const flaggedCount = sql<number>`(select count(*)::int from ${questions} where ${questions.examId} = ${exams.id} and ${FLAG_TAG} = any(${questions.tags}))`;
+// Viết tay tên bảng/cột: Drizzle bỏ tiền tố bảng của cột trong select một-bảng, làm subquery tương quan sai.
+const questionCount = sql<number>`(select count(*)::int from questions qc where qc.exam_id = exams.id)`;
+const flaggedCount = sql<number>`(select count(*)::int from questions qf where qf.exam_id = exams.id and ${FLAG_TAG} = any(qf.tags))`;
 
 examRoutes.get("/", manage, async (c) => {
   const status = c.req.query("status");

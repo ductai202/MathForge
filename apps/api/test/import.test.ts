@@ -262,7 +262,6 @@ describe("POST /exams/import - duplicate code and replace (Review Focus 5)", () 
   it("replace=true on a published exam -> still 409, nothing changed", async () => {
     const c = code();
     const first = await importOk(makeBundle(c, imageId));
-    await h.req("POST", `/exams/${first.examId}/publish`, { cookie: teacher.cookie, headers: {} , body: undefined });
     await h.req("POST", `/exams/${first.examId}/publish?force=true`, { cookie: teacher.cookie });
     expect((await examRows(c))[0]!.status).toBe("published");
     const b: any = makeBundle(c);
