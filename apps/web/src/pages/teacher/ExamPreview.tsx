@@ -262,7 +262,8 @@ export default function ExamPreview() {
   const status = exam.status ?? "draft";
   const isDraft = status === "draft";
   const flaggedCount = blocked ? blocked.count : flagged.length;
-  const visible = onlyFlagged ? questions.filter(isFlagged) : questions;
+  const filterActive = onlyFlagged && flagged.length > 0;
+  const visible = filterActive ? questions.filter(isFlagged) : questions;
   const groups = new Map(data.groups.map((g) => [g.id, g.content]));
   const counts = { mcq: 0, true_false: 0, short_answer: 0 };
   for (const q of questions) counts[q.type]++;
@@ -384,7 +385,7 @@ export default function ExamPreview() {
         <div className="flex-[999_1_520px] min-w-0 flex flex-col gap-3.5">
           {visible.map((q) => {
             const g = q.groupId ?? null;
-            const showGroup = g && groupFirst.first.get(g) === q.number && !onlyFlagged;
+            const showGroup = g && groupFirst.first.get(g) === q.number && !filterActive;
             const nums = g ? (groupFirst.members.get(g) ?? []) : [];
             return (
               <div key={q.number} className="flex flex-col gap-3.5">

@@ -12,6 +12,30 @@ const TYPE_LABEL: Record<QuestionInput["type"], string> = {
 const CHOICE = ["A", "B", "C", "D"] as const;
 const STATEMENT = ["a", "b", "c", "d"] as const;
 
+export type ChoiceLayout = "four" | "two" | "one";
+
+const CHOICE_GRID: Record<ChoiceLayout, string> = {
+  four: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
+  two: "grid-cols-1 sm:grid-cols-2",
+  one: "grid-cols-1",
+};
+
+/** Chọn số cột theo độ dài phương án: ngắn -> 4 cột, vừa -> 2 cột, dài hoặc có ảnh/bảng -> 1 cột. */
+export function choiceLayout(choices: Block[][]): ChoiceLayout {
+  let longest = 0;
+  for (const c of choices) {
+    let len = 0;
+    for (const b of c) {
+      if (b.type !== "text") return "one";
+      len += b.text.length;
+    }
+    longest = Math.max(longest, len);
+  }
+  if (longest > 40) return "one";
+  if (longest > 18) return "two";
+  return "four";
+}
+
 export function isFlagged(q: Pick<QuestionInput, "tags">): boolean {
   return !!q.tags?.includes(FLAG_TAG);
 }
@@ -65,7 +89,7 @@ export function QuestionView({
       </div>
 
       {q.type === "mcq" && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-sm">
+        <div data-layout={choiceLayout(q.choices)} className={`grid gap-2 text-sm ${CHOICE_GRID[choiceLayout(q.choices)]}`}>
           {q.choices.map((c, i) => {
             const correct = q.answer === CHOICE[i];
             const state = showAnswer ? (correct ? "true" : "false") : undefined;
@@ -78,7 +102,7 @@ export function QuestionView({
                 }`}
               >
                 <b>{CHOICE[i]}.</b>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden">
                   <RichContent blocks={c} assetBase={assetBase} />
                 </div>
                 {showAnswer && correct && <span aria-label="đáp án đúng">✓</span>}

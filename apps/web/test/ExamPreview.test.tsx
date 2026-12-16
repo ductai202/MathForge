@@ -146,6 +146,21 @@ describe("ExamPreview page", () => {
     expect(screen.getByText("13/4")).toBeInTheDocument();
   });
 
+  it("regression: with the flagged-only filter on, clearing the last flag shows all questions again", async () => {
+    const s = setup();
+    s.api.set("PATCH /exams/e1/questions/4", () => {
+      s.set(detail({}, false));
+      return { json: {} };
+    });
+    renderRoute("/teacher/exams/e1");
+    fireEvent.click(await screen.findByRole("button", { name: "Chỉ xem 1 câu này" }));
+    expect(document.getElementById("q-3")).toBeNull();
+    const form = await screen.findByRole("form", { name: "Sửa đáp án câu 4" });
+    fireEvent.click(within(form).getByRole("button", { name: "Lưu & bỏ cờ" }));
+    await waitFor(() => expect(document.getElementById("q-3")).not.toBeNull());
+    expect(document.getElementById("q-7")).not.toBeNull();
+  });
+
   it("quick-edit keeps other tags when removing the flag", async () => {
     const d = detail();
     (d.questions[1] as { tags: string[] }).tags = ["ham-so", "can-kiem-tra"];
