@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { api, ApiError, errorMessage } from "../lib/api";
 import { ME_KEY, type AuthUser } from "../lib/auth";
 
@@ -17,9 +17,15 @@ export default function Login() {
     mutationFn: () => api<{ user: AuthUser }>("/auth/login", { method: "POST", json: { username: username.trim(), password } }),
     onSuccess: (data) => {
       qc.setQueryData(ME_KEY, data);
-      navigate("/teacher", { replace: true });
+      const u = data.user;
+      navigate(u.role === "teacher" ? "/teacher" : u.mustChangePassword ? "/change-password" : "/", { replace: true });
     },
   });
+
+  const pending = login.error instanceof ApiError && login.error.status === 403 && login.error.code === "pending_approval";
+  useEffect(() => {
+    if (pending) navigate("/pending", { replace: true });
+  }, [pending, navigate]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -62,9 +68,14 @@ export default function Login() {
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="p" className="text-[13px] font-semibold">
-              Mật khẩu
-            </label>
+            <div className="flex justify-between items-baseline">
+              <label htmlFor="p" className="text-[13px] font-semibold">
+                Mật khẩu
+              </label>
+              <Link to="/forgot" className="text-[13px] font-semibold text-blue no-underline">
+                Quên mật khẩu?
+              </Link>
+            </div>
             <div className="flex items-center h-12 rounded-[10px] border border-border pl-3.5 pr-1 focus-within:border-2 focus-within:border-blue focus-within:pl-[13px] bg-white box-border">
               <input
                 id="p"
@@ -112,8 +123,16 @@ export default function Login() {
         </form>
 
         <div className="flex-1" />
-        <div className="bg-bg rounded-[10px] px-3.5 py-3 text-[13px] text-ink-2 leading-normal text-center">
-          Được gửi link làm bài thử? Mở thẳng link đó, <b>không cần tài khoản</b>.
+        <div className="flex flex-col gap-3 items-center">
+          <span className="text-sm text-ink-2">
+            Chưa có tài khoản?{" "}
+            <Link to="/register" className="font-bold text-blue no-underline">
+              Đăng ký vào lớp
+            </Link>
+          </span>
+          <div className="bg-bg rounded-[10px] px-3.5 py-3 text-[13px] text-ink-2 leading-normal text-center">
+            Được gửi link làm bài thử? Mở thẳng link đó, <b>không cần tài khoản</b>.
+          </div>
         </div>
       </div>
     </div>

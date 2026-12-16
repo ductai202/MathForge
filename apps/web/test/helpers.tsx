@@ -2,6 +2,7 @@ import { render } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "react-router";
 import { vi } from "vitest";
+import type { Me } from "@ttc/core";
 import { createTestRouter } from "../src/router";
 
 export type MockReq = { method: string; path: string; search: string; body: unknown; headers: Headers };
@@ -48,7 +49,8 @@ export function mockApi(initial: Record<string, Handler> = {}) {
   };
 }
 
-export const teacher = { id: "u1", role: "teacher" as const, username: "thaylong", displayName: "Thầy Long" };
+export const teacher: Me = { id: "u1", role: "teacher", username: "thaylong", displayName: "Thầy Long", phone: null, mustChangePassword: false };
+export const student: Me = { id: "s1", role: "student", username: "TTC-0001", displayName: "Nguyễn Minh Anh", phone: "0912345678", mustChangePassword: false };
 
 export function renderRoute(path: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } });
