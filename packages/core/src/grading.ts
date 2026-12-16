@@ -1,0 +1,41 @@
+import { shortAnswerMatches } from "./answer";
+import { DEFAULT_TF_SCALE, type QuestionInput } from "./format";
+
+export type Response =
+  | { choice: "A" | "B" | "C" | "D" }
+  | { tf: (boolean | null)[] }
+  | { text: string };
+/** Alias để tránh đụng kiểu `Response` của DOM. */
+export type AnswerResponse = Response;
+
+export type GradeResult = { correct: boolean; points: number };
+
+const WRONG: GradeResult = { correct: false, points: 0 };
+
+export function gradeQuestion(
+  q: QuestionInput,
+  r: Response | null,
+  tfScale: [number, number, number, number] = DEFAULT_TF_SCALE,
+): GradeResult {
+  if (r == null || typeof r !== "object") return WRONG;
+  const pts = q.points ?? 1;
+  switch (q.type) {
+    case "mcq": {
+      const choice = (r as { choice?: unknown }).choice;
+      return choice === q.answer ? { correct: true, points: pts } : WRONG;
+    }
+    case "true_false": {
+      const tf = (r as { tf?: unknown }).tf;
+      if (!Array.isArray(tf) || tf.length !== 4) return WRONG;
+      let k = 0;
+      for (let i = 0; i < 4; i++) if (tf[i] === q.answer[i]) k++;
+      if (k === 0) return WRONG;
+      return { correct: k === 4, points: tfScale[k - 1]! * pts };
+    }
+    case "short_answer": {
+      const text = (r as { text?: unknown }).text;
+      if (typeof text !== "string") return WRONG;
+      return shortAnswerMatches(text, q.answer, q.accept) ? { correct: true, points: pts } : WRONG;
+    }
+  }
+}
