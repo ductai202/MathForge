@@ -82,9 +82,17 @@ describe("ExamPreview page", () => {
     renderRoute("/teacher/exams/e1");
     fireEvent.click(await screen.findByRole("button", { name: "Xuất bản" }));
     expect(await screen.findByRole("button", { name: "Gỡ xuất bản" })).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Giao đề" }).map((a) => a.getAttribute("href"))).toContain("/teacher/assign?exam=e1");
     expect(screen.getByText("Đã xuất bản")).toBeInTheDocument();
     expect(s.api.to("POST", "/exams/e1/publish")[0]!.search).toBe("");
     expect(screen.queryByRole("button", { name: "Xoá nháp" })).toBeNull();
+  });
+
+  it("draft has no Giao đề link", async () => {
+    setup();
+    renderRoute("/teacher/exams/e1");
+    await screen.findByRole("button", { name: "Xuất bản" });
+    expect(screen.queryAllByRole("link", { name: "Giao đề" }).map((a) => a.getAttribute("href"))).not.toContain("/teacher/assign?exam=e1");
   });
 
   it("409 has_flagged_questions shows the count and Vẫn xuất bản retries with force=true", async () => {

@@ -59,3 +59,9 @@ export function formatLongDate(d: Date = new Date()): string {
   const wd = d.toLocaleDateString("vi-VN", { timeZone: TZ, weekday: "long" });
   return `${wd.charAt(0).toUpperCase()}${wd.slice(1)}, ${formatDate(d.toISOString())}`;
 }
+
+/** 20/12 22:00 */
+export function formatDayMonthHm(iso: string | null | undefined): string {
+  const d = iso ? new Date(iso) : null;
+  return d && !Number.isNaN(d.getTime()) ? `${dm(d)} ${hm(d)}` : "—";
+}

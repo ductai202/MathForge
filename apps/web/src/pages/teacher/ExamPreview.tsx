@@ -331,6 +331,13 @@ export default function ExamPreview() {
               Xuất bản
             </button>
           ) : (
+            <>
+            <Link
+              to={`/teacher/assign?exam=${id}`}
+              className="flex items-center min-h-11 px-[18px] rounded-[10px] bg-blue text-white hover:text-white text-sm font-semibold"
+            >
+              Giao đề
+            </Link>
             <button
               type="button"
               disabled={busy}
@@ -339,6 +346,7 @@ export default function ExamPreview() {
             >
               Gỡ xuất bản
             </button>
+            </>
           )}
         </div>
       </div>

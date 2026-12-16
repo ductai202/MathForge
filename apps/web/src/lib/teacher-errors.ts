@@ -7,6 +7,8 @@ const MESSAGES: Record<string, string> = {
   invalid_state: "Học sinh này đã ở trong lớp, không thể từ chối.",
   not_found: "Không tìm thấy dữ liệu này. Có thể đã bị xoá.",
   unauthorized: "Phiên đăng nhập đã hết. Hãy đăng nhập lại.",
+  invalid_target: "Lớp hoặc học sinh được chọn không hợp lệ. Chọn lại người nhận.",
+  exam_not_published: "Đề này chưa xuất bản nên chưa giao được.",
 };
 
 /** Thông báo tiếng Việt cho lỗi API phía giáo viên; không bao giờ lộ mã lỗi thô. */
