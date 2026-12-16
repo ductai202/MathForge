@@ -52,7 +52,7 @@ export default function ChangePassword() {
 
   const s = strength(pw1);
   const apiErr =
-    save.error instanceof ApiError && save.error.code === "invalid_current_password"
+    save.error instanceof ApiError && save.error.code === "invalid_credentials"
       ? "Mật khẩu hiện tại không đúng"
       : save.error
         ? `Không đổi được mật khẩu. ${errorMessage(save.error)}`
