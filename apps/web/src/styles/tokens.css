@@ -1,0 +1,38 @@
+/* Design tokens from docs/design/README.md */
+@theme {
+  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
+  --font-mono: ui-monospace, Consolas, monospace;
+
+  --color-navy: #073b52;
+  --color-navy-2: #0b4f6c;
+  --color-blue: #1f6fb2;
+  --color-bg: #f4f7f9;
+  --color-ink: #1b2730;
+  --color-ink-2: #33454f;
+  --color-muted: #52646f;
+  --color-border: #c3d2da;
+  --color-line: #d5e0e6;
+  --color-line-soft: #e3eaee;
+  --color-chip: #eef3f6;
+  --color-tab: #e6eff4;
+  --color-info-bg: #eaf3fb;
+
+  --color-ok: #1e6b45;
+  --color-ok-bg: #e3f2ea;
+  --color-ok-soft: #eef8f2;
+  --color-bad: #a3341f;
+  --color-bad-bg: #fbe7e1;
+
+  --color-warn-bg: #fff4dc;
+  --color-warn-ink: #6b4300;
+  --color-warn-text: #4a3a1a;
+  --color-warn-line: #f0d49a;
+  --color-warn-border: #e0b04a;
+  --color-warn-chip: #ffe3a3;
+
+  --color-side-text: #d3e4ec;
+  --color-side-label: #8fb3c7;
+  --color-side-sub: #b9d3e0;
+  --color-code-bg: #0e2430;
+  --color-code-ink: #d6e6ee;
+}

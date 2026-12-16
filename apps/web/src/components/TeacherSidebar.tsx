@@ -1,0 +1,68 @@
+import { Link } from "react-router";
+
+export type SidebarKey = "de" | "nhap" | "api" | "";
+
+const GROUPS: { label: string; items: { key: SidebarKey; label: string; to: string }[] }[] = [
+  {
+    label: "NỘI DUNG",
+    items: [
+      { key: "de", label: "Đề thi", to: "/teacher/exams" },
+      { key: "nhap", label: "Nhập đề", to: "/teacher/import" },
+    ],
+  },
+  { label: "HỆ THỐNG", items: [{ key: "api", label: "Khoá API", to: "/teacher/api-keys" }] },
+];
+
+const ITEM = "block no-underline rounded-lg px-3 py-[9px] text-sm min-h-11 box-border flex items-center";
+
+/** Menu trái của giáo viên (GvSidebar.dc.html). Ở P1 chỉ có các mục đã có màn. */
+export function TeacherSidebar({
+  active,
+  userName,
+  onLogout,
+}: {
+  active: SidebarKey;
+  userName?: string;
+  onLogout: () => void;
+}) {
+  return (
+    <nav
+      aria-label="Menu giáo viên"
+      className="w-full min-h-[600px] box-border bg-navy text-white px-3.5 py-5 flex flex-col gap-0.5"
+    >
+      <Link to="/teacher" className="flex items-center gap-2.5 px-2 pb-[18px] no-underline text-white hover:text-white">
+        <img src="/logo-ttc.png" alt="" className="w-9 h-9 object-contain bg-white rounded-lg" />
+        <span className="flex flex-col">
+          <span className="text-sm font-bold">Toán Thực Chiến</span>
+          <span className="text-[11px] text-side-sub">{userName ? `${userName} · Giáo viên` : "Giáo viên"}</span>
+        </span>
+      </Link>
+      {GROUPS.map((g) => (
+        <div key={g.label} className="flex flex-col gap-0.5">
+          <span className="text-[11px] font-semibold text-side-label px-3 pt-3 pb-1 tracking-[0.04em]">{g.label}</span>
+          {g.items.map((it) => {
+            const on = it.key === active;
+            return (
+              <Link
+                key={it.key}
+                to={it.to}
+                aria-current={on ? "page" : undefined}
+                className={`${ITEM} ${on ? "bg-navy-2 text-white font-semibold" : "text-side-text font-normal"} hover:text-white`}
+              >
+                {it.label}
+              </Link>
+            );
+          })}
+        </div>
+      ))}
+      <div className="flex-1" />
+      <button
+        type="button"
+        onClick={onLogout}
+        className={`${ITEM} w-full text-left bg-transparent border-none text-side-text hover:text-white`}
+      >
+        Đăng xuất
+      </button>
+    </nav>
+  );
+}
