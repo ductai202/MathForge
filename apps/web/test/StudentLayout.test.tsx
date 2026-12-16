@@ -31,4 +31,14 @@ describe("StudentLayout", () => {
     const { router } = renderRoute("/");
     await waitFor(() => expect(router.state.location.pathname).toBe("/change-password"));
   });
+
+  it("hides the tab bar on full-screen student pages", async () => {
+    mockApi({
+      "GET /auth/me": { json: { user: student } },
+      "GET /me/assignments/a1": { status: 404, json: { error: "not_found" } },
+    });
+    renderRoute("/assignments/a1");
+    await screen.findByRole("alert");
+    expect(screen.queryByRole("navigation", { name: "Điều hướng chính" })).toBeNull();
+  });
 });

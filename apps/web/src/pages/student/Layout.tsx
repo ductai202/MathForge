@@ -1,4 +1,4 @@
-import { Navigate, Outlet } from "react-router";
+import { Navigate, Outlet, useLocation } from "react-router";
 import { MobileFrame } from "../../components/student/Frame";
 import { TabBar } from "../../components/student/TabBar";
 import { ApiError, errorMessage } from "../../lib/api";
@@ -8,8 +8,12 @@ function Centered({ children }: { children: React.ReactNode }) {
   return <div className="min-h-dvh flex flex-col items-center justify-center gap-3 text-muted text-sm p-6 text-center">{children}</div>;
 }
 
+/** Màn toàn màn hình (chi tiết đề, làm bài, ôn tập): design không có thanh tab. */
+const FULL_SCREEN = /^\/(assignments|attempts|practice)\//;
+
 export default function StudentLayout() {
   const me = useMe();
+  const { pathname } = useLocation();
   if (me.isPending) return <Centered>Đang tải…</Centered>;
   if (me.error instanceof ApiError && me.error.status === 401) return <Navigate to="/login" replace />;
   if (me.error || !me.data) {
@@ -30,7 +34,7 @@ export default function StudentLayout() {
       <main className="flex-1 flex flex-col min-h-0">
         <Outlet />
       </main>
-      <TabBar />
+      {!FULL_SCREEN.test(pathname) && <TabBar />}
     </MobileFrame>
   );
 }

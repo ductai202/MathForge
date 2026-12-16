@@ -1,0 +1,188 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createAutosaver, type AnswerPatch } from "../src/lib/autosave";
+
+const KEY = "ttc:pending:at1";
+const stored = () => JSON.parse(localStorage.getItem(KEY) ?? "[]") as AnswerPatch[];
+
+function deferred() {
+  let resolve!: () => void;
+  let reject!: (e: unknown) => void;
+  const promise = new Promise<void>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+describe("autosave", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    localStorage.clear();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    localStorage.clear();
+  });
+
+  it("debounces and batches changes into one send", async () => {
+    const send = vi.fn(async (_: AnswerPatch[]) => {});
+    const s = createAutosaver({ attemptId: "at1", send, storage: localStorage });
+    s.set({ number: 1, response: { choice: "A" } });
+    expect(stored()).toEqual([{ number: 1, response: { choice: "A" } }]);
+    await vi.advanceTimersByTimeAsync(1000);
+    s.set({ number: 2, response: { choice: "B" } });
+    s.set({ number: 1, response: { choice: "C" } });
+    expect(send).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]![0]).toHaveLength(2);
+    expect(send.mock.calls[0]![0]).toContainEqual({ number: 1, response: { choice: "C" } });
+    expect(send.mock.calls[0]![0]).toContainEqual({ number: 2, response: { choice: "B" } });
+    expect(s.pending()).toEqual([]);
+    expect(localStorage.getItem(KEY)).toBeNull();
+    s.dispose();
+  });
+
+  it("merges response and flag for the same question", async () => {
+    const send = vi.fn(async (_: AnswerPatch[]) => {});
+    const s = createAutosaver({ attemptId: "at1", send, storage: localStorage });
+    s.set({ number: 1, response: { choice: "A" } });
+    s.set({ number: 1, flagged: true });
+    expect(s.pending()).toEqual([{ number: 1, response: { choice: "A" }, flagged: true }]);
+    s.dispose();
+  });
+
+  it("keeps pending in storage when send fails and retries after 5s", async () => {
+    const send = vi.fn(async (_: AnswerPatch[]) => {
+      throw new TypeError("Failed to fetch");
+    });
+    const s = createAutosaver({ attemptId: "at1", send, storage: localStorage });
+    s.set({ number: 1, response: { choice: "A" } });
+    s.set({ number: 2, response: { choice: "B" } });
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(stored()).toHaveLength(2);
+    expect(s.pending()).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(4900);
+    expect(send).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(send).toHaveBeenCalledTimes(2);
+    s.dispose();
+  });
+
+  it("retries on the window online event", async () => {
+    let fail = true;
+    const send = vi.fn(async (_: AnswerPatch[]) => {
+      if (fail) throw new TypeError("Failed to fetch");
+    });
+    const s = createAutosaver({ attemptId: "at1", send, storage: localStorage });
+    s.set({ number: 1, response: { choice: "A" } });
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(send).toHaveBeenCalledTimes(1);
+    fail = false;
+    window.dispatchEvent(new Event("online"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(s.pending()).toEqual([]);
+    expect(localStorage.getItem(KEY)).toBeNull();
+    s.dispose();
+  });
+
+  it("sends restored pending immediately on creation", async () => {
+    localStorage.setItem(KEY, JSON.stringify([{ number: 3, response: { choice: "D" } }]));
+    const send = vi.fn(async (_: AnswerPatch[]) => {});
+    const s = createAutosaver({ attemptId: "at1", send, storage: localStorage });
+    expect(s.pending()).toEqual([{ number: 3, response: { choice: "D" } }]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]![0]).toEqual([{ number: 3, response: { choice: "D" } }]);
+    s.dispose();
+  });
+
+  it("ignores corrupt storage", () => {
+    localStorage.setItem(KEY, "{not json");
+    const send = vi.fn(async (_: AnswerPatch[]) => {});
+    const s = createAutosaver({ attemptId: "at1", send, storage: localStorage });
+    expect(s.pending()).toEqual([]);
+    expect(send).not.toHaveBeenCalled();
+    s.dispose();
+  });
+
+  it("keeps a change made while a send is in flight", async () => {
+    const d = deferred();
+    const send = vi.fn((_: AnswerPatch[]) => d.promise);
+    const s = createAutosaver({ attemptId: "at1", send, storage: localStorage });
+    s.set({ number: 1, response: { choice: "A" } });
+    s.set({ number: 2, response: { choice: "B" } });
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(send).toHaveBeenCalledTimes(1);
+    s.set({ number: 1, response: { choice: "C" } });
+    d.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s.pending()).toEqual([{ number: 1, response: { choice: "C" } }]);
+    expect(stored()).toEqual([{ number: 1, response: { choice: "C" } }]);
+    // và lượt sau sẽ gửi nó
+    send.mockImplementation(async () => {});
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1]![0]).toEqual([{ number: 1, response: { choice: "C" } }]);
+    expect(s.pending()).toEqual([]);
+    s.dispose();
+  });
+
+  it("flush sends now, waits for an in-flight send, and rejects on failure", async () => {
+    const d = deferred();
+    const send = vi.fn((_: AnswerPatch[]) => d.promise);
+    const s = createAutosaver({ attemptId: "at1", send, storage: localStorage });
+    s.set({ number: 1, response: { choice: "A" } });
+    await vi.advanceTimersByTimeAsync(1500);
+    s.set({ number: 2, response: { choice: "B" } });
+    send.mockImplementation(async () => {});
+    const f = s.flush();
+    d.resolve();
+    await f;
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1]![0]).toEqual([{ number: 2, response: { choice: "B" } }]);
+    expect(s.pending()).toEqual([]);
+
+    send.mockImplementation(async () => {
+      throw new TypeError("offline");
+    });
+    s.set({ number: 3, response: { text: "1" } });
+    await expect(s.flush()).rejects.toThrow("offline");
+    expect(s.pending()).toHaveLength(1);
+    s.dispose();
+  });
+
+  it("reports status", async () => {
+    const statuses: string[] = [];
+    let fail = false;
+    const send = vi.fn(async (_: AnswerPatch[]) => {
+      if (fail) throw new TypeError("x");
+    });
+    const s = createAutosaver({ attemptId: "at1", send, storage: localStorage, onStatus: (st) => statuses.push(st) });
+    s.set({ number: 1, response: { choice: "A" } });
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(statuses.at(-1)).toBe("saved");
+    expect(statuses).toContain("saving");
+    fail = true;
+    s.set({ number: 1, response: { choice: "B" } });
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(statuses.at(-1)).toBe("error");
+    s.dispose();
+  });
+
+  it("dispose stops retries", async () => {
+    const send = vi.fn(async (_: AnswerPatch[]) => {
+      throw new TypeError("x");
+    });
+    const s = createAutosaver({ attemptId: "at1", send, storage: localStorage });
+    s.set({ number: 1, response: { choice: "A" } });
+    await vi.advanceTimersByTimeAsync(1500);
+    s.dispose();
+    await vi.advanceTimersByTimeAsync(20_000);
+    window.dispatchEvent(new Event("online"));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(stored()).toHaveLength(1);
+  });
+});
