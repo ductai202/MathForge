@@ -9,7 +9,7 @@ function fill(user: string, pw: string) {
 }
 
 describe("Login page", () => {
-  it("renders the design copy and hides P2 links", () => {
+  it("renders the design copy and the P2 links", () => {
     mockApi();
     renderRoute("/login");
     expect(screen.getByRole("heading", { name: "Đăng nhập" })).toBeInTheDocument();
@@ -17,8 +17,8 @@ describe("Login page", () => {
     expect(screen.getByAltText("Toán Thực Chiến")).toHaveAttribute("src", "/logo-ttc.png");
     expect(screen.getByText("Ghi nhớ đăng nhập 30 ngày")).toBeInTheDocument();
     expect(screen.getByText(/không cần tài khoản/)).toBeInTheDocument();
-    expect(screen.queryByText("Quên mật khẩu?")).toBeNull();
-    expect(screen.queryByText("Đăng ký vào lớp")).toBeNull();
+    expect(screen.getByText("Quên mật khẩu?")).toBeInTheDocument();
+    expect(screen.getByText("Đăng ký vào lớp")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Đăng nhập" })).toBeInTheDocument();
   });
 
@@ -33,7 +33,7 @@ describe("Login page", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/teacher"));
     const call = api.to("POST", "/auth/login")[0]!;
     expect(call.body).toEqual({ username: "thaylong", password: "matkhau123" });
-    expect(await screen.findByText("Chào Thầy Long")).toBeInTheDocument();
+    expect(await screen.findByText("Chào thầy Long")).toBeInTheDocument();
     // me was cached from the login response, no 401 bounce
     expect(router.state.location.pathname).toBe("/teacher");
   });

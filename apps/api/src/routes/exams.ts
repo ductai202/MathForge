@@ -3,7 +3,8 @@ import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
 import type { Db } from "../db/client";
-import { exams, questionGroups, questions } from "../db/schema";
+import { regradeQuestion } from "../attempts/regrade";
+import { assignments, exams, questionGroups, questions } from "../db/schema";
 import {
   FLAG_TAG,
   assetIssues,
@@ -12,7 +13,7 @@ import {
   questionToRow,
   rowToQuestion,
 } from "../exams/mapping";
-import { isObject, isUuid, readJson } from "../util";
+import { isObject, isUniqueViolation, isUuid, readJson } from "../util";
 
 export const examRoutes = new Hono<AppEnv>();
 
@@ -20,15 +21,6 @@ const manage = requireUser({ roles: ["teacher"] });
 const importer = requireUser({ roles: ["teacher"], allowApiKey: true });
 
 const STATUSES = ["draft", "published", "archived"] as const;
-
-function isUniqueViolation(e: unknown): boolean {
-  let cur: unknown = e;
-  for (let i = 0; i < 4 && cur; i++) {
-    if (isObject(cur) && cur.code === "23505") return true;
-    cur = isObject(cur) ? cur.cause : undefined;
-  }
-  return false;
-}
 
 // ---------------------------------------------------------------- import
 
@@ -248,12 +240,18 @@ examRoutes.post("/:id/publish", manage, async (c) => {
   return c.json({ status: "published" });
 });
 
+async function isAssigned(db: Db, examId: string): Promise<boolean> {
+  const [r] = await db.select({ id: assignments.id }).from(assignments).where(eq(assignments.examId, examId)).limit(1);
+  return !!r;
+}
+
 examRoutes.post("/:id/unpublish", manage, async (c) => {
   const db = c.get("db");
   const e = await loadExam(db, c.req.param("id"));
   if (!e) return c.json({ error: "not_found" }, 404);
   if (e.status === "draft") return c.json({ status: "draft" });
   if (e.status !== "published") return c.json({ error: "not_published" }, 409);
+  if (await isAssigned(db, e.id)) return c.json({ error: "exam_assigned" }, 409);
   await db.update(exams).set({ status: "draft", publishedAt: null }).where(eq(exams.id, e.id));
   return c.json({ status: "draft" });
 });
@@ -262,6 +260,7 @@ examRoutes.delete("/:id", manage, async (c) => {
   const db = c.get("db");
   const e = await loadExam(db, c.req.param("id"));
   if (!e) return c.json({ error: "not_found" }, 404);
+  if (await isAssigned(db, e.id)) return c.json({ error: "exam_assigned" }, 409);
   if (e.status !== "draft") return c.json({ error: "not_draft" }, 409);
   const gone = await db
     .delete(exams)
@@ -334,5 +333,7 @@ examRoutes.patch("/:id/questions/:number", manage, async (c) => {
     })
     .where(eq(questions.id, row.id))
     .returning();
-  return c.json({ question: rowToQuestion(updated!, group?.key ?? null) });
+  // Đổi đáp án/chấp nhận: chấm lại mọi bài đã nộp của đề này để đáp án sai không còn tác động tới học sinh.
+  const regraded = "answer" in body || "accept" in body ? await regradeQuestion(db, e.id, num, c.get("now")()) : 0;
+  return c.json({ question: rowToQuestion(updated!, group?.key ?? null), regraded });
 });

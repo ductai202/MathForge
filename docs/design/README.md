@@ -38,12 +38,12 @@
 | `DoiMatKhau.dc.html` | Đổi mật khẩu lần đầu | `/change-password` | P2 |
 | `HsTabBar.dc.html` | Thành phần: thanh tab học sinh | — | P2 |
 | `HsTrangChu.dc.html` | Trang chủ học sinh | `/` | P2 |
-| `HsChiTietDe.dc.html` | Trước khi làm bài | `/exams/:id` | P2 |
+| `HsChiTietDe.dc.html` | Trước khi làm bài | `/assignments/:id` | P2 |
 | `HsLamBai.dc.html` | Làm bài kiểm tra | `/attempts/:id` | P2 |
 | `HsNopBai.dc.html` | Danh sách câu & nộp bài | (bottom sheet trong màn làm bài) | P2 |
 | `HsOnTap.dc.html` | Chế độ ôn tập | `/practice/:id` | P2 |
-| `HsKetQua.dc.html` | Kết quả & xem lại | `/attempts/:id/result` | P2 |
-| `HsLichSu.dc.html` | Lịch sử & thống kê | `/history` | P4 |
+| `HsKetQua.dc.html` | Kết quả & xem lại | `/attempts/:id/result` (giáo viên: `/teacher/attempts/:id`) | P2 |
+| `HsLichSu.dc.html` | Lịch sử & thống kê | `/history` | P2: danh sách `/history`; thống kê chuyên đề: P4 |
 | `HsTaiLieu.dc.html` | Tài liệu | `/docs` | P4 |
 | `HsTaiKhoan.dc.html` | Tài khoản | `/me` | P2 |
 | `KhachVao.dc.html` | Khách nhập thông tin | `/k/:code` | P3 |

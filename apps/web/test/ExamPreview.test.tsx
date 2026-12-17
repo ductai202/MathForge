@@ -82,9 +82,17 @@ describe("ExamPreview page", () => {
     renderRoute("/teacher/exams/e1");
     fireEvent.click(await screen.findByRole("button", { name: "Xuất bản" }));
     expect(await screen.findByRole("button", { name: "Gỡ xuất bản" })).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Giao đề" }).map((a) => a.getAttribute("href"))).toContain("/teacher/assign?exam=e1");
     expect(screen.getByText("Đã xuất bản")).toBeInTheDocument();
     expect(s.api.to("POST", "/exams/e1/publish")[0]!.search).toBe("");
     expect(screen.queryByRole("button", { name: "Xoá nháp" })).toBeNull();
+  });
+
+  it("draft has no Giao đề link", async () => {
+    setup();
+    renderRoute("/teacher/exams/e1");
+    await screen.findByRole("button", { name: "Xuất bản" });
+    expect(screen.queryAllByRole("link", { name: "Giao đề" }).map((a) => a.getAttribute("href"))).not.toContain("/teacher/assign?exam=e1");
   });
 
   it("409 has_flagged_questions shows the count and Vẫn xuất bản retries with force=true", async () => {
@@ -123,6 +131,27 @@ describe("ExamPreview page", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Gỡ xuất bản" }));
     expect(await screen.findByRole("button", { name: "Xuất bản" })).toBeInTheDocument();
     expect(screen.getByText("Nháp")).toBeInTheDocument();
+  });
+
+  it("maps 409 exam_assigned on unpublish and delete to Vietnamese", async () => {
+    const s = setup(detail({ status: "published" }, false));
+    s.api.set("POST /exams/e1/unpublish", { status: 409, json: { error: "exam_assigned" } });
+    renderRoute("/teacher/exams/e1");
+    fireEvent.click(await screen.findByRole("button", { name: "Gỡ xuất bản" }));
+    const a = await screen.findByRole("alert");
+    expect(a).toHaveTextContent("Đề đã được giao cho học sinh nên không gỡ xuất bản hay xoá được.");
+    expect(a.textContent).not.toMatch(/exam_assigned|409/);
+  });
+
+  it("maps 409 exam_assigned on delete to Vietnamese", async () => {
+    const s = setup(detail({ status: "draft" }, false));
+    s.api.set("DELETE /exams/e1", { status: 409, json: { error: "exam_assigned" } });
+    renderRoute("/teacher/exams/e1");
+    fireEvent.click(await screen.findByRole("button", { name: "Xoá nháp" }));
+    fireEvent.click(screen.getByRole("button", { name: "Xoá hẳn" }));
+    const a = await screen.findByRole("alert");
+    expect(a).toHaveTextContent("Đề đã được giao cho học sinh nên không gỡ xuất bản hay xoá được.");
+    expect(a.textContent).not.toMatch(/exam_assigned|409/);
   });
 
   it("quick-edit: PATCHes the answer and removes the flag tag", async () => {

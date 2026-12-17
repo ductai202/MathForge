@@ -6,6 +6,8 @@ import type { BlobStore } from "./storage";
 export type WorkerDeps<E> = {
   connect: (env: E) => DbHandle;
   store: (env: E) => BlobStore;
+  /** Cấu hình công khai (vd link Zalo) lấy từ env. */
+  config?: (env: E) => { zaloUrl?: string | null };
   warm?: typeof warmDb;
 };
 
@@ -27,7 +29,7 @@ export function createWorker<E>(deps: WorkerDeps<E>) {
       }
       const handle = deps.connect(env);
       try {
-        const app = createApp({ db: handle.db, blobs: deps.store(env) });
+        const app = createApp({ db: handle.db, blobs: deps.store(env), config: deps.config?.(env) });
         return await app.fetch(req);
       } finally {
         ctx.waitUntil(handle.close().catch(() => {}));

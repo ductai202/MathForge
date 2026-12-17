@@ -39,3 +39,12 @@ export function gradeQuestion(
     }
   }
 }
+
+/** Câu chưa trả lời: null, mọi ý đúng/sai đều null, hoặc chuỗi rỗng sau trim. */
+export function isBlank(r: Response | null): boolean {
+  if (r == null || typeof r !== "object") return true;
+  if ("choice" in r) return !r.choice;
+  if ("tf" in r) return !Array.isArray(r.tf) || r.tf.every((v) => v == null);
+  if ("text" in r) return typeof r.text !== "string" || r.text.trim() === "";
+  return true;
+}

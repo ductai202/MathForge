@@ -154,7 +154,14 @@ export default function Exams() {
                   </td>
                   <td className={`${TD} text-muted`}>{SOURCE_LABEL[e.source] ?? e.source}</td>
                   <td className={TD}>
-                    <StatusChip status={e.status} />
+                    <span className="inline-flex items-center gap-3 flex-wrap">
+                      <StatusChip status={e.status} />
+                      {e.status === "published" && (
+                        <Link to={`/teacher/assign?exam=${e.id}`} className="text-[13px] font-semibold">
+                          Giao đề
+                        </Link>
+                      )}
+                    </span>
                   </td>
                   <td className={`${TD} text-muted`}>{formatDate(e.createdAt)}</td>
                 </tr>

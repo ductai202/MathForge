@@ -12,11 +12,17 @@ export type AppEnv = {
     db: Db;
     blobs: BlobStore;
     now: () => Date;
+    /** Nguồn ngẫu nhiên trong [0, 1) (trộn câu, trộn phương án). */
+    rand: () => number;
+    config: { zaloUrl: string | null };
     user: AuthUser;
   };
 };
 
-export type RequireUserOpts = { roles?: AuthUser["role"][]; allowApiKey?: boolean };
+export type RequireUserOpts = { roles?: AuthUser["role"][]; allowApiKey?: boolean;
+  /** Cho phép user đang bị buộc đổi mật khẩu (mặc định: chặn bằng 403 must_change_password). */
+  allowMustChange?: boolean;
+};
 
 export const API_KEY_PREFIX = "ttc_";
 
@@ -31,6 +37,8 @@ async function userFromApiKey(c: Context<AppEnv>, key: string): Promise<AuthUser
       role: users.role,
       username: users.username,
       displayName: users.displayName,
+      phone: users.phone,
+      mustChangePassword: users.mustChangePassword,
     })
     .from(apiKeys)
     .innerJoin(users, eq(users.id, apiKeys.userId))
@@ -44,6 +52,8 @@ async function userFromApiKey(c: Context<AppEnv>, key: string): Promise<AuthUser
     role: r.role as AuthUser["role"],
     username: r.username,
     displayName: r.displayName,
+    phone: r.phone,
+    mustChangePassword: r.mustChangePassword,
     via: "api_key",
   };
 }
@@ -64,6 +74,9 @@ export function requireUser(opts: RequireUserOpts = {}): MiddlewareHandler<AppEn
       if (token) user = await getSessionUser(c.get("db"), token, c.get("now")());
     }
     if (!user) return c.json({ error: "unauthorized" }, 401);
+    if (user.mustChangePassword && !opts.allowMustChange) {
+      return c.json({ error: "must_change_password" }, 403);
+    }
     if (opts.roles && !opts.roles.includes(user.role)) return c.json({ error: "forbidden" }, 403);
     c.set("user", user);
     await next();

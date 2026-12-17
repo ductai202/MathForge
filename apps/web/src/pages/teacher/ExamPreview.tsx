@@ -5,12 +5,15 @@ import type { QuestionInput } from "@ttc/core";
 import { QuestionView, isFlagged } from "../../components/QuestionView";
 import { RichContent } from "../../components/RichContent";
 import { api, ApiError, errorMessage } from "../../lib/api";
+import { teacherError } from "../../lib/teacher-errors";
 import { FLAG_TAG, formatDateTime, SOURCE_LABEL } from "../../lib/format";
 import type { ExamDetail } from "../../lib/types";
 import { StatusChip } from "./Exams";
 
 const CHOICES = ["A", "B", "C", "D"] as const;
 const STATEMENTS = ["a", "b", "c", "d"] as const;
+
+const isAssigned = (e: unknown) => e instanceof ApiError && e.status === 409 && e.code === "exam_assigned";
 
 type Patch = { answer?: unknown; accept?: string[]; tags?: string[] };
 
@@ -213,7 +216,7 @@ export default function ExamPreview() {
       setActionError(null);
       return refresh();
     },
-    onError: (e) => setActionError(`Không gỡ xuất bản được. ${errorMessage(e)}`),
+    onError: (e) => setActionError(isAssigned(e) ? teacherError(e) : `Không gỡ xuất bản được. ${errorMessage(e)}`),
   });
   const remove = useMutation({
     mutationFn: () => api<void>(`/exams/${id}`, { method: "DELETE" }),
@@ -223,7 +226,7 @@ export default function ExamPreview() {
     },
     onError: (e) => {
       setConfirmDelete(false);
-      setActionError(`Không xoá được. ${errorMessage(e)}`);
+      setActionError(isAssigned(e) ? teacherError(e) : `Không xoá được. ${errorMessage(e)}`);
     },
   });
   const patchMeta = useMutation({
@@ -331,6 +334,13 @@ export default function ExamPreview() {
               Xuất bản
             </button>
           ) : (
+            <>
+            <Link
+              to={`/teacher/assign?exam=${id}`}
+              className="flex items-center min-h-11 px-[18px] rounded-[10px] bg-blue text-white hover:text-white text-sm font-semibold"
+            >
+              Giao đề
+            </Link>
             <button
               type="button"
               disabled={busy}
@@ -339,6 +349,7 @@ export default function ExamPreview() {
             >
               Gỡ xuất bản
             </button>
+            </>
           )}
         </div>
       </div>

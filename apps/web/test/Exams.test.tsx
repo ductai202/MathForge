@@ -89,3 +89,15 @@ describe("Exams page", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Không tải được danh sách đề");
   });
 });
+
+describe("Exams page: Giao đề", () => {
+  it("published exams link to the assign page, drafts do not", async () => {
+    setup();
+    renderRoute("/teacher/exams");
+    const table = await screen.findByRole("table");
+    const pub = within(table).getByRole("rowheader", { name: "Đề số 01 — HSA Toán" }).closest("tr")!;
+    expect(within(pub).getByRole("link", { name: "Giao đề" })).toHaveAttribute("href", "/teacher/assign?exam=e2");
+    const draft = within(table).getByRole("rowheader", { name: "Đề số 21 — HSA Toán (AI)" }).closest("tr")!;
+    expect(within(draft).queryByRole("link", { name: "Giao đề" })).toBeNull();
+  });
+});
