@@ -1,4 +1,5 @@
 import {
+  type AnyPgColumn,
   boolean,
   check,
   customType,
@@ -198,11 +199,14 @@ export const assignments = pgTable(
     shuffleQuestions: boolean("shuffle_questions").notNull().default(false),
     shuffleChoices: boolean("shuffle_choices").notNull().default(false),
     reveal: text("reveal").notNull().default("after_submit"),
+    /** 'students': giao cho lớp/học sinh qua assignment_targets. 'guests': assignment ẩn của một link khách, không có target. */
+    audience: text("audience").notNull().default("students"),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [
     check("assignments_mode_check", sql`${t.mode} in ('test','practice')`),
     check("assignments_reveal_check", sql`${t.reveal} in ('after_submit','after_due','never')`),
+    check("assignments_audience_check", sql`${t.audience} in ('students','guests')`),
   ],
 );
 
@@ -233,9 +237,9 @@ export const attempts = pgTable(
     assignmentId: uuid("assignment_id")
       .notNull()
       .references(() => assignments.id, { onDelete: "cascade" }),
-    studentId: uuid("student_id")
-      .notNull()
-      .references(() => users.id),
+    /** Chủ sở hữu: đúng một trong `studentId` / `guestId` khác null (attempts_owner_check). */
+    studentId: uuid("student_id").references(() => users.id),
+    guestId: uuid("guest_id").references((): AnyPgColumn => guests.id, { onDelete: "cascade" }),
     attemptNo: integer("attempt_no").notNull(),
     status: text("status").notNull(),
     startedAt: ts("started_at").notNull(),
@@ -253,7 +257,9 @@ export const attempts = pgTable(
       .on(t.assignmentId, t.studentId)
       .where(sql`${t.status} = 'in_progress'`),
     index("attempts_student_idx").on(t.studentId),
+    uniqueIndex("attempts_one_per_guest").on(t.guestId).where(sql`${t.guestId} is not null`),
     check("attempts_status_check", sql`${t.status} in ('in_progress','submitted')`),
+    check("attempts_owner_check", sql`(${t.studentId} is null) <> (${t.guestId} is null)`),
   ],
 );
 
@@ -279,4 +285,81 @@ export const authThrottle = pgTable("auth_throttle", {
   key: text("key").primaryKey(),
   count: integer("count").notNull(),
   windowStart: ts("window_start").notNull(),
+});
+
+/** Link khách: mỗi link có một assignment ẩn (audience 'guests') mang cấu hình làm bài. */
+export const guestLinks = pgTable(
+  "guest_links",
+  {
+    id: id(),
+    teacherId: uuid("teacher_id")
+      .notNull()
+      .references(() => users.id),
+    assignmentId: uuid("assignment_id")
+      .notNull()
+      .unique()
+      .references(() => assignments.id, { onDelete: "restrict" }),
+    name: text("name").notNull(),
+    code: text("code").notNull().unique(),
+    kind: text("kind").notNull(),
+    showAnswers: boolean("show_answers").notNull(),
+    expiresAt: ts("expires_at").notNull(),
+    lockedAt: ts("locked_at"),
+    openCount: integer("open_count").notNull().default(0),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("guest_links_teacher_idx").on(t.teacherId),
+    check("guest_links_kind_check", sql`${t.kind} in ('invite','public')`),
+  ],
+);
+
+/** Khách làm bài qua link. SĐT đã chuẩn hoá; chỉ trả về cho giáo viên sở hữu link. */
+export const guests = pgTable(
+  "guests",
+  {
+    id: id(),
+    linkId: uuid("link_id")
+      .notNull()
+      .references(() => guestLinks.id, { onDelete: "cascade" }),
+    teacherId: uuid("teacher_id")
+      .notNull()
+      .references(() => users.id),
+    name: text("name").notNull(),
+    phone: text("phone").notNull(),
+    grade: text("grade"),
+    school: text("school"),
+    src: text("src"),
+    consentAt: ts("consent_at").notNull(),
+    consentText: text("consent_text").notNull(),
+    status: text("status").notNull().default("new"),
+    callbackRequestedAt: ts("callback_requested_at"),
+    contactedAt: ts("contacted_at"),
+    resumeTokenHash: text("resume_token_hash").notNull().unique(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique("guests_link_phone").on(t.linkId, t.phone),
+    index("guests_teacher_created_idx").on(t.teacherId, t.createdAt),
+    check(
+      "guests_status_check",
+      sql`${t.status} in ('new','wants_callback','called_enrolled','called_pending')`,
+    ),
+  ],
+);
+
+/** Cài đặt của giáo viên. Thiếu dòng nghĩa là dùng mặc định. */
+export const teacherSettings = pgTable("teacher_settings", {
+  teacherId: uuid("teacher_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  ctaTitle: text("cta_title"),
+  ctaBody: text("cta_body"),
+  zaloUrl: text("zalo_url"),
+  facebookUrl: text("facebook_url"),
+  logoAssetId: uuid("logo_asset_id").references(() => assets.id),
+  defaultShuffle: boolean("default_shuffle").notNull().default(true),
+  defaultRevealAfterDue: boolean("default_reveal_after_due").notNull().default(true),
+  defaultAutoApprove: boolean("default_auto_approve").notNull().default(false),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
 });

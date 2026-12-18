@@ -29,6 +29,13 @@
       "when": 1797557053891,
       "tag": "0003_chief_midnight",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797558378647,
+      "tag": "0004_common_centennial",
+      "breakpoints": true
     }
   ]
 }

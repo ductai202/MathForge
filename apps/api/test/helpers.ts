@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { hashPassword } from "../src/auth/password";
 import type { Db } from "../src/db/client";
 import * as schema from "../src/db/schema";
-import { classMembers, classes, users } from "../src/db/schema";
+import { assignments, classMembers, classes, guestLinks, users } from "../src/db/schema";
 
 export async function createTestDb(): Promise<Db> {
   const client = new PGlite();
@@ -91,6 +91,60 @@ export async function seedClass(
     await db.insert(classMembers).values(opts.members.map((m) => ({ classId: c!.id, ...m })));
   }
   return { id: c!.id, code: opts.code };
+}
+
+let linkSeq = 0;
+
+/**
+ * Link khách kèm assignment ẩn (audience 'guests', mode 'test', không có target).
+ * `reveal` theo `showAnswers`: bật thì 'after_submit', tắt thì 'never'.
+ */
+export async function seedGuestLink(
+  db: Db,
+  teacherId: string,
+  opts: {
+    examId: string;
+    kind?: "invite" | "public";
+    showAnswers?: boolean;
+    expiresAt?: Date;
+    code?: string;
+    name?: string;
+    durationMinutes?: number | null;
+  },
+): Promise<{ id: string; code: string; assignmentId: string }> {
+  linkSeq++;
+  const kind = opts.kind ?? "public";
+  const showAnswers = opts.showAnswers ?? false;
+  const code = opts.code ?? (kind === "invite" ? `m-seed${String(linkSeq).padStart(4, "0")}` : `link-seed-${linkSeq}`);
+  const [a] = await db
+    .insert(assignments)
+    .values({
+      examId: opts.examId,
+      teacherId,
+      audience: "guests",
+      mode: "test",
+      durationMinutes: opts.durationMinutes === undefined ? 60 : opts.durationMinutes,
+      opensAt: new Date("2026-01-01T00:00:00Z"),
+      dueAt: null,
+      maxAttempts: 1,
+      shuffleQuestions: false,
+      shuffleChoices: false,
+      reveal: showAnswers ? "after_submit" : "never",
+    })
+    .returning({ id: assignments.id });
+  const [l] = await db
+    .insert(guestLinks)
+    .values({
+      teacherId,
+      assignmentId: a!.id,
+      name: opts.name ?? `Link ${linkSeq}`,
+      code,
+      kind,
+      showAnswers,
+      expiresAt: opts.expiresAt ?? new Date("2099-01-01T00:00:00Z"),
+    })
+    .returning({ id: guestLinks.id });
+  return { id: l!.id, code, assignmentId: a!.id };
 }
 
 export const j = (r: Response) => r.json() as Promise<any>;

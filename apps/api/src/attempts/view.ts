@@ -62,8 +62,12 @@ export function toReveal(q: QuestionRow, correct: boolean, points: number): Reve
   return r;
 }
 
-/** Tên lớp mà qua đó học sinh nhận assignment (lớp đầu tiên theo tên), hoặc null nếu được giao trực tiếp. */
-async function classNameFor(db: Db, assignmentId: string, studentId: string): Promise<string | null> {
+/**
+ * Tên lớp mà qua đó học sinh nhận assignment (lớp đầu tiên theo tên), hoặc null nếu được giao trực tiếp.
+ * Attempt của khách (`studentId` null) không thuộc lớp nào nên luôn là null.
+ */
+async function classNameFor(db: Db, assignmentId: string, studentId: string | null): Promise<string | null> {
+  if (studentId == null) return null;
   const [r] = await db
     .select({ name: classes.name })
     .from(assignmentTargets)
