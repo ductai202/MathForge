@@ -1,13 +1,13 @@
 # Tiến độ
 
-Cập nhật: 2026-12-17
+Cập nhật: 2026-12-18
 
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
 | Thiết kế | Spec, 33 màn giao diện (`docs/design/`) | Xong |
 | P1 | Nền tảng và nhập đề | Xong code và test, chờ kiểm tay |
-| **P2** | Học sinh và làm bài (đăng ký bằng mã lớp, lớp, giao đề, làm bài, chấm, bảng điểm) | **Xong code và test, đã chạy thử trên trình duyệt (viewport điện thoại)** |
-| P3 | Khách và phễu tư vấn (link khách, danh sách khách, cài đặt CTA) | Chưa làm |
+| P2 | Học sinh và làm bài (đăng ký bằng mã lớp, lớp, giao đề, làm bài, chấm, bảng điểm) | Xong code và test, đã chạy thử trên trình duyệt (viewport điện thoại) |
+| **P3** | Khách và phễu tư vấn (link khách, danh sách khách, cài đặt CTA) | **Xong code và test, đã chạy thử trên trình duyệt (viewport 390×844)** |
 | P4 | Thống kê, ngân hàng câu hỏi, tài liệu | Chưa làm |
 
 ## P1: chức năng đã có
@@ -57,19 +57,42 @@ Cập nhật: 2026-12-17
 - `deadline_at = min(bắt đầu + thời gian, hạn nộp)`, nhận lưu/nộp tới `deadline_at + 30 giây`; bài quá hạn được chốt lười (`auto_submitted`) ở mọi lượt đọc/ghi chạm tới nó.
 - Payload gửi học sinh không bao giờ chứa `answer`, `accept`, `solution`, `videoUrl` trước thời điểm cho phép (một bộ chuyển đổi duy nhất, test duyệt đệ quy JSON).
 
+## P3: chức năng đã có
+
+**Link khách (giáo viên, `/teacher/guest-links`)**
+- Tạo link cho một đề đã xuất bản: đặt tên link, loại **mời 1 người** (mã `m-` + 8 ký tự) hoặc **công khai** (slug của tên link + 4 ký tự, ví dụ `test-hsa-thang-12-x7k2`), hạn dùng, bật/tắt "Hiện đáp án sau khi nộp".
+- Sao chép link, mã QR (thư viện `qrcode-generator` chỉ tải khi bấm), khoá link. Cột lượt mở, số khách, số bài nộp, trạng thái (đang mở, đã dùng, hết hạn, đã khoá).
+
+**Khách (giao diện điện thoại, không cần tài khoản)**
+- `/k/:code`: nhập họ tên, SĐT, lớp, trường; câu đồng ý liên hệ "Thông tin chỉ dùng để thầy … liên hệ tư vấn." được lưu nguyên văn kèm thời điểm. Tham số `?src=` (ví dụ `fb`) được lưu làm nguồn khách.
+- `/k/:code/test`: cùng màn làm bài của học sinh (đồng hồ máy chủ, tự lưu, vào lại làm tiếp). Khách nhận diện bằng cookie `ttc_guest` (HttpOnly, DB chỉ lưu SHA-256); mất cookie thì nhập lại đúng SĐT để làm tiếp đúng lượt cũ, đồng hồ vẫn chạy.
+- `/k/:code/result`: điểm, mức đánh giá (Giỏi/Khá/Trung bình/Cần cố gắng), điểm mạnh/cần cải thiện theo chuyên đề, xem đáp án nếu link cho phép, khung kêu gọi tư vấn (Zalo, Facebook) và nút "Gọi lại tư vấn cho tôi".
+- Quy tắc "1 lần": link mời chỉ một người làm; link công khai mỗi SĐT (đã chuẩn hoá) một lượt, lần hai thấy màn "Bạn đã làm đề này rồi" với SĐT che (`0987 xxx 321`) và nút xem lại kết quả. Link hết hạn/bị khoá chỉ chặn lượt mới.
+
+**Danh sách khách (`/teacher/guests`), Tổng quan, Cài đặt**
+- Tìm theo tên hoặc SĐT, lọc theo link và trạng thái (Chưa liên hệ, Muốn tư vấn, Đã gọi · đăng ký lớp, Đã gọi · chưa chốt), đánh dấu đã gọi, xem bài làm. SĐT chỉ trả cho giáo viên sở hữu link.
+- Tổng quan: thẻ "Khách mới 7 ngày", việc "Khách chưa được liên hệ", các link khách đang mở. Bài của khách không tính vào số bài nộp của học sinh.
+- Cài đặt (`/teacher/settings`): tên hiển thị, logo, nội dung kêu gọi tư vấn (tiêu đề, nội dung, Zalo, Facebook), mặc định trộn câu/hiện đáp án sau hạn/tự duyệt học sinh đăng ký (dùng ở form giao đề và đăng ký).
+
+**Máy chủ**
+- Lượt làm của khách dùng lại toàn bộ máy móc P2 (assignment ẩn `audience = 'guests'`, `attempts.guest_id`), nên chấm, tự chốt, chấm lại chạy y như học sinh.
+- Giới hạn tần suất: 30 mã link sai/15 phút/IP (quá thì mọi request `/public/k/*` nhận 429), 60 lần bắt đầu/giờ/IP, 10 lần gọi lại/giờ/IP.
+
 ## Kiểm thử
 
 | Gói | Số test |
 |---|---|
-| `@ttc/core` | 75 |
-| `@ttc/api` | 205 (gồm luồng end-to-end của giáo viên P1 và luồng P2 `e2e-p2`) |
-| `@ttc/web` | 228 (gồm test từng trang với API giả, tự lưu, đồng hồ) |
+| `@ttc/core` | 86 |
+| `@ttc/api` | 318 (gồm luồng end-to-end P1, P2 `e2e-p2` và luồng khách P3 `e2e-p3`) |
+| `@ttc/web` | 317 (gồm test từng trang với API giả, tự lưu, đồng hồ, các màn khách) |
 | `@ttc/cli` | 125 |
-| **Tổng** | **633** |
+| **Tổng** | **846** |
 
 P1, đã chạy thật trên máy: chuyển 21 đề mẫu (1.050 câu, đối chiếu đáp án với `dapan.tex`), đẩy cả 21 đề vào server local bằng `ttc push`, xem trước trên trình duyệt, sửa đáp án, xuất bản.
 
 P2, đã chạy thử trên server local bằng trình duyệt: thầy giao đề 18 cho lớp `HSA-K25`; ở viewport điện thoại (375×812) học sinh `0900000001` đăng nhập, bắt đầu làm bài, chọn đáp án, tải lại trang giữa chừng (câu đã chọn còn nguyên, thay đổi chưa kịp gửi được gửi lại từ `localStorage`, đồng hồ chạy tiếp), chờ tự lưu, nộp bài và xem kết quả; thầy mở bảng điểm rồi bấm vào bài của em.
+
+P3, đã chạy thử trên server local bằng trình duyệt (2026-12-18): thầy đặt thời gian 90 phút cho đề 18 (trước đó đề chưa có thời gian nên form tạo link báo "Đề chưa có thời gian làm bài"), tạo link công khai "Test HSA tháng 12", sao chép link và mở mã QR. Ở viewport 390×844, khách mở `/k/<mã>?src=fb`, nhập thông tin, bắt đầu, chọn 2 câu, tải lại trang (câu đã chọn còn, đồng hồ chạy tiếp); sau khi cookie bị thay (bắt đầu lại cùng SĐT từ nơi khác), trang báo "Trình duyệt này đã bắt đầu đề này rồi", nhập lại SĐT dạng `0900.000.201` thì làm tiếp đúng lượt cũ với câu đã chọn còn nguyên; nộp bài, trang kết quả có điểm, mức đánh giá, "Xem đáp án từng câu", khung tư vấn; bấm "Gọi lại tư vấn cho tôi" thì nút đổi thành "Đã gửi · thầy sẽ gọi lại sớm". Mở lại link: "Bạn đã làm đề này rồi" với `0900 xxx 201` và "Xem lại kết quả của tôi". Thầy thấy khách ở Danh sách khách với "Muốn tư vấn" và nguồn `fb`, đánh dấu "Đã gọi · đăng ký lớp"; Tổng quan có thẻ "Khách mới 7 ngày" và dòng link khách. Sửa tiêu đề kêu gọi ở Cài đặt rồi cho khách mới làm link mời: trang kết quả hiện tiêu đề mới.
 
 ## Giới hạn đã biết
 
@@ -84,4 +107,11 @@ P2, đã chạy thử trên server local bằng trình duyệt: thầy giao đ�
 - Tự lưu: lỗi mạng hoặc 5xx thì giữ thay đổi và thử lại sau 5 giây (và khi có mạng lại, khi tải lại trang). Lỗi 400 với cả lô thì gửi lại từng câu và chỉ bỏ câu bị máy chủ từ chối thật sự; câu bị 400 bị bỏ, không thử lại. 409 `attempt_closed` thì chuyển sang trang kết quả.
 - Tải lại trang giữa bài thì quay về câu 1 (câu đã chọn vẫn còn, chỉ vị trí đang xem không được nhớ).
 - Ở màn rộng 375 px, hàng lọc ở trang chủ học sinh xuống dòng ô "Chuyên đề" (ô chọn native rộng hơn nút trong design).
-- Thống kê theo chuyên đề ở màn lịch sử, thống kê từng câu ở bảng điểm, xuất Excel: để P4. Màn khách: P3.
+- Thống kê theo chuyên đề ở màn lịch sử, thống kê từng câu ở bảng điểm, xuất Excel (kể cả "Xuất Excel" danh sách khách): để P4.
+- **Khách (P3):**
+  - Không có OTP: SĐT khách không được xác minh. Ai biết link và SĐT của một khách có thể nhập lại SĐT đó để làm tiếp lượt đang dở của khách (cookie cũ bị thay), hoặc xem lại kết quả của khách đó sau khi nộp. Lời gọi lại tư vấn không cookie cũng nhận diện bằng SĐT (luôn trả 204, không lộ SĐT nào đã làm).
+  - Lượt mở của link đếm mỗi lần tải trang `/k/:code` khi chưa có lượt làm (tải lại trang cũng tính).
+  - Tag chuyên đề ở phần điểm mạnh/cần cải thiện hiển thị nguyên văn như P2 (chưa có bảng tên chuyên đề đẹp); chỉ xét tag có từ 2 câu trở lên.
+  - Phần điểm mạnh/cần cải thiện chỉ hiện khi đề có tag chuyên đề dùng cho từ 2 câu trở lên. Khi chạy thử với đề 18 phần này trống (không có tag nào đủ điều kiện), nên đề thật cần được gắn tag chuyên đề theo câu thì khách mới thấy nhận xét.
+  - Nút "Sao chép" ở Link khách cần quyền clipboard của trình duyệt; không có quyền (ví dụ trang nhúng) thì báo "Không sao chép tự động được" và bôi đen link để sao chép tay.
+  - Nhiều khách chung một IP (cả lớp làm test đầu vào) dùng chung hạn mức 60 lần bắt đầu/giờ.

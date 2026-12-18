@@ -49,6 +49,7 @@
 | `KhachVao.dc.html` | Khách nhập thông tin | `/k/:code` | P3 |
 | `KhachKetQua.dc.html` | Kết quả khách + kêu gọi tư vấn | `/k/:code/result` | P3 |
 | `KhachLinkDaDung.dc.html` | Link đã dùng / hết hạn | `/k/:code` (trạng thái) | P3 |
+| `HsLamBai.dc.html` (dùng lại) | Khách làm bài | `/k/:code/test` | P3 |
 | `GvSidebar.dc.html` | Thành phần: menu giáo viên | — | P1 |
 | `GvTongQuan.dc.html` | Tổng quan | `/teacher` | P2 |
 | `GvDanhSachDe.dc.html` | Đề thi | `/teacher/exams` | P1 |
@@ -60,9 +61,14 @@
 | `GvGiaoDe.dc.html` | Giao đề | `/teacher/assign` | P2 |
 | `GvBangDiem.dc.html` | Bảng điểm & thống kê | `/teacher/scores` | P2 (thống kê câu: P4) |
 | `GvLinkKhach.dc.html` | Link khách | `/teacher/guest-links` | P3 |
-| `GvDanhSachKhach.dc.html` | Danh sách khách | `/teacher/guests` | P3 |
+| `GvDanhSachKhach.dc.html` | Danh sách khách | `/teacher/guests` | P3 (nút "Xuất Excel": P4) |
 | `GvTaiLieu.dc.html` | Tài liệu | `/teacher/docs` | P4 |
 | `GvKhoaApi.dc.html` | Khoá API | `/teacher/api-keys` | P1 |
 | `GvCaiDat.dc.html` | Cài đặt | `/teacher/settings` | P3 |
 
 Ở P1, sidebar chỉ cần các mục đã có màn (Đề thi, Nhập đề, Khoá API, Đăng xuất). Các mục khác ẩn đi cho tới giai đoạn của chúng.
+
+Ghi chú P3:
+- Khách làm bài bằng đúng màn `HsLamBai`/`HsNopBai` của học sinh (route `/k/:code/test`).
+- Xuất Excel danh sách khách: P4 (P3 không hiện nút này).
+- **Khác thiết kế ban đầu:** `GvLinkKhach` thêm ô **"Tên link"** ở form tạo link (đã cập nhật trong `GvLinkKhach.dc.html`): mã link công khai sinh từ tên link, và tên link hiện ở danh sách link và cột link của danh sách khách.
