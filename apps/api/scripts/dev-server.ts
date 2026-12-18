@@ -6,7 +6,7 @@ import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createServer } from "node:http";
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createApp } from "../src/app";
@@ -16,7 +16,7 @@ import { randomToken, sha256Hex } from "../src/auth/tokens";
 import { createStudent } from "../src/classes/students";
 import type { Db } from "../src/db/client";
 import * as schema from "../src/db/schema";
-import type { BlobStore } from "../src/storage";
+import { lengthGuard, type BlobStore } from "../src/storage";
 
 const root = resolve(fileURLToPath(new URL("../../..", import.meta.url)));
 const localDir = process.env.TTC_LOCAL_DIR ?? join(root, ".local");
@@ -51,6 +51,32 @@ function fsStore(dir: string): BlobStore {
     },
     async has(key) {
       return stat(file(key)).then(() => true, () => false);
+    },
+    // Ghi từng mẩu ra file tạm rồi đổi tên: lệch độ dài (lengthGuard) hay lỗi gì cũng xoá file tạm,
+    // không để lại object, giống R2.
+    async putStream(key, body, length, contentType) {
+      await mkdir(dir, { recursive: true });
+      const tmp = `${file(key)}.part-${process.pid}-${Date.now()}`;
+      const fh = await open(tmp, "w");
+      try {
+        const reader = body.pipeThrough(lengthGuard(length).stream).getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          await fh.write(value);
+        }
+        await fh.close();
+        await rename(tmp, file(key));
+        await writeFile(metaOf(key), contentType);
+      } catch (e) {
+        await fh.close().catch(() => {});
+        await rm(tmp, { force: true });
+        throw e;
+      }
+    },
+    async delete(key) {
+      await rm(file(key), { force: true });
+      await rm(metaOf(key), { force: true });
     },
   };
 }

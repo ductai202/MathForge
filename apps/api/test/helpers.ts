@@ -237,3 +237,21 @@ export async function seedSubmittedAttempt(
 }
 
 export const j = (r: Response) => r.json() as Promise<any>;
+
+/**
+ * PDF giả dài đúng `bytes` byte, bắt đầu bằng `%PDF-1.4\n`. Phần còn lại là dãy byte giả ngẫu nhiên
+ * theo `seed` (khác seed thì khác nội dung), đủ để so sánh tải lên/tải về từng byte.
+ */
+export function minimalPdf(bytes = 1024, seed = 1): Uint8Array {
+  const head = new TextEncoder().encode("%PDF-1.4\n");
+  const out = new Uint8Array(Math.max(bytes, head.length));
+  out.set(head);
+  let x = (seed * 2654435761) >>> 0 || 1;
+  for (let i = head.length; i < out.length; i++) {
+    x ^= x << 13;
+    x ^= x >>> 17;
+    x ^= x << 5;
+    out[i] = x & 255;
+  }
+  return out;
+}

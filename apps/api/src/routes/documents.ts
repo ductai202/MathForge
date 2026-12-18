@@ -1,0 +1,260 @@
+import { STORAGE_QUOTA_BYTES, type DocVisibility } from "@ttc/core";
+import { and, desc, eq, sql } from "drizzle-orm";
+import { Hono, type Context } from "hono";
+import { optionalUser, requireUser, type AppEnv } from "../auth/middleware";
+import type { Db } from "../db/client";
+import { classes, documents } from "../db/schema";
+import { canReadDocument } from "../documents/access";
+import {
+  VIDEO_MINUTES_MAX,
+  cleanTitle,
+  intInRange,
+  isCategory,
+  isVisibility,
+  isYoutubeUrl,
+  parsePageCount,
+  parseUploadQuery,
+  receivePdf,
+  resolveClassId,
+  usedBytes,
+} from "../documents/upload";
+import { docColumns, pdfContentDisposition, toTeacherDocument } from "../documents/view";
+import { isObject, isUuid, readJson } from "../util";
+
+export const DOCUMENTS_LIST_LIMIT = 500;
+
+export const documentRoutes = new Hono<AppEnv>();
+const teacherOnly = requireUser({ roles: ["teacher"] });
+
+async function loadTeacherDocument(db: Db, id: string) {
+  const [row] = await db
+    .select(docColumns)
+    .from(documents)
+    .leftJoin(classes, eq(classes.id, documents.classId))
+    .where(eq(documents.id, id));
+  return row ? toTeacherDocument(row) : null;
+}
+
+/** Tài liệu của chính giáo viên đang đăng nhập (kể cả `r2Key`, chỉ dùng nội bộ), hoặc null. */
+async function ownDocument(c: Context<AppEnv>, id: string) {
+  if (!isUuid(id)) return null;
+  const [d] = await c
+    .get("db")
+    .select()
+    .from(documents)
+    .where(and(eq(documents.id, id), eq(documents.teacherId, c.get("user").id)));
+  return d ?? null;
+}
+
+async function deleteBlobQuietly(c: Context<AppEnv>, key: string) {
+  try {
+    await c.get("blobs").delete(key);
+  } catch (e) {
+    console.error("documents: blob delete failed", e);
+  }
+}
+
+// ---------------------------------------------------------------- tải về (dùng chung, kể cả ẩn danh)
+
+documentRoutes.get("/:id/file", async (c) => {
+  const notFound = () => c.json({ error: "not_found" }, 404);
+  const id = c.req.param("id");
+  if (!isUuid(id)) return notFound();
+  const db = c.get("db");
+  const [doc] = await db
+    .select({
+      id: documents.id,
+      teacherId: documents.teacherId,
+      kind: documents.kind,
+      r2Key: documents.r2Key,
+      bytes: documents.bytes,
+      title: documents.title,
+      visibility: documents.visibility,
+    })
+    .from(documents)
+    .where(eq(documents.id, id));
+  if (!doc || doc.kind !== "pdf" || !doc.r2Key) return notFound();
+  const user = await optionalUser(c);
+  if (!(await canReadDocument(db, doc, user))) return notFound();
+  const blob = await c.get("blobs").get(doc.r2Key);
+  if (!blob) return notFound();
+  const isOwner = user?.role === "teacher" && user.id === doc.teacherId;
+  if (!isOwner) {
+    await db
+      .update(documents)
+      .set({ downloads: sql`${documents.downloads} + 1` })
+      .where(eq(documents.id, doc.id));
+  }
+  const headers: Record<string, string> = {
+    "Content-Type": "application/pdf",
+    "Content-Disposition": pdfContentDisposition(doc.title),
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "sandbox",
+    "Cache-Control": doc.visibility === "public" ? "public, max-age=300" : "private, no-store",
+  };
+  if (doc.bytes !== null) headers["Content-Length"] = String(doc.bytes);
+  return new Response(blob.body, { status: 200, headers });
+});
+
+// ---------------------------------------------------------------- giáo viên
+
+documentRoutes.get("/", teacherOnly, async (c) => {
+  const classId = c.req.query("classId");
+  if (classId !== undefined && !isUuid(classId)) return c.json({ error: "invalid_query" }, 400);
+  const db = c.get("db");
+  const where = and(
+    eq(documents.teacherId, c.get("user").id),
+    classId !== undefined ? eq(documents.classId, classId) : undefined,
+  );
+  const [rows, used] = await Promise.all([
+    db
+      .select(docColumns)
+      .from(documents)
+      .leftJoin(classes, eq(classes.id, documents.classId))
+      .where(where)
+      .orderBy(desc(documents.createdAt), desc(documents.id))
+      .limit(DOCUMENTS_LIST_LIMIT),
+    usedBytes(db),
+  ]);
+  return c.json({ items: rows.map(toTeacherDocument), usedBytes: used, quotaBytes: STORAGE_QUOTA_BYTES });
+});
+
+documentRoutes.post("/pdf", teacherOnly, async (c) => {
+  const db = c.get("db");
+  const user = c.get("user");
+  const meta = await parseUploadQuery(db, user.id, c.req.query());
+  if (!meta) return c.json({ error: "invalid_query" }, 400);
+  const got = await receivePdf(c);
+  if (!got.ok) return got.res;
+  const now = c.get("now")();
+  let id: string;
+  try {
+    const [row] = await db
+      .insert(documents)
+      .values({
+        teacherId: user.id,
+        title: meta.title,
+        category: meta.category,
+        kind: "pdf",
+        r2Key: got.key,
+        bytes: got.bytes,
+        pageCount: meta.pageCount,
+        visibility: meta.visibility,
+        classId: meta.classId,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning({ id: documents.id });
+    id = row!.id;
+  } catch (e) {
+    await deleteBlobQuietly(c, got.key); // không để blob mồ côi khi chèn dòng lỗi
+    throw e;
+  }
+  return c.json(await loadTeacherDocument(db, id), 201);
+});
+
+documentRoutes.post("/video", teacherOnly, async (c) => {
+  const body = await readJson(c);
+  const bad = () => c.json({ error: "invalid_body" }, 400);
+  if (!isObject(body)) return bad();
+  const title = cleanTitle(body.title);
+  if (!title || !isCategory(body.category) || !isVisibility(body.visibility)) return bad();
+  if (typeof body.videoUrl !== "string" || !isYoutubeUrl(body.videoUrl.trim())) return bad();
+  const minutes = body.videoMinutes;
+  const videoMinutes = minutes === undefined || minutes === null ? null : intInRange(minutes, 1, VIDEO_MINUTES_MAX);
+  if (videoMinutes === null && minutes !== undefined && minutes !== null) return bad();
+  const db = c.get("db");
+  const user = c.get("user");
+  const classId = await resolveClassId(db, user.id, body.visibility, body.classId);
+  if (classId === undefined) return bad();
+  const now = c.get("now")();
+  const [row] = await db
+    .insert(documents)
+    .values({
+      teacherId: user.id,
+      title,
+      category: body.category,
+      kind: "video",
+      videoUrl: body.videoUrl.trim(),
+      videoMinutes,
+      visibility: body.visibility,
+      classId,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .returning({ id: documents.id });
+  return c.json(await loadTeacherDocument(db, row!.id), 201);
+});
+
+documentRoutes.patch("/:id", teacherOnly, async (c) => {
+  const doc = await ownDocument(c, c.req.param("id"));
+  if (!doc) return c.json({ error: "not_found" }, 404);
+  const body = await readJson(c);
+  const bad = () => c.json({ error: "invalid_body" }, 400);
+  if (!isObject(body)) return bad();
+  const set: Partial<typeof documents.$inferInsert> = {};
+  if (body.title !== undefined) {
+    const t = cleanTitle(body.title);
+    if (!t) return bad();
+    set.title = t;
+  }
+  if (body.category !== undefined) {
+    if (!isCategory(body.category)) return bad();
+    set.category = body.category;
+  }
+  if (body.visibility !== undefined && !isVisibility(body.visibility)) return bad();
+  const visibility = (body.visibility ?? doc.visibility) as DocVisibility;
+  // Lớp: giữ lớp cũ nếu vẫn là `class` và không gửi `classId`; đổi sang mức khác thì bỏ lớp.
+  const rawClassId = body.classId !== undefined ? body.classId : visibility === "class" ? doc.classId : undefined;
+  const classId = await resolveClassId(c.get("db"), doc.teacherId, visibility, rawClassId);
+  if (classId === undefined) return bad();
+  set.visibility = visibility;
+  set.classId = classId;
+  if (body.videoUrl !== undefined) {
+    if (doc.kind !== "video" || typeof body.videoUrl !== "string" || !isYoutubeUrl(body.videoUrl.trim())) return bad();
+    set.videoUrl = body.videoUrl.trim();
+  }
+  if (body.videoMinutes !== undefined) {
+    if (doc.kind !== "video") return bad();
+    if (body.videoMinutes === null) set.videoMinutes = null;
+    else {
+      const m = intInRange(body.videoMinutes, 1, VIDEO_MINUTES_MAX);
+      if (m === null) return bad();
+      set.videoMinutes = m;
+    }
+  }
+  set.updatedAt = c.get("now")();
+  const db = c.get("db");
+  await db.update(documents).set(set).where(eq(documents.id, doc.id));
+  return c.json(await loadTeacherDocument(db, doc.id));
+});
+
+documentRoutes.put("/:id/file", teacherOnly, async (c) => {
+  const doc = await ownDocument(c, c.req.param("id"));
+  if (!doc) return c.json({ error: "not_found" }, 404);
+  if (doc.kind !== "pdf" || !doc.r2Key) return c.json({ error: "not_pdf_document" }, 409);
+  const pageCount = parsePageCount(c.req.query("pageCount"));
+  if (pageCount === undefined) return c.json({ error: "invalid_query" }, 400);
+  const got = await receivePdf(c);
+  if (!got.ok) return got.res;
+  const db = c.get("db");
+  try {
+    await db
+      .update(documents)
+      .set({ r2Key: got.key, bytes: got.bytes, pageCount, updatedAt: c.get("now")() })
+      .where(eq(documents.id, doc.id));
+  } catch (e) {
+    await deleteBlobQuietly(c, got.key);
+    throw e;
+  }
+  await deleteBlobQuietly(c, doc.r2Key); // khoá cũ: xoá sau khi dòng đã trỏ sang khoá mới
+  return c.json(await loadTeacherDocument(db, doc.id));
+});
+
+documentRoutes.delete("/:id", teacherOnly, async (c) => {
+  const doc = await ownDocument(c, c.req.param("id"));
+  if (!doc) return c.json({ error: "not_found" }, 404);
+  await c.get("db").delete(documents).where(eq(documents.id, doc.id));
+  if (doc.r2Key) await deleteBlobQuietly(c, doc.r2Key);
+  return c.body(null, 204);
+});

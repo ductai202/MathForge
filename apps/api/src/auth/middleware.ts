@@ -59,6 +59,17 @@ async function userFromApiKey(c: Context<AppEnv>, key: string): Promise<AuthUser
 }
 
 /**
+ * User từ cookie phiên nếu có, ngược lại `null` (không trả lỗi). Chỉ đọc cookie phiên: API key và cookie
+ * khách (`ttc_guest`) đều bị bỏ qua. User đang bị buộc đổi mật khẩu được coi như chưa đăng nhập.
+ */
+export async function optionalUser(c: Context<AppEnv>): Promise<AuthUser | null> {
+  const token = getCookie(c, SESSION_COOKIE);
+  if (!token) return null;
+  const user = await getSessionUser(c.get("db"), token, c.get("now")());
+  return user && !user.mustChangePassword ? user : null;
+}
+
+/**
  * Xác thực bằng cookie phiên; nếu `allowApiKey` thì header `Authorization: Bearer ttc_...`
  * cũng được chấp nhận. 401 `unauthorized` khi thiếu/sai, 403 `forbidden` khi sai vai trò.
  */
