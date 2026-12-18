@@ -193,4 +193,66 @@ describe("Teacher Documents", () => {
     expect(link).toHaveAttribute("href", "/teacher/docs");
     expect(link).toHaveAttribute("aria-current", "page");
   });
+
+  it("shows a Vietnamese message when the network fails", async () => {
+    const api = setup();
+    api.set("POST /documents/pdf", () => {
+      throw new TypeError("Failed to fetch");
+    });
+    renderRoute("/teacher/docs");
+    await screen.findByText("PDF · 1,2 MB · 14/12");
+    pick(pdfFile());
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Lưu" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Không kết nối được mạng");
+    expect(alert).not.toHaveTextContent("Failed to fetch");
+  });
+
+  it.each([
+    ["http://youtu.be/abc", true],
+    ["https://vimeo.com/123", true],
+    ["https://user:pw@youtu.be/abc", true],
+    ["https://youtu.be/abc", false],
+    ["https://www.youtube.com/watch?v=abc", false],
+  ])("video link %s: hint shown=%s", async (url, hint) => {
+    setup();
+    renderRoute("/teacher/docs");
+    await screen.findByText("PDF · 1,2 MB · 14/12");
+    fireEvent.click(screen.getByRole("button", { name: "+ Link video" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Tên tài liệu"), { target: { value: "x" } });
+    fireEvent.change(within(dialog).getByLabelText("Link YouTube"), { target: { value: url } });
+    expect(!!within(dialog).queryByText("Chỉ nhận link YouTube (https)")).toBe(hint);
+    expect(within(dialog).getByRole("button", { name: "Lưu" }).hasAttribute("disabled")).toBe(hint);
+  });
+
+  it("dialogs: Escape closes, Tab is trapped, focus returns to the opener", async () => {
+    setup();
+    renderRoute("/teacher/docs");
+    const opener = await screen.findByRole("button", { name: /^Xoá Tổng hợp/ });
+    opener.focus();
+    fireEvent.click(opener);
+    const dialog = await screen.findByRole("dialog", { name: "Xác nhận xoá tài liệu" });
+    const cancel = within(dialog).getByRole("button", { name: "Huỷ" });
+    const del = within(dialog).getByRole("button", { name: "Xoá" });
+    expect(cancel).toHaveFocus();
+    del.focus();
+    fireEvent.keyDown(window, { key: "Tab" });
+    expect(cancel).toHaveFocus();
+    fireEvent.keyDown(window, { key: "Tab", shiftKey: true });
+    expect(del).toHaveFocus();
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(opener).toHaveFocus();
+
+    fireEvent.click(screen.getByRole("button", { name: "+ Link video" }));
+    const d2 = await screen.findByRole("dialog", { name: "Thêm link video" });
+    const items = d2.querySelectorAll<HTMLElement>("button, input, select");
+    expect(items[0]).toHaveFocus();
+    items[items.length - 1]!.focus();
+    fireEvent.keyDown(window, { key: "Tab" });
+    expect(items[0]).toHaveFocus();
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
 });

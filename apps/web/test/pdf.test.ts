@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatBytes } from "../src/lib/format";
-import { checkPdfFile, countPdfPages, isPdfHeader } from "../src/lib/pdf";
+import { checkPdfFile, countPdfPages, countPdfPagesInFile, isPdfHeader } from "../src/lib/pdf";
 
 const enc = (s: string) => new TextEncoder().encode(s);
 
@@ -32,5 +32,21 @@ describe("pdf helpers", () => {
     const big = new File(["%PDF-1"], "big.pdf");
     Object.defineProperty(big, "size", { value: 52_428_801 });
     expect(await checkPdfFile(big)).toEqual({ ok: false, error: "File lớn hơn 50 MB" });
+  });
+
+  it("countPdfPagesInFile counts a match straddling a slice boundary once", async () => {
+    const body = "%PDF-1.4 " + "x".repeat(20) + "/Type  /Page" + " y".repeat(10) + " /Type /Page /Type /Pages";
+    const expected = countPdfPages(enc(body));
+    expect(expected).toBe(2);
+    const blob = new Blob([body]);
+    // quét mọi kích thước mẩu nhỏ: ranh giới rơi vào giữa chuỗi khớp ở ít nhất một giá trị
+    for (let slice = 3; slice < 60; slice++) expect(await countPdfPagesInFile(blob, slice, 64)).toBe(2);
+    expect(await countPdfPagesInFile(new Blob(["%PDF-1.4 /Type /Pages"]), 5)).toBeNull();
+  });
+
+  it("checkPdfFile skips page counting above 30 MB but still validates the header", async () => {
+    const f = new File(["%PDF-1.4 /Type /Page"], "big.pdf");
+    Object.defineProperty(f, "size", { value: 31 * 1024 * 1024 });
+    expect(await checkPdfFile(f)).toEqual({ ok: true, pageCount: null });
   });
 });

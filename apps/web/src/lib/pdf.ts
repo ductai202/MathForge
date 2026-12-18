@@ -24,6 +24,25 @@ export function readBytes(blob: Blob): Promise<Uint8Array> {
   });
 }
 
+const SLICE = 1024 * 1024;
+const OVERLAP = 64;
+/** Trên ngưỡng này không đếm trang (tránh đọc file quá lớn trên máy yếu); pageCount là trường tuỳ chọn. */
+export const COUNT_PAGES_MAX_BYTES = 30 * 1024 * 1024;
+
+/**
+ * Đếm trang theo từng mẩu `slice` (mặc định 1 MB), mỗi mẩu đọc thêm 64 byte phía sau để bắt khớp
+ * nằm vắt qua ranh giới. Chỉ tính khớp có điểm bắt đầu nằm trong mẩu chính, nên không đếm trùng.
+ */
+export async function countPdfPagesInFile(file: Blob, slice = SLICE, overlap = OVERLAP): Promise<number | null> {
+  let n = 0;
+  for (let start = 0; start < file.size; start += slice) {
+    const main = Math.min(slice, file.size - start);
+    const text = new TextDecoder("latin1").decode(await readBytes(file.slice(start, start + main + overlap)));
+    for (const m of text.matchAll(/\/Type\s*\/Page(?!s)/g)) if (m.index < main) n++;
+  }
+  return n > 0 ? n : null;
+}
+
 export type PdfCheck = { ok: true; pageCount: number | null } | { ok: false; error: string };
 
 /** Kiểm file ở máy người dùng (cùng luật với máy chủ): đuôi .pdf, ≤ 50 MB, 5 byte đầu `%PDF-`. */
@@ -32,8 +51,13 @@ export async function checkPdfFile(file: File): Promise<PdfCheck> {
   if (file.size > MAX_DOC_BYTES) return { ok: false, error: "File lớn hơn 50 MB" };
   try {
     if (!isPdfHeader(await readBytes(file.slice(0, MAGIC.length)))) return { ok: false, error: "Chỉ nhận file PDF" };
-    return { ok: true, pageCount: countPdfPages(await readBytes(file)) };
   } catch {
     return { ok: false, error: "Không đọc được file. Thử chọn lại." };
+  }
+  if (file.size > COUNT_PAGES_MAX_BYTES) return { ok: true, pageCount: null };
+  try {
+    return { ok: true, pageCount: await countPdfPagesInFile(file) };
+  } catch {
+    return { ok: true, pageCount: null };
   }
 }

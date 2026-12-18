@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { DOC_CATEGORIES, type ClassSummary, type DocVisibility, type TeacherDocument } from "@ttc/core";
+import { DOC_CATEGORIES, isYoutubeUrl, type ClassSummary, type DocVisibility, type TeacherDocument } from "@ttc/core";
 import { api } from "../../lib/api";
 import { checkPdfFile } from "../../lib/pdf";
+import { useDialogFocus } from "../../lib/useDialogFocus";
 import { teacherError } from "../../lib/teacher-errors";
 import { ErrorBox } from "./ErrorBox";
 
@@ -25,6 +26,9 @@ function parseAudience(v: string): { visibility: DocVisibility; classId?: string
 }
 
 const enc = encodeURIComponent;
+
+/** Lỗi đã có thông báo tiếng Việt từ phía trình duyệt (không phải lỗi API). */
+class LocalError extends Error {}
 
 export function DocumentDialog({
   mode,
@@ -52,7 +56,6 @@ export function DocumentDialog({
     picked ?? (edit ? audienceValue(edit.visibility, edit.classId) : firstClass ? `class:${firstClass}` : "students");
   const [videoUrl, setVideoUrl] = useState(edit?.videoUrl ?? "");
   const [minutes, setMinutes] = useState(edit?.videoMinutes != null ? String(edit.videoMinutes) : "");
-  const [localError, setLocalError] = useState<string | null>(null);
   const replaceInput = useRef<HTMLInputElement>(null);
 
   // Lớp đang gắn với tài liệu có thể đã lưu trữ: vẫn giữ trong danh sách chọn.
@@ -98,7 +101,7 @@ export function DocumentDialog({
   const replace = useMutation({
     mutationFn: async (file: File) => {
       const chk = await checkPdfFile(file);
-      if (!chk.ok) throw new Error(chk.error);
+      if (!chk.ok) throw new LocalError(chk.error);
       return api<TeacherDocument>(`/documents/${edit!.id}/file${chk.pageCount != null ? `?pageCount=${chk.pageCount}` : ""}`, {
         method: "PUT",
         headers: { "Content-Type": "application/pdf" },
@@ -109,23 +112,27 @@ export function DocumentDialog({
   });
 
   const busy = save.isPending || replace.isPending;
-  const urlOk = !isVideo || /^https?:\/\/\S+$/i.test(videoUrl.trim());
+  const urlBad = isVideo && videoUrl.trim() !== "" && !isYoutubeUrl(videoUrl.trim());
+  const urlOk = !isVideo || (videoUrl.trim() !== "" && !urlBad);
   const minutesOk = minutes.trim() === "" || (Number.isInteger(Number(minutes)) && Number(minutes) >= 1);
   const canSave = title.trim() !== "" && urlOk && minutesOk && !busy && audience !== "class:";
   const heading = edit ? "Sửa tài liệu" : isVideo ? "Thêm link video" : "Đăng tài liệu PDF";
   const err = save.error ?? replace.error;
-  const errText = localError ?? (err ? (err instanceof Error && !("code" in err) ? err.message : teacherError(err)) : null);
+  const errText = err ? (err instanceof LocalError ? err.message : teacherError(err)) : null;
+  const formRef = useDialogFocus<HTMLFormElement>(() => {
+    if (!busy) onClose();
+  });
 
   return (
     <div className="fixed inset-0 z-30 bg-navy/60 flex items-center justify-center p-4">
       <form
+        ref={formRef}
         role="dialog"
         aria-modal="true"
         aria-label={heading}
         className="bg-white rounded-[14px] p-6 w-full max-w-[480px] max-h-full overflow-auto flex flex-col gap-3.5 box-border"
         onSubmit={(e) => {
           e.preventDefault();
-          setLocalError(null);
           if (canSave) save.mutate();
         }}
       >
@@ -145,7 +152,9 @@ export function DocumentDialog({
                 placeholder="https://www.youtube.com/watch?v=…"
                 inputMode="url"
                 className={FIELD}
+                aria-invalid={urlBad}
               />
+              {urlBad && <span className="text-xs text-bad font-normal">Chỉ nhận link YouTube (https)</span>}
             </label>
             <label className={LABEL}>
               Thời lượng (phút, không bắt buộc)

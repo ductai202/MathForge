@@ -290,13 +290,15 @@ export default function ClassDetail() {
 
       {pending.length > 0 && <PendingBlock classId={c.id} pending={pending} />}
 
-      <div className="flex gap-1 border-b border-line" role="tablist">
+      <div className="flex gap-1 border-b border-line">
+        <div className="flex gap-1" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "students"} className={tabCls(tab === "students")} onClick={() => setTab("students")}>
           Học sinh
         </button>
         <button type="button" role="tab" aria-selected={tab === "assigned"} className={tabCls(tab === "assigned")} onClick={() => setTab("assigned")}>
           Bài đã giao
         </button>
+        </div>
         <Link
           to={`/teacher/docs?class=${c.id}`}
           className="px-3.5 py-2.5 text-sm text-muted min-h-11 box-border flex items-center border-b-[3px] border-transparent hover:text-navy-2"

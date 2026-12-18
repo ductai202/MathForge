@@ -7,6 +7,7 @@ import { ErrorBox } from "../../components/teacher/ErrorBox";
 import { api } from "../../lib/api";
 import { formatBytes, formatDayMonth } from "../../lib/format";
 import { checkPdfFile } from "../../lib/pdf";
+import { useDialogFocus } from "../../lib/useDialogFocus";
 import { teacherError } from "../../lib/teacher-errors";
 
 const TH = "px-3.5 py-3 border-b border-line text-xs text-muted font-semibold";
@@ -24,6 +25,44 @@ function subLine(d: TeacherDocument): string {
   return `YouTube${d.videoMinutes != null ? ` · ${d.videoMinutes} phút` : ""} · ${when}`;
 }
 
+function ConfirmDelete({
+  doc,
+  pending,
+  error,
+  onCancel,
+  onConfirm,
+}: {
+  doc: TeacherDocument;
+  pending: boolean;
+  error: string | null;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const ref = useDialogFocus<HTMLElement>(onCancel, cancelRef);
+  return (
+    <div className="fixed inset-0 z-30 bg-navy/60 flex items-center justify-center p-4">
+      <section ref={ref} role="dialog" aria-modal="true" aria-label="Xác nhận xoá tài liệu" className="bg-white rounded-[14px] p-6 w-full max-w-[440px] flex flex-col gap-4 box-border">
+        <p className="m-0 text-sm text-ink">{`Xoá tài liệu “${doc.title}”? Học sinh sẽ không tải được nữa.`}</p>
+        {error && <ErrorBox>{error}</ErrorBox>}
+        <div className="flex gap-2.5 justify-end">
+          <button ref={cancelRef} type="button" onClick={onCancel} className="min-h-11 px-4 rounded-[10px] border border-border bg-white text-ink-2 text-sm">
+            Huỷ
+          </button>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={onConfirm}
+            className="min-h-11 px-[18px] rounded-[10px] border-none bg-bad text-white text-sm font-semibold"
+          >
+            Xoá
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 /** Quản lý tài liệu (GvTaiLieu.dc.html). */
 export default function Documents() {
   const qc = useQueryClient();
@@ -32,6 +71,7 @@ export default function Documents() {
   const fileInput = useRef<HTMLInputElement>(null);
   const [dialog, setDialog] = useState<DocDialogMode | null>(null);
   const [pickError, setPickError] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [deleting, setDeleting] = useState<TeacherDocument | null>(null);
 
@@ -54,7 +94,8 @@ export default function Documents() {
   async function pick(file: File | undefined) {
     if (!file) return;
     setPickError(null);
-    const chk = await checkPdfFile(file);
+    setReading(true);
+    const chk = await checkPdfFile(file).finally(() => setReading(false));
     if (!chk.ok) return setPickError(chk.error);
     setDialog({ kind: "pdf-new", file, pageCount: chk.pageCount });
   }
@@ -123,6 +164,11 @@ export default function Documents() {
           + Link video
         </button>
       </section>
+      {reading && (
+        <span role="status" className="text-[13px] text-muted">
+          Đang đọc file…
+        </span>
+      )}
       {pickError && <ErrorBox>{pickError}</ErrorBox>}
 
       {classId && (
@@ -205,33 +251,16 @@ export default function Documents() {
       )}
 
       {deleting && (
-        <div className="fixed inset-0 z-30 bg-navy/60 flex items-center justify-center p-4">
-          <section role="dialog" aria-modal="true" aria-label="Xác nhận xoá tài liệu" className="bg-white rounded-[14px] p-6 w-full max-w-[440px] flex flex-col gap-4 box-border">
-            <p className="m-0 text-sm text-ink">{`Xoá tài liệu “${deleting.title}”? Học sinh sẽ không tải được nữa.`}</p>
-            {remove.isError && <ErrorBox>{teacherError(remove.error)}</ErrorBox>}
-            <div className="flex gap-2.5 justify-end">
-              <button
-                type="button"
-                onClick={() => {
-                  remove.reset();
-                  setDeleting(null);
-                }}
-                className="min-h-11 px-4 rounded-[10px] border border-border bg-white text-ink-2 text-sm"
-              >
-                Huỷ
-              </button>
-              <button
-                type="button"
-                autoFocus
-                disabled={remove.isPending}
-                onClick={() => remove.mutate(deleting)}
-                className="min-h-11 px-[18px] rounded-[10px] border-none bg-bad text-white text-sm font-semibold"
-              >
-                Xoá
-              </button>
-            </div>
-          </section>
-        </div>
+        <ConfirmDelete
+          doc={deleting}
+          pending={remove.isPending}
+          error={remove.isError ? teacherError(remove.error) : null}
+          onCancel={() => {
+            remove.reset();
+            setDeleting(null);
+          }}
+          onConfirm={() => remove.mutate(deleting)}
+        />
       )}
     </>
   );
