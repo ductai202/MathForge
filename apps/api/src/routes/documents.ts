@@ -1,4 +1,4 @@
-import { STORAGE_QUOTA_BYTES, type DocVisibility } from "@ttc/core";
+import { STORAGE_QUOTA_BYTES, isYoutubeUrl, type DocVisibility } from "@ttc/core";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { optionalUser, requireUser, type AppEnv } from "../auth/middleware";
@@ -11,7 +11,6 @@ import {
   intInRange,
   isCategory,
   isVisibility,
-  isYoutubeUrl,
   parsePageCount,
   parseUploadQuery,
   receivePdf,
@@ -76,10 +75,12 @@ documentRoutes.get("/:id/file", async (c) => {
   if (!doc || doc.kind !== "pdf" || !doc.r2Key) return notFound();
   const user = await optionalUser(c);
   if (!(await canReadDocument(db, doc, user))) return notFound();
-  const blob = await c.get("blobs").get(doc.r2Key);
+  const isHead = c.req.method === "HEAD";
+  // HEAD không cần thân file: chỉ kiểm tồn tại, không mở stream R2 và không tính lượt tải.
+  const blob = isHead ? ((await c.get("blobs").has(doc.r2Key)) ? { body: null } : null) : await c.get("blobs").get(doc.r2Key);
   if (!blob) return notFound();
   const isOwner = user?.role === "teacher" && user.id === doc.teacherId;
-  if (!isOwner) {
+  if (!isOwner && !isHead) {
     await db
       .update(documents)
       .set({ downloads: sql`${documents.downloads} + 1` })
@@ -175,7 +176,7 @@ documentRoutes.post("/video", teacherOnly, async (c) => {
       title,
       category: body.category,
       kind: "video",
-      videoUrl: body.videoUrl.trim(),
+      videoUrl: new URL(body.videoUrl.trim()).href,
       videoMinutes,
       visibility: body.visibility,
       classId,
@@ -212,7 +213,7 @@ documentRoutes.patch("/:id", teacherOnly, async (c) => {
   set.classId = classId;
   if (body.videoUrl !== undefined) {
     if (doc.kind !== "video" || typeof body.videoUrl !== "string" || !isYoutubeUrl(body.videoUrl.trim())) return bad();
-    set.videoUrl = body.videoUrl.trim();
+    set.videoUrl = new URL(body.videoUrl.trim()).href;
   }
   if (body.videoMinutes !== undefined) {
     if (doc.kind !== "video") return bad();
@@ -238,14 +239,21 @@ documentRoutes.put("/:id/file", teacherOnly, async (c) => {
   const got = await receivePdf(c);
   if (!got.ok) return got.res;
   const db = c.get("db");
+  let swapped: { id: string }[];
   try {
-    await db
+    // Chỉ thay khi khoá cũ vẫn là khoá đã đọc: hai PUT song song thì chỉ một bên thắng, bên kia không để blob mồ côi.
+    swapped = await db
       .update(documents)
       .set({ r2Key: got.key, bytes: got.bytes, pageCount, updatedAt: c.get("now")() })
-      .where(eq(documents.id, doc.id));
+      .where(and(eq(documents.id, doc.id), eq(documents.r2Key, doc.r2Key)))
+      .returning({ id: documents.id });
   } catch (e) {
     await deleteBlobQuietly(c, got.key);
     throw e;
+  }
+  if (!swapped.length) {
+    await deleteBlobQuietly(c, got.key);
+    return c.json({ error: "not_found" }, 404);
   }
   await deleteBlobQuietly(c, doc.r2Key); // khoá cũ: xoá sau khi dòng đã trỏ sang khoá mới
   return c.json(await loadTeacherDocument(db, doc.id));

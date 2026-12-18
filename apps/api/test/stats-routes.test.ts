@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import { attempts } from "../src/db/schema";
+import { attempts, exams } from "../src/db/schema";
 import { createHarness, deepKeys, makeBundle, type Harness } from "./harness";
 import { j, seedAssignment, seedClass, seedStudent, seedSubmittedAttempt } from "./helpers";
 
@@ -158,6 +158,19 @@ describe("GET /students/:id/stats", () => {
     expect(keys.has("accept")).toBe(false);
     expect(keys.has("videoUrl")).toBe(false);
     expect(body.history[0].scale).toBe(10);
+  });
+
+  it("an exam without a scale yields scale: null in student and teacher history", async () => {
+    const noScale = await importExam(TA.cookie);
+    await h.db.update(exams).set({ scale: null }).where(eq(exams.id, noScale));
+    const cls = await seedClass(h.db, TA.id, { code: "SR10" });
+    const st = await studentWithLogin(cls.id);
+    const a = await seedAssignment(h.db, { examId: noScale, teacherId: TA.id, classId: cls.id });
+    await seedSubmittedAttempt(h.db, { assignmentId: a.id, studentId: st.id, score: 1, maxScore: 3, submittedAt: ago(5), answers: [] });
+    const body = await j(await h.req("GET", `/students/${st.id}/stats`, { cookie: TA.cookie }));
+    expect(body.history[0].scale).toBeNull();
+    const mine = await j(await h.req("GET", "/me/attempts", { cookie: st.cookie }));
+    expect(mine[0].scale).toBeNull();
   });
 
   it("history is capped at 100 newest items", async () => {

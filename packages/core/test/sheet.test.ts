@@ -44,6 +44,14 @@ describe("toCsv / parseCsv", () => {
     ]);
   });
 
+  it("skips rows that are entirely empty (blank lines, ',,' rows) but keeps partly empty rows", () => {
+    expect(parseCsv("a,b\r\n\r\n,,\r\n,x\r\n\r\n")).toEqual([
+      ["a", "b"],
+      ["", "x"],
+    ]);
+    expect(parseCsv("\n\n")).toEqual([]);
+  });
+
   it("quotes cells with CR, and numbers use a dot", () => {
     expect(toCsv([["a\rb", 1.25]])).toBe(`${BOM}"a\rb",1.25\r\n`);
   });
@@ -142,6 +150,14 @@ describe("toXlsx", () => {
       expect(n.length).toBeGreaterThan(0);
       expect(n.length).toBeLessThanOrEqual(31);
     }
+  });
+
+  it("omits empty-string cells like null cells", () => {
+    const s = strFromU8(unzipSync(toXlsx([{ name: "S", rows: [["a", "", null, "b"]] }]))["xl/worksheets/sheet1.xml"]!);
+    expect(s).toContain('r="A1"');
+    expect(s).toContain('r="D1"');
+    expect(s).not.toContain('r="B1"');
+    expect(s).not.toContain('r="C1"');
   });
 
   it("column letters past Z", () => {

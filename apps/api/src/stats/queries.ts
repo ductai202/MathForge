@@ -1,4 +1,4 @@
-import { tagKey, type AnswerResponse, AssignmentMode, QuestionStatsView, StudentStats } from "@ttc/core";
+import { tagKey, type AnswerResponse, type AssignmentMode, type QuestionStatsView, type StudentStats } from "@ttc/core";
 import { eq, sql, type SQL } from "drizzle-orm";
 import { summarize } from "../assignments/access";
 import type { Db } from "../db/client";

@@ -93,6 +93,18 @@ describe("schema p4", () => {
     await rejectsWith(doc({ visibility: "everyone" }), "documents_visibility_check");
   });
 
+  it("rejects a pdf with null bytes and a pdf with videoUrl", async () => {
+    await rejectsWith(doc({ bytes: null }), "documents_kind_fields_check");
+    await rejectsWith(doc({ videoUrl: "https://youtu.be/abc" }), "documents_kind_fields_check");
+  });
+
+  it("FK has no cascade: deleting a class or teacher that owns documents is rejected", async () => {
+    await doc({ visibility: "class", classId });
+    await rejectsWith(db.delete(classes).where(sql`id = ${classId}`), "documents_class_id_classes_id_fk");
+    await rejectsWith(db.execute(sql`delete from users where id = ${teacherId}`), "foreign key");
+    expect((await db.select().from(documents)).length).toBe(1);
+  });
+
   it("accepts a video with videoUrl and no r2Key", async () => {
     await doc({ kind: "video", r2Key: null, bytes: null, videoUrl: "https://youtu.be/abc" });
     await rejectsWith(

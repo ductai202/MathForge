@@ -87,6 +87,22 @@ describe("countedAttemptsSql", () => {
   });
 });
 
+describe("countedAttemptsSql audience filter", () => {
+  it("excludes a student-owned attempt on a hidden guest-audience assignment (audience, not just student_id)", async () => {
+    const s = await stu();
+    const link = await seedGuestLink(h.db, TA.id, { examId });
+    // Cố tình gắn attempt có student_id vào assignment audience 'guests': chỉ bộ lọc audience loại được nó.
+    const hidden = await seedSubmittedAttempt(h.db, { assignmentId: link.assignmentId, studentId: s.id, score: 3, maxScore: 3, submittedAt: at(10), answers: [] });
+    const visible = await seedAssignment(h.db, { examId, teacherId: TA.id, studentIds: [s.id] });
+    const ok = await seedSubmittedAttempt(h.db, { assignmentId: visible.id, studentId: s.id, score: 1, maxScore: 3, submittedAt: at(9), answers: [] });
+    const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
+    expect(ids(await counted({ studentId: s.id }))).toEqual([ok.id]);
+    expect(ids(await counted({ assignmentId: link.assignmentId }))).toEqual([]);
+    expect(ids(await counted({ teacherId: TA.id, studentId: s.id, examIds: [examId] }))).toEqual([ok.id]);
+    expect(ids(await counted({ studentId: s.id }))).not.toContain(hidden.id);
+  });
+});
+
 describe("loadQuestionStats", () => {
   it("matches hand-computed numbers on makeBundle", async () => {
     const [s1, s2, s3] = [await stu(), await stu(), await stu()];

@@ -35,10 +35,19 @@ function blocksText(blocks: Block[] | undefined): string[] {
   return out;
 }
 
-/** Chữ tìm kiếm của một câu: nội dung, phương án, ý; bỏ dấu `\` của lệnh LaTeX và các ký tự `$ { }`. */
+/** Lệnh LaTeX chỉ định dạng/cấu trúc: bỏ hẳn tên lệnh khỏi chữ tìm kiếm (tên hàm như ln, sin, log... được giữ). */
+const LATEX_STOPLIST = new Set([
+  "frac", "dfrac", "tfrac", "left", "right", "cdot", "text", "mathrm", "mathbf", "sqrt",
+  "begin", "end", "quad", "qquad", "displaystyle",
+]);
+
+/**
+ * Chữ tìm kiếm của một câu: nội dung, phương án, ý; bỏ dấu `\` của lệnh LaTeX (tên lệnh cấu trúc như frac, left, text
+ * bị bỏ hẳn, tên hàm như ln, sin được giữ) và các ký tự `$ { }`.
+ */
 export function questionSearchText(q: QuestionInput): string {
   const parts = blocksText(q.content);
   if (q.type === "mcq") for (const c of q.choices) parts.push(...blocksText(c));
   if (q.type === "true_false") for (const s of q.statements) parts.push(...blocksText(s));
-  return foldVi(parts.join(" ").replace(/\\([a-zA-Z]+)/g, "$1").replace(/[${}]/g, " "));
+  return foldVi(parts.join(" ").replace(/\\([a-zA-Z]+)/g, (_m, name: string) => (LATEX_STOPLIST.has(name) ? " " : name)).replace(/[${}]/g, " "));
 }

@@ -18,7 +18,7 @@ import { randomToken, sha256Hex } from "../src/auth/tokens";
 import { createStudent } from "../src/classes/students";
 import type { Db } from "../src/db/client";
 import * as schema from "../src/db/schema";
-import { lengthGuard, type BlobStore } from "../src/storage";
+import { lengthGuard, prefixedStream, type BlobStore } from "../src/storage";
 
 const root = resolve(fileURLToPath(new URL("../../..", import.meta.url)));
 const localDir = process.env.TTC_LOCAL_DIR ?? join(root, ".local");
@@ -75,6 +75,9 @@ function fsStore(dir: string): BlobStore {
         await rm(tmp, { force: true });
         throw e;
       }
+    },
+    async putPeeked(key, peeked, length, contentType) {
+      await this.putStream(key, prefixedStream(peeked), length, contentType);
     },
     async delete(key) {
       await rm(file(key), { force: true });

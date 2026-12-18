@@ -57,6 +57,18 @@ describe("questionSearchText", () => {
     expect(s).toContain("mot");
   });
 
+  it("drops structural latex commands but keeps function names", () => {
+    const q: QuestionInput = {
+      number: 3,
+      type: "short_answer",
+      content: text("$\\dfrac{\\sin x}{\\sqrt{2}} \\left( \\cos x \\right) \\cdot \\lim_{x\\to 0} \\log x \\text{ab}$"),
+      answer: "1",
+    } as QuestionInput;
+    const words = questionSearchText(q).split(/[^a-z]+/);
+    for (const w of ["dfrac", "left", "right", "cdot", "sqrt"]) expect(words).not.toContain(w);
+    for (const w of ["sin", "cos", "lim", "log", "ab"]) expect(words).toContain(w);
+  });
+
   it("includes statements and table cells", () => {
     const q: QuestionInput = {
       number: 2,

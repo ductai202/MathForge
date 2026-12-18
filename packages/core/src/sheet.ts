@@ -33,6 +33,7 @@ export function toCsv(rows: SheetCell[][]): string {
 /**
  * Đọc CSV: bỏ BOM; dấu phân cách là `;` nếu dòng đầu có nhiều `;` hơn `,` (Excel locale Việt Nam),
  * ngược lại `,`. Ô bọc `"` có thể chứa dấu phân cách, `""` và xuống dòng. Chấp nhận CRLF, LF, CR.
+ * Dòng hoàn toàn trống (dòng trắng, hoặc chỉ toàn dấu phân cách như `,,`) bị bỏ qua, không trả về `[""]`.
  */
 export function parseCsv(text: string): string[][] {
   const src = text.startsWith(BOM) ? text.slice(1) : text;
@@ -46,7 +47,7 @@ export function parseCsv(text: string): string[][] {
   let i = 0;
   const endRow = () => {
     row.push(cell);
-    rows.push(row);
+    if (row.some((v) => v !== "")) rows.push(row);
     row = [];
     cell = "";
   };
@@ -240,7 +241,8 @@ function sheetXml(s: Sheet): string {
       const ref = `${colName(ci)}${ri + 1}`;
       if (typeof c === "number") {
         if (Number.isFinite(c)) cells += `<c r="${ref}"${style}><v>${String(c)}</v></c>`;
-      } else if (typeof c === "string") {
+      } else if (typeof c === "string" && c !== "") {
+        // Chuỗi rỗng coi như ô trống (không ghi ô), giống null.
         const t = xmlText(c);
         const sp = /^\s|\s$|\n/.test(t) ? ' xml:space="preserve"' : "";
         cells += `<c r="${ref}"${style} t="inlineStr"><is><t${sp}>${t}</t></is></c>`;

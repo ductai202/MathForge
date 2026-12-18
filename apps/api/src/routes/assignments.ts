@@ -1,4 +1,4 @@
-import { isBlank, type AnswerResponse, type ScoreRow, type ScoresView } from "@ttc/core";
+import { type ScoreRow, type ScoresView } from "@ttc/core";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import { Hono } from "hono";
@@ -303,8 +303,19 @@ assignmentRoutes.get("/:id/export", async (c) => {
           .select({
             attemptId: attemptAnswers.attemptId,
             number: attemptAnswers.questionNumber,
-            response: attemptAnswers.response,
             points: attemptAnswers.points,
+            // Không tải jsonb `response` (300 bài x 60 câu): tính cờ "bỏ trống" trong SQL, cùng luật với isBlank() của core.
+            blank: sql<boolean>`(case
+              when ${attemptAnswers.response} is null or jsonb_typeof(${attemptAnswers.response}) <> 'object' then true
+              when jsonb_exists(${attemptAnswers.response}, 'choice') then coalesce(${attemptAnswers.response}->>'choice', '') = ''
+              when jsonb_exists(${attemptAnswers.response}, 'tf') then (
+                jsonb_typeof(${attemptAnswers.response}->'tf') <> 'array'
+                or not exists (
+                  select 1 from jsonb_array_elements(${attemptAnswers.response}->'tf') e where jsonb_typeof(e) <> 'null'))
+              when jsonb_exists(${attemptAnswers.response}, 'text') then (
+                jsonb_typeof(${attemptAnswers.response}->'text') <> 'string'
+                or btrim(${attemptAnswers.response}->>'text', E' \t\r\n') = '')
+              else true end)`.as("blank"),
           })
           .from(attemptAnswers)
           .where(inArray(attemptAnswers.attemptId, attemptIds))
@@ -315,7 +326,7 @@ assignmentRoutes.get("/:id/export", async (c) => {
   for (const r of answerRows) {
     let m = perQuestion.get(r.attemptId);
     if (!m) perQuestion.set(r.attemptId, (m = new Map()));
-    m.set(r.number, isBlank(r.response as AnswerResponse | null) ? null : Number(r.points ?? 0));
+    m.set(r.number, r.blank ? null : Number(r.points ?? 0));
   }
   const sheets = [scoresSheet(view, perQuestion, qnums.map((q) => q.number))];
   if (qstats) sheets.push(questionSheet(qstats));

@@ -7,10 +7,56 @@ export interface BlobStore {
    * `length` thì ném `Error("length_mismatch")`. Lỗi gì cũng không để lại object.
    */
   putStream(key: string, body: ReadableStream<Uint8Array>, length: number, contentType: string): Promise<void>;
+  /**
+   * Như `putStream` nhưng body đã bị `peekPrefix` đọc trước vài mẩu (`head`), phần còn lại là `tail` chưa đọc.
+   * Trên Worker, `tail` được pipe thẳng (native) vào `FixedLengthStream`, không qua tầng JS nào.
+   */
+  putPeeked(key: string, peeked: PeekedBody, length: number, contentType: string): Promise<void>;
   delete(key: string): Promise<void>;
 }
 
 export const LENGTH_MISMATCH = "length_mismatch";
+
+/** Các mẩu đã đọc trước (`head`) + phần stream gốc chưa đọc và không bị khoá (`tail`). */
+export type PeekedBody = { head: Uint8Array[]; tail: ReadableStream<Uint8Array> };
+
+/** Ghép `head` rồi `tail` thành một stream JS (đường Node/test, có thể qua `lengthGuard`). */
+export function prefixedStream(peeked: PeekedBody): ReadableStream<Uint8Array> {
+  const head = [...peeked.head];
+  const reader = peeked.tail.getReader();
+  return new ReadableStream<Uint8Array>({
+    async pull(c) {
+      const next = head.shift();
+      if (next) return c.enqueue(next);
+      const r = await reader.read();
+      if (r.done) c.close();
+      else c.enqueue(r.value);
+    },
+    cancel(reason) {
+      return reader.cancel(reason);
+    },
+  });
+}
+
+/**
+ * Đường Worker: ghi các mẩu `head` vào `writable`, rồi `tail.pipeTo(writable)` (native, không TransformStream JS).
+ * Lỗi khi ghi `head` thì huỷ `tail`. `writable` được đóng khi `tail` hết.
+ */
+export async function pipePrefixed(peeked: PeekedBody, writable: WritableStream<Uint8Array>): Promise<void> {
+  const w = writable.getWriter();
+  try {
+    for (const chunk of peeked.head) await w.write(chunk);
+  } catch (e) {
+    w.releaseLock();
+    await peeked.tail.cancel(e).catch(() => {});
+    throw e;
+  }
+  w.releaseLock();
+  await peeked.tail.pipeTo(writable);
+}
+
+/** Lỗi của `FixedLengthStream` khi số byte ghi vào khác độ dài khai báo (chưa kiểm trên Worker thật, xem runbook). */
+const FIXED_LENGTH_ERROR = /FixedLengthStream|too many bytes|too few bytes|expected bytes|did not see all/i;
 
 /**
  * TransformStream đếm byte đi qua: vượt `length` thì lỗi ngay ở mẩu vượt, thiếu thì lỗi khi đóng.
@@ -41,7 +87,7 @@ export function lengthGuard(length: number): { stream: TransformStream<Uint8Arra
 
 /** Tầng báo độ dài cho R2. Trên Worker là `FixedLengthStream` (chỉ có trong runtime Workers). */
 export type FixedLengthFactory = (length: number) => TransformStream<Uint8Array, Uint8Array>;
-const workersFixedLength: FixedLengthFactory = (length) =>
+export const workersFixedLength: FixedLengthFactory = (length) =>
   new FixedLengthStream(length) as unknown as TransformStream<Uint8Array, Uint8Array>;
 
 /**
@@ -75,6 +121,19 @@ export function r2Store(bucket: R2Bucket, fixedLength: FixedLengthFactory = work
         if (guard.tripped()) throw new Error(LENGTH_MISMATCH);
         throw e;
       }
+    },
+    async putPeeked(key, peeked, length, contentType) {
+      if (fixedLength !== workersFixedLength) {
+        // Đường Node/test: có `lengthGuard` (FixedLengthStream không có ngoài Workers).
+        return this.putStream(key, prefixedStream(peeked), length, contentType);
+      }
+      const fl = fixedLength(length);
+      const put = bucket.put(key, fl.readable as unknown as ReadableStream, { httpMetadata: { contentType } });
+      const [piped, stored] = await Promise.allSettled([pipePrefixed(peeked, fl.writable), put]);
+      if (piped.status === "fulfilled" && stored.status === "fulfilled") return;
+      await bucket.delete(key).catch(() => {});
+      const reason = piped.status === "rejected" ? piped.reason : (stored as PromiseRejectedResult).reason;
+      throw reason instanceof Error && FIXED_LENGTH_ERROR.test(reason.message) ? new Error(LENGTH_MISMATCH) : reason;
     },
     async delete(key) {
       await bucket.delete(key);
@@ -122,6 +181,10 @@ export function memoryStore(): BlobStore & { size(): number; keys(): IterableIte
     },
     async putStream(key, body, length, contentType) {
       const data = await collectExact(body, length);
+      m.set(key, { data: data.buffer as ArrayBuffer, contentType });
+    },
+    async putPeeked(key, peeked, length, contentType) {
+      const data = await collectExact(prefixedStream(peeked), length);
       m.set(key, { data: data.buffer as ArrayBuffer, contentType });
     },
     async delete(key) {

@@ -1,4 +1,4 @@
-import { MAX_QUESTIONS } from "@ttc/core";
+import { MAX_QUESTIONS, type Block } from "@ttc/core";
 import { and, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { exams, questionGroups, questions } from "../db/schema";
@@ -98,7 +98,7 @@ export async function composeDraftExam(
         if (newKey.size) {
           const inserted = await tx
             .insert(questionGroups)
-            .values([...newKey].map(([src, key]) => groupToRow({ id: key, content: groupById.get(src)!.content as never }, examId)))
+            .values([...newKey].map(([src, key]) => groupToRow({ id: key, content: groupById.get(src)!.content as Block[] }, examId)))
             .returning({ id: questionGroups.id, key: questionGroups.key });
           const idByKey = new Map(inserted.map((r) => [r.key, r.id]));
           for (const [src, key] of newKey) newGroupId.set(src, idByKey.get(key)!);

@@ -1,5 +1,5 @@
 import { questionSearchText } from "@ttc/core";
-import { eq, isNull } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { orderForCompose } from "../src/bank/compose";
 import { backfillSearchText } from "../src/bank/search-text";
@@ -90,7 +90,45 @@ describe("GET /bank/facets", () => {
   });
 });
 
+describe("GET /bank/facets (dedupe per question)", () => {
+  it("a question carrying two spellings of one topic is counted once for that topic", async () => {
+    const [q1] = await h.db.select().from(questions).where(and(eq(questions.examId, X), eq(questions.number, 1)));
+    await h.db.update(questions).set({ tags: ["Hàm số", " hàm  số"] }).where(eq(questions.id, q1!.id));
+    try {
+      const f = await j(await bank("/facets"));
+      const hs = f.tags.find((x: any) => x.key === "hàm số");
+      expect(hs.count).toBe(3); // X1 (hai cách viết), X2, Y1: không phải 4
+      expect(hs.variants.sort()).toEqual([" hàm  số", "Hàm số"]);
+    } finally {
+      await h.db.update(questions).set({ tags: q1!.tags }).where(eq(questions.id, q1!.id));
+    }
+  });
+});
+
 describe("GET /bank/questions", () => {
+  it("repeated tags= params keep commas inside a tag; comma form still works only without repeated params", async () => {
+    const [q3] = await h.db.select().from(questions).where(and(eq(questions.examId, X), eq(questions.number, 3)));
+    await h.db.update(questions).set({ tags: ["Hình học, không gian"] }).where(eq(questions.id, q3!.id));
+    try {
+      const a = await j(await bank(`/questions?tags=${encodeURIComponent("Hình học, không gian")}&tags=${encodeURIComponent("nhãn khác")}`));
+      expect(a.items.map((i: any) => [i.examId, i.number])).toEqual([[X, 3]]);
+      const legacy = await j(await bank(`/questions?tags=${encodeURIComponent("Hàm số")},${encodeURIComponent(" hàm  số")}`));
+      expect(legacy.total).toBe(3);
+      // Một nhãn có dấu phẩy: lặp hai lần để không bị coi là dạng cũ.
+      const twice = encodeURIComponent("Hình học, không gian");
+      expect((await j(await bank(`/questions?tags=${twice}&tags=${twice}`))).total).toBe(1);
+      // Có tham số lặp thì dấu phẩy trong giá trị KHÔNG bị tách.
+      const mixed = await j(await bank(`/questions?tags=${encodeURIComponent("Hàm số,Hình học")}&tags=${encodeURIComponent("zzz")}`));
+      expect(mixed.total).toBe(0);
+    } finally {
+      await h.db.update(questions).set({ tags: q3!.tags }).where(eq(questions.id, q3!.id));
+    }
+  });
+
+  it("the page is never cached", async () => {
+    expect((await bank("/questions")).headers.get("cache-control")).toBe("no-store");
+  });
+
   it("tag filter with both variants returns the questions of both spellings", async () => {
     const res = await bank(`/questions?tags=${encodeURIComponent("Hàm số")},${encodeURIComponent(" hàm  số")}`);
     const p = await j(res);
@@ -105,7 +143,9 @@ describe("GET /bank/questions", () => {
     const b = await j(await bank(`/questions?q=${encodeURIComponent("ĐẠO HÀM")}`));
     expect(b.total).toBe(1);
     const c = await j(await bank(`/questions?q=${encodeURIComponent("frac")}`));
-    expect(c.total).toBe(1);
+    expect(c.total).toBe(0); // tên lệnh cấu trúc nằm trong stoplist
+    const d = await j(await bank(`/questions?q=${encodeURIComponent("biet 1 2 x")}`));
+    expect(d.total).toBe(1);
   });
 
   it("escapes LIKE wildcards: 50%, _ and backslash match nothing and do not error", async () => {
@@ -291,6 +331,21 @@ describe("backfillSearchText", () => {
     expect(sample.searchText).toBe(questionSearchText(rowToQuestion(sample, null)));
     expect(sample.searchText).toContain("dao ham cua ham so logarit");
     expect(await backfillSearchText(h.db)).toBe(0);
+  });
+
+  it("--recompute refreshes stale search_text of all rows, idempotently, across batches", async () => {
+    await h.db.update(questions).set({ searchText: "stale frac" });
+    const total = (await h.db.select().from(questions)).length;
+    expect(await backfillSearchText(h.db)).toBe(0); // chế độ thường không đụng câu đã có chữ
+    expect(await backfillSearchText(h.db, 7, { recompute: true })).toBe(total);
+    const rows = await h.db.select().from(questions);
+    expect(rows.some((r) => r.searchText === "stale frac")).toBe(false);
+    const sample = rows.find((r) => r.type === "mcq")!;
+    expect(sample.searchText).toBe(questionSearchText(rowToQuestion(sample, null)));
+    expect(await backfillSearchText(h.db, 7, { recompute: true })).toBe(total);
+    const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
+    const again = (await h.db.select().from(questions)).sort(byId);
+    expect(again.map((r) => r.searchText)).toEqual([...rows].sort(byId).map((r) => r.searchText));
   });
 
   it("does not loop forever on questions whose text is empty", async () => {

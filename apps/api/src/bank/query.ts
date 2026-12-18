@@ -49,15 +49,23 @@ function foldQuery(raw: string): string {
   return foldVi(raw.replace(/\\([a-zA-Z]+)/g, "$1").replace(/[${}]/g, " "));
 }
 
-export function parseBankQuery(q: Record<string, string | undefined>): BankQueryParsed | "invalid" {
+/**
+ * `multi.tags`: các giá trị của `tags` trong query. Từ hai giá trị trở lên (`tags=a&tags=b`) là tham số lặp: mỗi giá
+ * trị là một nhãn nguyên văn, có thể chứa dấu phẩy. Chỉ một giá trị thì coi là dạng cũ `tags=a,b` (tách theo dấu
+ * phẩy, giữ để tương thích ngược). Client muốn gửi MỘT nhãn có dấu phẩy thì lặp nhãn đó hai lần (server loại trùng).
+ */
+export function parseBankQuery(
+  q: Record<string, string | undefined>,
+  multi: { tags?: string[] } = {},
+): BankQueryParsed | "invalid" {
   const text = q.q ?? "";
   if (text.length > BANK_MAX_Q) return "invalid";
 
   let tags: string[] = [];
-  if (q.tags) {
-    tags = q.tags.split(",").filter((t) => t.trim() !== "");
-    if (tags.length > MAX_FILTER_TAGS || tags.some((t) => t.length > MAX_TAG_LEN)) return "invalid";
-  }
+  const repeated = multi.tags && multi.tags.length > 1 ? multi.tags.filter((t) => t.trim() !== "") : [];
+  if (repeated.length) tags = [...new Set(repeated)];
+  else if (q.tags) tags = q.tags.split(",").filter((t) => t.trim() !== "");
+  if (tags.length > MAX_FILTER_TAGS || tags.some((t) => t.length > MAX_TAG_LEN)) return "invalid";
 
   let levels: string[] = [];
   if (q.levels) {
@@ -103,10 +111,10 @@ export async function bankFacets(db: Db): Promise<BankFacets> {
     rowsOf<{ q: string | number; e: string | number }>(
       db.execute(sql`select count(*) as q, count(distinct exams.id) as e ${FROM} where ${bankScope()}`),
     ),
-    rowsOf<{ t: string; n: string | number; first_at: string | Date }>(
-      db.execute(sql`select s.t, count(*) as n, min(s.created_at) as first_at
-        from (select unnest(questions.tags) as t, exams.created_at ${FROM} where ${bankScope()}) s
-        group by s.t`),
+    // Mỗi (câu, nhãn nguyên văn) một dòng; đếm theo tagKey phải loại trùng theo câu (một câu có thể mang hai cách viết).
+    rowsOf<{ qid: string; t: string; n: string | number; first_at: string | Date }>(
+      db.execute(sql`select s.qid, s.t, 1 as n, s.created_at as first_at
+        from (select distinct questions.id as qid, unnest(questions.tags) as t, exams.created_at ${FROM} where ${bankScope()}) s`),
     ),
     rowsOf<{ level: string; n: string | number }>(
       db.execute(sql`select questions.level, count(*) as n ${FROM}
@@ -116,24 +124,27 @@ export async function bankFacets(db: Db): Promise<BankFacets> {
 
   // Gộp các cách viết khác nhau của một chuyên đề theo tagKey.
   type V = { t: string; n: number; at: number; clean: boolean };
-  const groups = new Map<string, V[]>();
+  const groups = new Map<string, { vs: Map<string, V>; qids: Set<string> }>();
   for (const r of tagRows) {
     if (!isTopicTag(r.t)) continue;
     const key = tagKey(r.t);
-    const v: V = {
-      t: r.t,
-      n: Number(r.n),
-      at: new Date(r.first_at).getTime(),
-      clean: r.t === r.t.normalize("NFC").trim().replace(/\s+/g, " "),
-    };
-    const list = groups.get(key);
-    if (list) list.push(v);
-    else groups.set(key, [v]);
+    let g = groups.get(key);
+    if (!g) groups.set(key, (g = { vs: new Map(), qids: new Set() }));
+    g.qids.add(r.qid); // mỗi câu đúng một lần cho mỗi tagKey
+    const at = new Date(r.first_at).getTime();
+    const v = g.vs.get(r.t);
+    if (v) {
+      v.n++;
+      v.at = Math.min(v.at, at);
+    } else {
+      g.vs.set(r.t, { t: r.t, n: 1, at, clean: r.t === r.t.normalize("NFC").trim().replace(/\s+/g, " ") });
+    }
   }
-  const tags = [...groups].map(([key, vs]) => {
+  const tags = [...groups].map(([key, g]) => {
+    const vs = [...g.vs.values()];
     // Nhãn hiển thị: dạng sạch trước, rồi dạng nhiều nhất, rồi gặp sớm nhất; xếp cố định.
     vs.sort((a, b) => Number(b.clean) - Number(a.clean) || b.n - a.n || a.at - b.at || (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
-    return { key, label: vs[0]!.t, count: vs.reduce((s, v) => s + v.n, 0), variants: vs.map((v) => v.t) };
+    return { key, label: vs[0]!.t, count: g.qids.size, variants: vs.map((v) => v.t) };
   });
   tags.sort((a, b) => b.count - a.count || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 

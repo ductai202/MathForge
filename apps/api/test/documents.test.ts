@@ -1,9 +1,9 @@
-import { MAX_DOC_BYTES, STORAGE_QUOTA_BYTES } from "@ttc/core";
+import { MAX_DOC_BYTES, STORAGE_QUOTA_BYTES, isYoutubeUrl } from "@ttc/core";
 import { eq, sql } from "drizzle-orm";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { assets, documents } from "../src/db/schema";
-import { isYoutubeUrl, peekPrefix } from "../src/documents/upload";
-import { memoryStore, r2Store } from "../src/storage";
+import { peekPrefix } from "../src/documents/upload";
+import { memoryStore, pipePrefixed, r2Store } from "../src/storage";
 import { createHarness, deepKeys, fakePng, guestCookie, makeBundle, type Harness } from "./harness";
 import { j, minimalPdf, seedClass, seedGuestLink, seedStudent } from "./helpers";
 
@@ -68,7 +68,7 @@ function record(res: Response) {
     void res
       .clone()
       .text()
-      .then((t) => seenBodies.push(t));
+      .then((t) => t && seenBodies.push(t)); // HEAD: thân rỗng
   }
 }
 
@@ -171,6 +171,74 @@ describe("peekPrefix", () => {
     const { prefix, stream } = await peekPrefix(chunked(new Uint8Array([1, 2]), 1), 5);
     expect([...prefix]).toEqual([1, 2]);
     expect([...(await readAll(stream))]).toEqual([1, 2]);
+  });
+});
+
+describe("peeked body composition (native pipe path)", () => {
+  /** Giả FixedLengthStream: lỗi khi đóng nếu số byte khác `length` (như runtime Workers). */
+  const fixed = (length: number) => {
+    let seen = 0;
+    return new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, c) {
+        seen += chunk.byteLength;
+        if (seen > length) throw new Error("Attempt to write too many bytes through a FixedLengthStream");
+        c.enqueue(chunk);
+      },
+      flush() {
+        if (seen !== length) throw new Error("FixedLengthStream did not see all expected bytes before close()");
+      },
+    });
+  };
+
+  it("pipePrefixed writes head then pipes the untouched tail: every byte exactly once", async () => {
+    const pdf = minimalPdf(200_000);
+    const { peeked } = await peekPrefix(chunked(pdf, 3), 5);
+    expect(peeked.head.length).toBeGreaterThan(0);
+    expect(peeked.tail.locked).toBe(false); // sẵn sàng pipe native
+    const t = fixed(pdf.length);
+    const [, got] = await Promise.all([pipePrefixed(peeked, t.writable), readAll(t.readable)]);
+    expect(sameBytes(got, pdf)).toBe(true);
+  });
+
+  it("memoryStore.putPeeked stores exact bytes and enforces the length guard", async () => {
+    const m = memoryStore();
+    const pdf = minimalPdf(50_000);
+    await m.putPeeked("documents/p.pdf", (await peekPrefix(chunked(pdf, 1000), 5)).peeked, pdf.length, "application/pdf");
+    expect(sameBytes(await readAll((await m.get("documents/p.pdf"))!.body), pdf)).toBe(true);
+    for (const len of [pdf.length - 1, pdf.length + 1]) {
+      await expect(
+        m.putPeeked("documents/q.pdf", (await peekPrefix(chunked(pdf, 1000), 5)).peeked, len, "application/pdf"),
+      ).rejects.toThrow("length_mismatch");
+    }
+    expect([...m.keys()]).toEqual(["documents/p.pdf"]);
+  });
+
+  it("a stream that ends inside the prefix still composes (head only, empty tail)", async () => {
+    const m = memoryStore();
+    await m.putPeeked("documents/s.pdf", (await peekPrefix(chunked(new Uint8Array([1, 2, 3]), 1), 5)).peeked, 3, "application/pdf");
+    expect([...(await readAll((await m.get("documents/s.pdf"))!.body))]).toEqual([1, 2, 3]);
+  });
+
+  it("r2Store.putPeeked on the Node path (non-native factory) keeps the length guard and cleans up", async () => {
+    const objects = new Map<string, Uint8Array>();
+    const deleted: string[] = [];
+    const bucket = {
+      async put(key: string, v: ReadableStream<Uint8Array>) {
+        objects.set(key, await readAll(v));
+      },
+      async delete(key: string) {
+        deleted.push(key);
+        objects.delete(key);
+      },
+    } as unknown as R2Bucket;
+    const store = r2Store(bucket, () => new TransformStream<Uint8Array, Uint8Array>());
+    const pdf = minimalPdf(10_000);
+    await store.putPeeked("documents/ok.pdf", (await peekPrefix(chunked(pdf, 777), 5)).peeked, pdf.length, "application/pdf");
+    expect(sameBytes(objects.get("documents/ok.pdf")!, pdf)).toBe(true);
+    await expect(
+      store.putPeeked("documents/bad.pdf", (await peekPrefix(chunked(pdf, 777), 5)).peeked, pdf.length + 5, "application/pdf"),
+    ).rejects.toThrow("length_mismatch");
+    expect(deleted).toEqual(["documents/bad.pdf"]);
   });
 });
 
@@ -589,6 +657,22 @@ describe("downloads counter", () => {
   });
 });
 
+describe("HEAD /file", () => {
+  it("does not bump downloads nor open the blob body", async () => {
+    const d = await uploadOk(tA.cookie, minimalPdf(1100, 22), { visibility: "students" });
+    const key = (await docRow(d.id))!.r2Key!;
+    const spy = vi.spyOn(h.blobs, "get");
+    const res = await call("HEAD", `/documents/${d.id}/file`, { cookie: viewers.active });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/pdf");
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+    expect((await docRow(d.id))!.downloads).toBe(0);
+    expect(await h.blobs.has(key)).toBe(true);
+    expect((await call("HEAD", `/documents/${d.id}/file`, { cookie: viewers.noClass })).status).toBe(404);
+  });
+});
+
 // ---------------------------------------------------------------- quản lý
 
 describe("teacher management", () => {
@@ -628,6 +712,41 @@ describe("teacher management", () => {
     const r = await uploadPdf(tA.cookie, minimalPdf(), {}, { method: "PUT", path: `/documents/${vid}/file` });
     expect(r.status).toBe(409);
     expect(await j(r)).toEqual({ error: "not_pdf_document" });
+  });
+
+  it("PUT race: if the row no longer points at the old key, the new blob is deleted and the call is 404", async () => {
+    const d = await uploadOk(tA.cookie, minimalPdf(3000, 51));
+    const before = (await docRow(d.id))!.r2Key!;
+    const orig = h.blobs.putPeeked.bind(h.blobs);
+    const spy = vi.spyOn(h.blobs, "putPeeked").mockImplementation(async (...a) => {
+      await orig(...a);
+      // Một PUT khác đã thắng trong lúc blob này đang được ghi.
+      await h.db.update(documents).set({ r2Key: "documents/winner.pdf" }).where(eq(documents.id, d.id));
+    });
+    const keysBefore = [...h.blobs.keys()].sort();
+    const r = await uploadPdf(tA.cookie, minimalPdf(2000, 52), {}, { method: "PUT", path: `/documents/${d.id}/file` });
+    spy.mockRestore();
+    expect(r.status).toBe(404);
+    expect([...h.blobs.keys()].sort()).toEqual(keysBefore);
+    expect(await h.blobs.has(before)).toBe(true);
+    expect((await docRow(d.id))!.r2Key).toBe("documents/winner.pdf");
+  });
+
+  it("titles lose control characters; video URLs are stored as URL.href", async () => {
+    const d = await uploadOk(tA.cookie, minimalPdf(1500, 53), { title: "  Chương\u0000 1\u0007\n\u200e ôn " });
+    const row = await docRow(d.id);
+    expect(row!.title).not.toMatch(/[\u0000-\u001f\u007f-\u009f]/);
+    expect(row!.title.startsWith("Chương")).toBe(true);
+    const v = await call("POST", "/documents/video", {
+      cookie: tA.cookie,
+      body: { title: "V\u0001ideo", category: "Khác", visibility: "public", videoUrl: " https://YOUTU.BE/abc?t=1 " },
+    });
+    expect(v.status).toBe(201);
+    const vb = await j(v);
+    expect(vb.title).toBe("V ideo");
+    expect(vb.videoUrl).toBe("https://youtu.be/abc?t=1");
+    const p = await call("PATCH", `/documents/${vb.id}`, { cookie: tA.cookie, body: { videoUrl: "https://WWW.youtube.com/watch?v=x" } });
+    expect((await j(p)).videoUrl).toBe("https://www.youtube.com/watch?v=x");
   });
 
   it("DELETE: 204, then download is 404 and the blob is gone; teacher B gets 404", async () => {

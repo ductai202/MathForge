@@ -37,10 +37,9 @@ export function createWorker<E>(deps: WorkerDeps<E>) {
       }
     },
 
-    async scheduled(evt: { scheduledTime?: number }, env: E, ctx: Ctx): Promise<void> {
-      const p = runScheduled();
-      ctx.waitUntil(p);
-      await p;
+    // `await` giữ lượt cron sống đến khi xong (runScheduled không bao giờ ném), nên không cần `ctx.waitUntil`.
+    async scheduled(evt: { scheduledTime?: number }, env: E, _ctx?: Ctx): Promise<void> {
+      await runScheduled();
 
       /** Không bao giờ ném lỗi: lỗi chỉ được ghi log để cron không lặp lại vô ích. */
       async function runScheduled(): Promise<void> {

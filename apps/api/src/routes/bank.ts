@@ -11,8 +11,9 @@ const teacherOnly = requireUser({ roles: ["teacher"] });
 bankRoutes.get("/facets", teacherOnly, async (c) => c.json(await bankFacets(c.get("db"))));
 
 bankRoutes.get("/questions", teacherOnly, async (c) => {
-  const f = parseBankQuery(c.req.query());
+  const f = parseBankQuery(c.req.query(), { tags: c.req.queries("tags") });
   if (f === "invalid") return c.json({ error: "invalid_query" }, 400);
+  c.header("Cache-Control", "no-store");
   return c.json(await bankPage(c.get("db"), c.get("user").id, f));
 });
 

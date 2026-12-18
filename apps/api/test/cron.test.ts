@@ -3,9 +3,8 @@ import { EVENING_UTC_HOURS, readWakeSchedule, saveWakeSchedule, shouldWake, WAKE
 import { assignments, exams } from "../src/db/schema";
 import { memoryStore } from "../src/storage";
 import { createWorker } from "../src/worker";
-import { createHarness } from "./harness";
+import { createHarness, makeBundle } from "./harness";
 import { createTestDb, j, seedClass, seedStudent, seedUser } from "./helpers";
-import { makeBundle } from "./harness";
 
 const EVENING = Date.parse("2026-12-18T12:00:00Z");
 const ctx = () => {

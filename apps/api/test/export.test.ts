@@ -140,6 +140,59 @@ describe("GET /assignments/:id/export", () => {
     expect(row!.status).toBe("submitted");
   });
 
+  it("300 attempts x 60 questions: export completes quickly with correct per-question cells (blank computed in SQL)", async () => {
+    const code = `e2e-exp-big-${++n}`;
+    const bundle = makeBundle(code);
+    const big = {
+      ...bundle,
+      groups: [],
+      questions: Array.from({ length: 60 }, (_, k) => ({
+        number: k + 1, type: "short_answer", content: [{ type: "text", text: `Câu ${k + 1}` }], answer: "1", tags: [],
+      })),
+    };
+    const imp = await j(await h.req("POST", "/exams/import", { cookie: TA.cookie, body: big }));
+    expect(imp.examId, JSON.stringify(imp)).toBeTruthy();
+    await h.req("POST", `/exams/${imp.examId}/publish?force=true`, { cookie: TA.cookie });
+    const students = [];
+    for (let i = 0; i < 300; i++) students.push(await seedStudent(h.db, { name: `HS ${String(i).padStart(3, "0")}` }));
+    const cls = await seedClass(h.db, TA.id, {
+      code: `EX${++n}`,
+      members: students.map((s) => ({ userId: s.id, status: "active" as const })),
+    });
+    const a = await seedAssignment(h.db, { examId: imp.examId, teacherId: TA.id, classId: cls.id });
+    const responseFor = (i: number, q: number): unknown => {
+      switch ((i + q) % 5) {
+        case 0: return { choice: "A" };
+        case 1: return { tf: [null, null, null, null] };
+        case 2: return { text: "x" };
+        case 3: return { text: "  " };
+        default: return null;
+      }
+    };
+    const isBlankFor = (i: number, q: number) => [1, 3, 4].includes((i + q) % 5);
+    for (let i = 0; i < 300; i++) {
+      await seedSubmittedAttempt(h.db, {
+        assignmentId: a.id, studentId: students[i]!.id, score: 1, maxScore: 60, submittedAt: ago(5),
+        answers: Array.from({ length: 60 }, (_, k) => ({
+          number: k + 1, response: responseFor(i, k + 1), correct: true, points: (k % 3) + 1,
+        })),
+      });
+    }
+    const t0 = Date.now();
+    const res = await h.req("GET", `/assignments/${a.id}/export?format=csv`, { cookie: TA.cookie });
+    const text = await res.text();
+    expect(Date.now() - t0).toBeLessThan(5000);
+    expect(res.status).toBe(200);
+    const rows = parseCsv(text);
+    expect(rows.length).toBe(301);
+    expect(rows[0]!.length).toBe(9 + 60);
+    const byName = new Map(rows.slice(1).map((r) => [r[1]!, r]));
+    for (const i of [0, 1, 2, 149, 299]) {
+      const r = byName.get(`HS ${String(i).padStart(3, "0")}`)!;
+      for (let q = 1; q <= 60; q++) expect(r[8 + q], `student ${i} q${q}`).toBe(isBlankFor(i, q) ? "" : String(((q - 1) % 3) + 1));
+    }
+  }, 120_000);
+
   it("bad format 400, other teacher 404, student 403, must-change 403, anonymous 401", async () => {
     const { a } = await scoresFixture();
     const bad = await h.req("GET", `/assignments/${a.id}/export?format=pdf`, { cookie: TA.cookie });
