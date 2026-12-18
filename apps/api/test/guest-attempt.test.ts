@@ -110,7 +110,7 @@ describe("PUT answers + submit", () => {
     const t0 = h.clock.now;
     const at = (sec: number) => new Date(t0.getTime() + 90 * 60_000 + sec * 1000);
     const a = await begin();
-    const b = await begin({}, { name: "Lê Văn An", phone: "0912345678" });
+    const b = await begin({}, { name: "Lê Văn An", phone: "0912345678", grade: "11" });
     try {
       h.clock.now = at(30);
       expect((await put(a.l.code, a.cookie, [{ number: 1, response: { choice: "B" } }])).status).toBe(200);
