@@ -1,15 +1,18 @@
-import { isBlank, type HistoryItem, type StudentAssignment, type StudentAssignmentDetail } from "@ttc/core";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { isBlank, type StudentAssignment, type StudentAssignmentDetail } from "@ttc/core";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
 import { canAccessAssignment, studentAssignmentIds } from "../assignments/access";
 import { finalizeExpired } from "../attempts/finalize";
 import { createAttempt, studentAudience } from "../attempts/ops";
 import { findJoinableClass } from "../classes/access";
+import { toHistoryItem } from "../stats/history";
+import { studentDocumentsWhere } from "../documents/access";
+import { docColumns, toStudentDocument } from "../documents/view";
 import { loadStudentStats } from "../stats/queries";
 import { loadSettings } from "../settings/load";
 import type { Db } from "../db/client";
-import { assignmentTargets, assignments, attemptAnswers, attempts, classMembers, classes, exams, questions, users } from "../db/schema";
+import { assignmentTargets, assignments, attemptAnswers, attempts, classMembers, classes, documents, exams, questions, users } from "../db/schema";
 import { isObject, isUniqueViolation, isUuid, readJson } from "../util";
 
 export const meRoutes = new Hono<AppEnv>();
@@ -271,16 +274,7 @@ meRoutes.get("/attempts", async (c) => {
     .innerJoin(exams, eq(exams.id, assignments.examId))
     .where(and(eq(attempts.studentId, c.get("user").id), eq(attempts.status, "submitted")))
     .orderBy(sql`${attempts.submittedAt} desc`, sql`${attempts.startedAt} desc`);
-  const out: HistoryItem[] = rows.map((r) => ({
-    attemptId: r.attemptId,
-    examTitle: r.examTitle,
-    mode: r.mode as HistoryItem["mode"],
-    score: r.score ?? 0,
-    maxScore: r.maxScore,
-    submittedAt: (r.submittedAt ?? new Date(0)).toISOString(),
-    durationMinutes: r.submittedAt ? Math.max(0, Math.round((r.submittedAt.getTime() - r.startedAt.getTime()) / 60000)) : 0,
-    scale: r.scale ?? null,
-  }));
+  const out = rows.map(toHistoryItem);
   return c.json(out);
 });
 
@@ -291,4 +285,19 @@ meRoutes.get("/stats", async (c) => {
   await finalizeExpired(db, { studentId }, now);
   c.header("Cache-Control", "no-store");
   return c.json(await loadStudentStats(db, studentId, now));
+});
+
+export const STUDENT_DOCUMENTS_LIMIT = 200;
+
+meRoutes.get("/documents", async (c) => {
+  const rows = await c
+    .get("db")
+    .select(docColumns)
+    .from(documents)
+    .leftJoin(classes, eq(classes.id, documents.classId))
+    .where(studentDocumentsWhere(c.get("user").id))
+    .orderBy(desc(documents.createdAt), desc(documents.id))
+    .limit(STUDENT_DOCUMENTS_LIMIT);
+  c.header("Cache-Control", "private, no-store");
+  return c.json(rows.map(toStudentDocument));
 });

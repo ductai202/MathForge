@@ -1,6 +1,6 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import { attempts, guests } from "../src/db/schema";
+import { assignments, attempts, guests } from "../src/db/schema";
 import { countedAttemptsSql, loadExamCorrectness, loadQuestionStats, loadStudentStats } from "../src/stats/queries";
 import { createHarness, makeBundle, type Harness } from "./harness";
 import { j, seedAssignment, seedClass, seedGuestLink, seedStudent, seedSubmittedAttempt } from "./helpers";
@@ -22,6 +22,7 @@ async function importExam(cookie: string, tweak?: (b: ReturnType<typeof makeBund
   await h.req("POST", `/exams/${examId}/publish?force=true`, { cookie });
   return examId as string;
 }
+const row = async (id: string) => (await h.db.select().from(assignments).where(eq(assignments.id, id)))[0]!;
 const stu = () => seedStudent(h.db);
 const A = (number: number, response: unknown, correct: boolean | null, flagged = false) => ({
   number,
@@ -109,7 +110,7 @@ describe("loadQuestionStats", () => {
     // s3 còn một bài đang làm dở: không được tính
     await seedSubmittedAttempt(h.db, { assignmentId: a.id, studentId: s3!.id, attemptNo: 2, score: 0, maxScore: 3, submittedAt: at(1), status: "in_progress", answers: [A(1, { choice: "B" }, true)] });
 
-    const v = await loadQuestionStats(h.db, a.id);
+    const v = await loadQuestionStats(h.db, await row(a.id));
     expect(v.counted).toBe(3);
     expect(v.assignment).toMatchObject({ id: a.id, submitted: 3, targeted: 3, maxScore: 3 });
     expect(v.questions.map((q) => q.number)).toEqual([1, 2, 3]);
@@ -124,7 +125,7 @@ describe("loadQuestionStats", () => {
   it("assignment with no submissions: counted 0, null pct, empty mostMissed", async () => {
     const s = await stu();
     const a = await seedAssignment(h.db, { examId, teacherId: TA.id, studentIds: [s.id] });
-    const v = await loadQuestionStats(h.db, a.id);
+    const v = await loadQuestionStats(h.db, await row(a.id));
     expect(v.counted).toBe(0);
     expect(v.questions.every((q) => q.pctCorrect === null && q.counted === 0)).toBe(true);
     expect(v.mostMissed).toEqual([]);
@@ -166,6 +167,26 @@ describe("loadStudentStats", () => {
     const sb = await loadStudentStats(h.db, x.id, NOW, { teacherId: TB.id });
     expect(sb).toMatchObject({ doneCount: 1, avg10: null, delta30d: null, recentTests: [], flaggedCount: 1 });
     expect(sb.topics.find((t) => t.tag === "dai-so")).toMatchObject({ correct: 0, total: 1, pct: 0 });
+  });
+
+  it("counts a topic once per question across spelling variants; label is deterministic", async () => {
+    const ex = await importExam(TA.cookie, (b) => {
+      (b.questions[0] as { tags: string[] }).tags = ["Hàm số", " hàm  số", "Hàm số"];
+      (b.questions[1] as { tags: string[] }).tags = ["hàm  số"];
+      (b.questions[2] as { tags: string[] }).tags = ["khac"];
+    });
+    const x = await stu();
+    const a = await seedAssignment(h.db, { examId: ex, teacherId: TA.id, studentIds: [x.id] });
+    await seedSubmittedAttempt(h.db, {
+      assignmentId: a.id, studentId: x.id, score: 2, maxScore: 3, submittedAt: at(10),
+      answers: [A(1, { choice: "B" }, true), A(2, { tf: [true, true, true, false] }, false), A(3, { text: "-3" }, true)],
+    });
+    for (let i = 0; i < 3; i++) {
+      const s = await loadStudentStats(h.db, x.id, NOW);
+      // câu 1 (đúng) và câu 2 (sai): "Hàm số" chỉ tính một lần mỗi câu => 1/2; nhãn lấy từ câu số nhỏ nhất.
+      expect(s.topics.find((t) => t.key === "hàm số")).toMatchObject({ tag: "Hàm số", correct: 1, total: 2, pct: 50 });
+      expect(s.topics.filter((t) => t.key === "hàm số")).toHaveLength(1);
+    }
   });
 
   it("student with nothing submitted", async () => {

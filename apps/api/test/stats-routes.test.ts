@@ -109,8 +109,14 @@ describe("GET /me/stats and /me/attempts", () => {
     const keys = deepKeys(body);
     expect(keys.has("answer")).toBe(false);
     expect(keys.has("solution")).toBe(false);
+    expect(keys.has("accept")).toBe(false);
+    expect(keys.has("videoUrl")).toBe(false);
     expect((await h.req("GET", "/me/stats", { cookie: TA.cookie })).status).toBe(403);
     expect((await h.req("GET", "/me/stats")).status).toBe(401);
+    const mc = await seedStudent(h.db, { password: "pw-stats-mc-1", mustChange: true });
+    const mr = await h.req("GET", "/me/stats", { cookie: await h.loginWith(mc.username, mc.password) });
+    expect(mr.status).toBe(403);
+    expect((await j(mr)).error).toBe("must_change_password");
   });
 
   it("/me/attempts items carry durationMinutes and scale", async () => {
@@ -120,7 +126,7 @@ describe("GET /me/stats and /me/attempts", () => {
     await seedSubmittedAttempt(h.db, { assignmentId: a.id, studentId: st.id, score: 1, maxScore: 3, startedAt: ago(30), submittedAt: ago(10), answers: [] });
     const list = await j(await h.req("GET", "/me/attempts", { cookie: st.cookie }));
     expect(list[0].durationMinutes).toBe(20);
-    expect(list[0]).toHaveProperty("scale");
+    expect(list[0].scale).toBe(10);
   });
 });
 
@@ -149,6 +155,30 @@ describe("GET /students/:id/stats", () => {
     const keys = deepKeys(body);
     expect(keys.has("answer")).toBe(false);
     expect(keys.has("solution")).toBe(false);
+    expect(keys.has("accept")).toBe(false);
+    expect(keys.has("videoUrl")).toBe(false);
+    expect(body.history[0].scale).toBe(10);
+  });
+
+  it("history is capped at 100 newest items", async () => {
+    const cls = await seedClass(h.db, TA.id, { code: "SR9" });
+    const st = await studentWithLogin(cls.id);
+    const a = await seedAssignment(h.db, { examId, teacherId: TA.id, classId: cls.id });
+    for (let i = 1; i <= 101; i++) {
+      await seedSubmittedAttempt(h.db, { assignmentId: a.id, studentId: st.id, attemptNo: i, score: 1, maxScore: 3, submittedAt: ago(i), answers: [] });
+    }
+    const body = await j(await h.req("GET", `/students/${st.id}/stats`, { cookie: TA.cookie }));
+    expect(body.history).toHaveLength(100);
+    // ago(1) là mới nhất; ago(101) (cũ nhất) bị cắt.
+    expect(body.history[0].submittedAt).toBe(ago(1).toISOString());
+    expect(body.history[99].submittedAt).toBe(ago(100).toISOString());
+  });
+
+  it("must-change-password caller is refused", async () => {
+    const mc = await seedStudent(h.db, { password: "pw-stats-mc-2", mustChange: true });
+    const r = await h.req("GET", `/students/${mc.id}/stats`, { cookie: await h.loginWith(mc.username, mc.password) });
+    expect(r.status).toBe(403);
+    expect((await j(r)).error).toBe("must_change_password");
   });
 
   it("another teacher's student, unknown id and student caller give 404/404/403", async () => {

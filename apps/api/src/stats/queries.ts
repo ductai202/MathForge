@@ -1,4 +1,4 @@
-import type { AnswerResponse, AssignmentMode, QuestionStatsView, StudentStats } from "@ttc/core";
+import { tagKey, type AnswerResponse, AssignmentMode, QuestionStatsView, StudentStats } from "@ttc/core";
 import { eq, sql, type SQL } from "drizzle-orm";
 import { summarize } from "../assignments/access";
 import type { Db } from "../db/client";
@@ -46,9 +46,8 @@ export function countedAttemptsSql(f: { assignmentId?: string; studentId?: strin
  * Thống kê từng câu của một bài giao: 1 truy vấn lấy dòng bài giao, rồi song song summary,
  * các câu của đề, và attempt_answers join bài được tính. Không kiểm quyền; route kiểm.
  */
-export async function loadQuestionStats(db: Db, assignmentId: string): Promise<QuestionStatsView> {
-  const [row] = await db.select().from(assignments).where(eq(assignments.id, assignmentId)).limit(1);
-  if (!row) throw new Error("assignment_not_found");
+export async function loadQuestionStats(db: Db, row: typeof assignments.$inferSelect): Promise<QuestionStatsView> {
+  const assignmentId = row.id;
   const [summary, qrows, arows] = await Promise.all([
     summarize(db, [row]),
     db
@@ -86,13 +85,13 @@ export async function loadStudentStats(
       db.execute(sql`select c.id, c.assignment_id, e.title, c.mode, c.score, c.max_score, c.submitted_at
         from (${counted}) c inner join exams e on e.id = c.exam_id`),
     ),
-    rowsOf<{ tag: string; total: string | number; correct: string | number }>(
-      db.execute(sql`select t.tag, count(*) as total, count(*) filter (where aa.correct) as correct
+    rowsOf<{ tags: string[]; total: string | number; correct: string | number }>(
+      db.execute(sql`select q.tags, count(*) as total, count(*) filter (where aa.correct) as correct
         from (${counted}) c
         inner join questions q on q.exam_id = c.exam_id
-        cross join lateral unnest(q.tags) as t(tag)
         left join attempt_answers aa on aa.attempt_id = c.id and aa.question_number = q.number
-        group by t.tag`),
+        group by q.exam_id, q.number, q.tags
+        order by q.exam_id, q.number`),
     ),
     rowsOf<{ n: string | number }>(
       db.execute(sql`select count(*) as n from (
@@ -113,7 +112,19 @@ export async function loadStudentStats(
     maxScore: Number(r.max_score),
     submittedAt: new Date(r.submitted_at),
   }));
-  const topics = mergeTopics(topicRows.map((r) => ({ tag: r.tag, total: Number(r.total), correct: Number(r.correct) })));
+  // Mỗi câu tính một lần cho mỗi chuyên đề (các cách viết cùng tagKey chỉ lấy cách đầu tiên); thứ tự câu cố định
+  // nên nhãn hiển thị do mergeTopics chọn ("thấy đầu tiên") luôn giống nhau giữa các lần gọi.
+  const topics = mergeTopics(
+    topicRows.flatMap((r) => {
+      const seen = new Set<string>();
+      return r.tags.flatMap((tag) => {
+        const k = tagKey(tag);
+        if (seen.has(k)) return [];
+        seen.add(k);
+        return [{ tag, total: Number(r.total), correct: Number(r.correct) }];
+      });
+    }),
+  );
   return {
     ...summarizeStudent(attempts, now),
     topics,

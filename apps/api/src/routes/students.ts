@@ -1,4 +1,4 @@
-import type { HistoryItem, TeacherStudentStats } from "@ttc/core";
+import type { TeacherStudentStats } from "@ttc/core";
 import { and, asc, desc, eq, ilike, inArray, or } from "drizzle-orm";
 import { Hono } from "hono";
 import { hashPassword } from "../auth/password";
@@ -8,6 +8,7 @@ import { teacherOwnsStudent } from "../classes/access";
 import { finalizeExpired } from "../attempts/finalize";
 import { studentAudience } from "../attempts/ops";
 import { assignments, attempts, classMembers, classes, exams, sessions, users } from "../db/schema";
+import { toHistoryItem } from "../stats/history";
 import { loadStudentStats } from "../stats/queries";
 import { isUuid } from "../util";
 
@@ -103,16 +104,7 @@ studentRoutes.get("/:id/stats", async (c) => {
       .limit(100),
   ]);
   if (!u) return c.json({ error: "not_found" }, 404);
-  const history: HistoryItem[] = rows.map((r) => ({
-    attemptId: r.attemptId,
-    examTitle: r.examTitle,
-    mode: r.mode as HistoryItem["mode"],
-    score: r.score ?? 0,
-    maxScore: r.maxScore,
-    submittedAt: (r.submittedAt ?? new Date(0)).toISOString(),
-    durationMinutes: r.submittedAt ? Math.max(0, Math.round((r.submittedAt.getTime() - r.startedAt.getTime()) / 60000)) : 0,
-    scale: r.scale ?? null,
-  }));
+  const history = rows.map(toHistoryItem);
   const out: TeacherStudentStats = { ...stats, student: { ...u, classNames: classRows.map((r) => r.name) }, history };
   c.header("Cache-Control", "no-store");
   return c.json(out);

@@ -191,7 +191,7 @@ assignmentRoutes.get("/:id/question-stats", async (c) => {
   if (!a) return c.json({ error: "not_found" }, 404);
   await finalizeExpired(db, { assignmentId: a.id }, c.get("now")());
   c.header("Cache-Control", "no-store");
-  return c.json(await loadQuestionStats(db, a.id));
+  return c.json(await loadQuestionStats(db, a));
 });
 
 type AssignmentRow = typeof assignments.$inferSelect;
@@ -282,7 +282,7 @@ assignmentRoutes.get("/:id/export", async (c) => {
   const view = await buildScoresView(db, a, now);
   const attemptIds = view.rows.flatMap((r) => (r.attemptId ? [r.attemptId] : []));
   const [qstats, qnums, answerRows, [exam]] = await Promise.all([
-    format === "xlsx" ? loadQuestionStats(db, a.id) : Promise.resolve(null),
+    format === "xlsx" ? loadQuestionStats(db, a) : Promise.resolve(null),
     db.select({ number: questions.number }).from(questions).where(eq(questions.examId, a.examId)).orderBy(questions.number),
     attemptIds.length
       ? db
