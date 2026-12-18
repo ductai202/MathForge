@@ -108,6 +108,33 @@ describe("GuestLinks page", () => {
     await screen.findByLabelText("Đề");
     fireEvent.click(screen.getByRole("button", { name: "Tạo link" }));
     expect(api.to("POST", "/guest-links")).toHaveLength(0);
+    expect(screen.getByRole("alert")).toHaveTextContent("Nhập tên link.");
+    fireEvent.change(screen.getByLabelText("Tên link"), { target: { value: "x" } });
+    expect(screen.queryByText("Nhập tên link.")).toBeNull();
+  });
+
+  it("whitespace-only name also shows the message", async () => {
+    const api = setup();
+    renderRoute("/teacher/guest-links");
+    fireEvent.change(await screen.findByLabelText("Tên link"), { target: { value: "   " } });
+    fireEvent.click(screen.getByRole("button", { name: "Tạo link" }));
+    expect(screen.getByText("Nhập tên link.")).toBeInTheDocument();
+    expect(api.to("POST", "/guest-links")).toHaveLength(0);
+  });
+
+  it("clears the previous link box when a later create fails (429 -> Vietnamese message)", async () => {
+    const api = setup();
+    api.set("POST /guest-links", { status: 201, json: link({ id: "l9", code: "first-code-1" }) });
+    renderRoute("/teacher/guest-links");
+    fireEvent.change(await screen.findByLabelText("Tên link"), { target: { value: "Một" } });
+    fireEvent.click(screen.getByRole("button", { name: "Tạo link" }));
+    await screen.findByText(`${window.location.origin}/k/first-code-1`);
+    api.set("POST /guest-links", { status: 429, json: { error: "too_many_attempts", retryAfterSec: 120 } });
+    fireEvent.change(screen.getByLabelText("Tên link"), { target: { value: "Hai" } });
+    fireEvent.click(screen.getByRole("button", { name: "Tạo link" }));
+    expect(await screen.findByText(/đợi 2 phút rồi thử lại/)).toBeInTheDocument();
+    expect(screen.queryByText(`${window.location.origin}/k/first-code-1`)).toBeNull();
+    expect(screen.queryByText(/too_many/)).toBeNull();
   });
 
   it("copies the URL and flips the button to Đã chép", async () => {
@@ -146,6 +173,32 @@ describe("GuestLinks page", () => {
     expect(qrSvg).toHaveBeenCalledWith(`${window.location.origin}/k/hsa-thang-12-x7k2`);
     expect(within(dlg).getByText(`${window.location.origin}/k/hsa-thang-12-x7k2`)).toBeInTheDocument();
     fireEvent.click(within(dlg).getByRole("button", { name: "Đóng" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("QR dialog: parent re-render does not steal focus; Tab stays inside; Escape closes", async () => {
+    setup([link({})]);
+    renderRoute("/teacher/guest-links");
+    fireEvent.click(await screen.findByRole("button", { name: "Test HSA tháng 12" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mã QR" }));
+    const dlg = await screen.findByRole("dialog");
+    const close = within(dlg).getByRole("button", { name: "Đóng" });
+    expect(close).toHaveFocus();
+    // Tab / Shift+Tab xoay vòng trong hộp thoại (chỉ có 1 phần tử focus được).
+    fireEvent.keyDown(window, { key: "Tab" });
+    expect(close).toHaveFocus();
+    fireEvent.keyDown(window, { key: "Tab", shiftKey: true });
+    expect(close).toHaveFocus();
+    // Focus rời hộp thoại thì Tab kéo về.
+    (document.activeElement as HTMLElement).blur();
+    fireEvent.keyDown(window, { key: "Tab" });
+    expect(close).toHaveFocus();
+    // Parent render lại (gõ vào ô ngoài dialog / refetch) không giật focus về nút Đóng.
+    const outside = screen.getByLabelText("Tên link");
+    outside.focus();
+    fireEvent.change(outside, { target: { value: "gõ thêm" } });
+    expect(outside).toHaveFocus();
+    fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 

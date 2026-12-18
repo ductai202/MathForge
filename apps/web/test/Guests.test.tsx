@@ -104,6 +104,60 @@ describe("Guests page", () => {
     await waitFor(() => expect(api.calls.some((c) => c.search.includes("page=2"))).toBe(true));
   });
 
+  it("resets to page 1 when a filter changes", async () => {
+    const api = setup(view({ total: 45, page: 2 }));
+    renderRoute("/teacher/guests?page=2");
+    fireEvent.click(await screen.findByRole("button", { name: "Chưa liên hệ (9)" }));
+    await waitFor(() => expect(api.calls.some((c) => c.search.includes("status=new"))).toBe(true));
+    const last = api.to("GET", "/teacher/guests").at(-1)!;
+    expect(last.search).toContain("status=new");
+    expect(last.search).not.toContain("page=");
+  });
+
+  it("marks a guest as called with Chưa chốt", async () => {
+    const api = setup();
+    renderRoute("/teacher/guests");
+    await screen.findByText("Trần Gia Bảo");
+    fireEvent.click(screen.getAllByText("Đánh dấu đã gọi")[0]!);
+    fireEvent.click(await screen.findByRole("button", { name: "Chưa chốt" }));
+    await waitFor(() => expect(api.to("PATCH", "/teacher/guests/g1")).toHaveLength(1));
+    expect(api.to("PATCH", "/teacher/guests/g1")[0]!.body).toEqual({ status: "called_pending" });
+  });
+
+  it("shows a Vietnamese message when the mark-called request fails", async () => {
+    const api = setup();
+    api.set("PATCH /teacher/guests/g1", { status: 500, json: { error: "internal" } });
+    renderRoute("/teacher/guests");
+    await screen.findByText("Trần Gia Bảo");
+    fireEvent.click(screen.getAllByText("Đánh dấu đã gọi")[0]!);
+    fireEvent.click(await screen.findByRole("button", { name: "Đăng ký lớp" }));
+    expect(await screen.findByText(/Không cập nhật được trạng thái\. Máy chủ đang gặp sự cố/)).toBeInTheDocument();
+    expect(screen.queryByText(/internal/)).toBeNull();
+  });
+
+  it("shows an error (not raw codes) for an unknown ?link= id", async () => {
+    const api = setup();
+    api.set("GET /teacher/guests", { status: 404, json: { error: "not_found" } });
+    renderRoute("/teacher/guests?link=zzz");
+    expect(await screen.findByText(/Không tải được danh sách khách\. Không tìm thấy dữ liệu này/)).toBeInTheDocument();
+    expect(screen.queryByText(/not_found/)).toBeNull();
+  });
+
+  it("a status chip clicked during the search debounce is kept when the search fires", async () => {
+    const api = setup();
+    renderRoute("/teacher/guests");
+    const input = await screen.findByLabelText("Tìm theo tên hoặc số điện thoại");
+    await screen.findByText("0987 654 321");
+    fireEvent.change(input, { target: { value: "Bảo" } });
+    fireEvent.click(screen.getByRole("button", { name: "Muốn tư vấn (12)" }));
+    await waitFor(() => {
+      const last = api.to("GET", "/teacher/guests").at(-1)!;
+      expect(last.search).toContain("q=B");
+    });
+    const last = api.to("GET", "/teacher/guests").at(-1)!;
+    expect(last.search).toContain("status=wants_callback");
+  });
+
   it("renders HTML in a guest name as plain text", async () => {
     setup(view({ rows: [row({ name: "<img src=x onerror=alert(1)>" })] }));
     renderRoute("/teacher/guests");

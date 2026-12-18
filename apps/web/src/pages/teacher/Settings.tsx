@@ -46,6 +46,16 @@ const fromSettings = (s: TeacherSettings): Form => ({
   autoApprove: s.defaults.autoApprove,
 });
 
+const sameForm = (a: Form, b: Form) => (Object.keys(a) as (keyof Form)[]).every((k) => a[k] === b[k]);
+
+function logoUploadError(e: unknown): string {
+  if (e instanceof ApiError) {
+    if (e.status === 413 || e.code === "too_large") return "Logo tối đa 1 MB";
+    if (e.status === 415 || e.code === "unsupported_type" || e.code === "invalid_logo") return BAD_LOGO;
+  }
+  return "Không tải được logo lên. Thử lại sau.";
+}
+
 function saveError(e: unknown): string {
   if (e instanceof ApiError && e.code === "invalid_url") return "Link không hợp lệ. Nhập địa chỉ bắt đầu bằng http:// hoặc https://.";
   if (e instanceof ApiError && e.code === "invalid_logo") return BAD_LOGO;
@@ -63,8 +73,14 @@ export default function Settings() {
   const [saved, setSaved] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  // Dữ liệu máy chủ đổi (refetch nền): chỉ nạp lại form khi người dùng chưa sửa gì, kẻo mất chữ đang gõ.
+  const baseRef = useRef<Form | null>(null);
   useEffect(() => {
-    if (data) setForm(fromSettings(data));
+    if (!data) return;
+    const next = fromSettings(data);
+    const prev = baseRef.current;
+    setForm((cur) => (cur === null || prev === null || sameForm(cur, prev) ? next : cur));
+    baseRef.current = next;
   }, [data]);
 
   const upload = useMutation({
@@ -73,7 +89,7 @@ export default function Settings() {
       setLogo({ id: r.id, url: r.url });
       setSaved(false);
     },
-    onError: () => setLogoError("Không tải được logo lên. Thử lại sau."),
+    onError: (e) => setLogoError(logoUploadError(e)),
   });
 
   const save = useMutation({

@@ -58,6 +58,9 @@ describe("Register", () => {
     fireEvent.click(screen.getByRole("button", { name: "Gửi yêu cầu vào lớp" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
     expect(await screen.findByText("Đã vào lớp. Đăng nhập để bắt đầu.")).toBeInTheDocument();
+    // Thông báo vẫn hiện nhưng đã bị xoá khỏi history state.
+    await waitFor(() => expect(router.state.location.state).toBeNull());
+    expect(screen.getByText("Đã vào lớp. Đăng nhập để bắt đầu.")).toBeInTheDocument();
   });
 
   it("looks up the class on blur and submits to Pending", async () => {

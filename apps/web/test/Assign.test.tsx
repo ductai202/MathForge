@@ -49,6 +49,29 @@ describe("Teacher Assign", () => {
     expect(screen.getByLabelText(/Sau hạn nộp/)).toBeChecked();
   });
 
+  it("a touched shuffle checkbox survives a late settings load", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    setup({
+      "GET /teacher/settings": async () => {
+        await gate;
+        return {
+          json: { displayName: "T", username: "t", logoUrl: null, cta: { title: "", body: "", zaloUrl: null, facebookUrl: null }, defaults: { shuffle: true, revealAfterDue: true, autoApprove: false } },
+        };
+      },
+    });
+    renderRoute("/teacher/assign?exam=e1");
+    const questions = await screen.findByLabelText("Trộn thứ tự câu");
+    expect(questions).toBeChecked(); // mặc định tạm khi chưa có cài đặt
+    fireEvent.click(questions);
+    expect(questions).not.toBeChecked();
+    release();
+    await waitFor(() => expect(screen.getByLabelText("Hạn nộp")).toBeInTheDocument());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByLabelText("Trộn thứ tự câu")).not.toBeChecked();
+    expect(screen.getByLabelText("Trộn phương án A–D")).toBeChecked();
+  });
+
   it("lists only published exams and preselects ?exam", async () => {
     setup();
     renderRoute("/teacher/assign?exam=e1");

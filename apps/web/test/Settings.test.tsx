@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { TeacherSettings } from "@ttc/core";
 import { mockApi, renderRoute, teacher, type Handler } from "./helpers";
 
@@ -12,10 +12,14 @@ const settings: TeacherSettings = {
 };
 
 function setup(over: Record<string, Handler> = {}) {
+  let server: TeacherSettings = settings; // máy chủ giả giữ bản đã lưu, refetch sau khi lưu trả đúng bản đó
   return mockApi({
     "GET /auth/me": { json: { user: teacher } },
-    "GET /teacher/settings": { json: settings },
-    "PUT /teacher/settings": (req) => ({ json: { ...settings, ...(req.body as object) } }),
+    "GET /teacher/settings": () => ({ json: server }),
+    "PUT /teacher/settings": (req) => {
+      server = { ...server, ...(req.body as object) } as TeacherSettings;
+      return { json: server };
+    },
     "PUT /assets": { status: 201, json: { id: "asset-1", url: "/api/v1/assets/asset-1", sha256: "x" } },
     ...over,
   });
@@ -126,5 +130,74 @@ describe("Teacher Settings", () => {
     const dirty = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(dirty);
     expect(dirty.defaultPrevented).toBe(true);
+  });
+});
+
+describe("Teacher Settings: robustness", () => {
+  it("a background refetch does not clobber edits in progress", async () => {
+    let served = settings;
+    const api = setup({ "GET /teacher/settings": () => ({ json: served }) });
+    const { queryClient } = renderRoute("/teacher/settings");
+    const title = (await screen.findByLabelText("Tiêu đề")) as HTMLInputElement;
+    await waitFor(() => expect(title.value).toBe(settings.cta.title));
+    fireEvent.change(title, { target: { value: "Đang gõ dở" } });
+    served = { ...settings, cta: { ...settings.cta, title: "Từ máy chủ" } };
+    await queryClient.refetchQueries({ queryKey: ["teacher-settings"] });
+    await waitFor(() => expect(api.to("GET", "/teacher/settings").length).toBeGreaterThanOrEqual(2));
+    expect(title.value).toBe("Đang gõ dở");
+    // Chưa sửa gì thì refetch nền vẫn cập nhật form.
+    fireEvent.click(screen.getByRole("button", { name: "Huỷ" }));
+    expect(title.value).toBe("Từ máy chủ");
+    served = { ...settings, cta: { ...settings.cta, title: "Lần nữa" } };
+    await queryClient.refetchQueries({ queryKey: ["teacher-settings"] });
+    await waitFor(() => expect(title.value).toBe("Lần nữa"));
+  });
+
+  it("maps logo upload errors (413 / 415 / invalid_logo) to Vietnamese", async () => {
+    for (const [status, code, text] of [
+      [413, "too_large", "Logo tối đa 1 MB"],
+      [415, "unsupported_type", "Logo phải là ảnh PNG, JPG hoặc WebP"],
+      [400, "invalid_logo", "Logo phải là ảnh PNG, JPG hoặc WebP"],
+      [500, "boom", "Không tải được logo lên. Thử lại sau."],
+    ] as const) {
+      setup({ "PUT /assets": { status, json: { error: code } } });
+      const { unmount } = renderRoute("/teacher/settings");
+      await screen.findByLabelText("Tiêu đề");
+      fireEvent.change(logoInput(), { target: { files: [file("logo.png", "image/png", 2048)] } });
+      expect(await screen.findByText(text)).toBeInTheDocument();
+      expect(screen.queryByText(new RegExp(`${code}`))).toBeNull();
+      unmount();
+    }
+  });
+
+  it("Huỷ after a logo change discards the new logo and the save body has no logoAssetId", async () => {
+    const api = setup();
+    renderRoute("/teacher/settings");
+    await screen.findByLabelText("Tiêu đề");
+    fireEvent.change(logoInput(), { target: { files: [file("logo.png", "image/png", 2048)] } });
+    await waitFor(() => expect(screen.getByAltText("Logo hiện tại")).toHaveAttribute("src", "/api/v1/assets/asset-1"));
+    expect(screen.getByRole("button", { name: "Lưu thay đổi" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Huỷ" }));
+    expect(screen.getByAltText("Logo hiện tại")).toHaveAttribute("src", "/logo-ttc.png");
+    expect(screen.getByRole("button", { name: "Lưu thay đổi" })).toBeDisabled();
+    expect(api.to("PUT", "/teacher/settings")).toHaveLength(0);
+  });
+
+  it("leaving with unsaved changes asks for confirmation: decline stays, accept leaves", async () => {
+    setup({ "GET /teacher/overview": { status: 500, json: { error: "x" } } });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const { router } = renderRoute("/teacher/settings");
+    const t = (await screen.findByLabelText("Tiêu đề")) as HTMLInputElement;
+    await waitFor(() => expect(t.value).not.toBe(""));
+    fireEvent.change(t, { target: { value: "chưa lưu" } });
+    fireEvent.click(screen.getByRole("link", { name: "Tổng quan" }));
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    expect(confirm.mock.calls[0]![0]).toMatch(/thay đổi chưa lưu/);
+    expect(router.state.location.pathname).toBe("/teacher/settings");
+    expect(t.value).toBe("chưa lưu");
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByRole("link", { name: "Tổng quan" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/teacher"));
+    confirm.mockRestore();
   });
 });

@@ -71,3 +71,8 @@ export function formatDayMonthHm(iso: string | null | undefined): string {
   const d = iso ? new Date(iso) : null;
   return d && !Number.isNaN(d.getTime()) ? `${dm(d)} ${hm(d)}` : "—";
 }
+
+/** Chỉ cho http(s) làm href (phòng thủ nhiều lớp; máy chủ đã kiểm). Khác thì null. */
+export function safeHttpUrl(u: string | null | undefined): string | null {
+  return u && /^https?:\/\/\S+$/i.test(u) ? u : null;
+}

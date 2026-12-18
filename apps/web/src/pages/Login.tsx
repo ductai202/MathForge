@@ -8,7 +8,15 @@ const INPUT = "h-12 rounded-[10px] border border-border px-3.5 text-[15px] text-
 
 export default function Login() {
   const navigate = useNavigate();
-  const notice = (useLocation().state as { notice?: unknown } | null)?.notice;
+  const location = useLocation();
+  // Giữ thông báo trong state của component rồi xoá khỏi history, để tải lại/quay lại không hiện lại.
+  const [notice] = useState(() => (location.state as { notice?: unknown } | null)?.notice);
+  useEffect(() => {
+    if ((location.state as { notice?: unknown } | null)?.notice !== undefined) {
+      navigate(location.pathname + location.search, { replace: true, state: null });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const qc = useQueryClient();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");

@@ -1,4 +1,5 @@
 import { teacherRef } from "@ttc/core";
+import { safeHttpUrl } from "../../lib/format";
 
 type Props = {
   heading: string;
@@ -31,6 +32,7 @@ export function CtaBox({
   variant = "soft",
 }: Props) {
   const accent = variant === "accent";
+  const zalo = safeHttpUrl(zaloUrl);
   return (
     <section
       className={
@@ -58,9 +60,9 @@ export function CtaBox({
           {error}
         </span>
       )}
-      {zaloUrl && (
+      {zalo && (
         <a
-          href={zaloUrl}
+          href={zalo}
           target="_blank"
           rel="noopener noreferrer"
           className={`flex items-center justify-center rounded-xl border border-border bg-white text-navy font-bold box-border ${

@@ -107,6 +107,7 @@ export default function GuestLinks() {
   const [showAnswers, setShowAnswers] = useState(true);
   const [shownCode, setShownCode] = useState<string | null>(null);
   const [locking, setLocking] = useState<string | null>(null);
+  const [nameErr, setNameErr] = useState(false);
 
   const chosenExam = examId || published[0]?.id || "";
 
@@ -117,6 +118,8 @@ export default function GuestLinks() {
       setName("");
       qc.invalidateQueries({ queryKey: LINKS });
     },
+    // Không để LinkBox của link trước nằm cạnh lỗi tạo link mới (dễ nhầm là link vừa tạo).
+    onError: () => setShownCode(null),
   });
   const lock = useMutation({
     mutationFn: (id: string) => api<void>(`/guest-links/${id}/lock`, { method: "POST" }),
@@ -132,6 +135,7 @@ export default function GuestLinks() {
   const items = links.data ?? [];
 
   const submit = () => {
+    if (!trimmed) return setNameErr(true);
     if (!canCreate) return;
     create.mutate({ examId: chosenExam, name: trimmed, kind, expiresAt: endOfDayVn(expiry), showAnswers });
   };
@@ -168,16 +172,27 @@ export default function GuestLinks() {
                 ))}
               </select>
             </label>
-            <label className="flex-[2_1_220px] flex flex-col gap-1.5 text-[13px] font-semibold">
+            <div className="flex-[2_1_220px] flex flex-col gap-1.5">
+            <label className="flex flex-col gap-1.5 text-[13px] font-semibold">
               Tên link
               <input
                 value={name}
                 maxLength={80}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setNameErr(false);
+                }}
+                aria-invalid={nameErr || undefined}
                 placeholder="Ví dụ: Test HSA tháng 12"
                 className={field}
               />
             </label>
+              {nameErr && (
+                <span role="alert" className="text-xs text-bad">
+                  Nhập tên link.
+                </span>
+              )}
+            </div>
             <label className="flex-[1_1_160px] flex flex-col gap-1.5 text-[13px] font-semibold">
               Hết hạn
               <input type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} className={field} />

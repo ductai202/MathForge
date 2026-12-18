@@ -40,7 +40,7 @@ function renderResult() {
     { initialEntries: ["/k/hsa-thang12/result"] },
   );
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } });
-  render(
+  return render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
@@ -103,7 +103,9 @@ describe("Guest result /k/:code/result", () => {
     const done = await screen.findByRole("button", { name: /Đã gửi/ });
     expect(done).toBeDisabled();
     expect(api.to("POST", `${BASE}/callback`)).toHaveLength(1);
-    expect(JSON.stringify(api.calls.map((c) => c.path + c.search))).not.toMatch(/0987/);
+    // Khách có cookie: không gửi SĐT trong body hay URL.
+    expect(api.to("POST", `${BASE}/callback`)[0]!.body).toEqual({});
+    expect(api.calls.every((c) => !/\d{9,}/.test(c.path + c.search))).toBe(true);
   });
 
   it("is already done when the callback was requested", async () => {
@@ -132,6 +134,49 @@ describe("Guest result /k/:code/result", () => {
     expect(zalo).toHaveAttribute("href", "https://zalo.me/1");
     expect(zalo).toHaveAttribute("target", "_blank");
     expect(zalo).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("hides the Zalo link when zaloUrl is null", async () => {
+    mockApi({ [`GET ${BASE}/result`]: { json: view({ cta: { title: "T", body: "B", zaloUrl: null, facebookUrl: null } }) } });
+    renderResult();
+    await screen.findByText("T");
+    expect(screen.queryByRole("link", { name: /Nhắn Zalo/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Gọi lại tư vấn cho tôi" })).toBeInTheDocument();
+  });
+
+  it("never renders a non-http(s) Zalo href", async () => {
+    for (const bad of ["javascript:alert(1)", "data:text/html,x", "ftp://x.com", "//evil.com"]) {
+      mockApi({ [`GET ${BASE}/result`]: { json: view({ cta: { title: "T", body: "B", zaloUrl: bad, facebookUrl: null } }) } });
+      const { unmount } = renderResult();
+      await screen.findByText("T");
+      expect(screen.queryByRole("link", { name: /Nhắn Zalo/ }), bad).toBeNull();
+      unmount();
+    }
+  });
+
+  it("does not mount the review grid when showAnswers is false even if the server reveals full", async () => {
+    mockApi({ [`GET ${BASE}/result`]: { json: view({ showAnswers: false }, "full") } });
+    renderResult();
+    await screen.findByText("Mức đánh giá: Khá");
+    expect(screen.queryByText(/Xem đáp án từng câu/)).toBeNull();
+    expect(screen.queryByLabelText("Lưới câu")).toBeNull();
+    expect(screen.queryByText("Đáp án đúng")).toBeNull();
+  });
+
+  it("shows the Giỏi level and a fractional score with a decimal comma", async () => {
+    const base = view();
+    mockApi({
+      [`GET ${BASE}/result`]: {
+        json: view({
+          level: "Giỏi",
+          result: { ...base.result, attempt: { ...base.result.attempt, score: 31.5, maxScore: 37.5 } },
+        }),
+      },
+    });
+    renderResult();
+    expect(await screen.findByText("Mức đánh giá: Giỏi")).toBeInTheDocument();
+    expect(screen.getByText("31,5")).toBeInTheDocument();
+    expect(screen.getByText("/ 37,5 điểm")).toBeInTheDocument();
   });
 
   it("redirects to the entry page on 401", async () => {

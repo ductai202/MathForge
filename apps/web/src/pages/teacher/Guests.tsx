@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { GUEST_STATUS_LABEL } from "@ttc/core";
@@ -49,6 +49,10 @@ export default function Guests() {
   const status = params.get("status") ?? "";
   const page = Math.max(1, Number(params.get("page")) || 1);
 
+  // Timer debounce chạy sau khi render đã cũ: luôn đọc params mới nhất qua ref để không ghi đè bộ lọc vừa đổi.
+  const paramsRef = useRef(params);
+  paramsRef.current = params;
+
   const [text, setText] = useState(q);
   useEffect(() => setText(q), [q]);
   useEffect(() => {
@@ -59,7 +63,7 @@ export default function Guests() {
   }, [text]);
 
   function update(patch: Record<string, string>) {
-    const next = new URLSearchParams(params);
+    const next = new URLSearchParams(paramsRef.current);
     for (const [k, v] of Object.entries({ page: "", ...patch })) {
       if (v) next.set(k, v);
       else next.delete(k);
