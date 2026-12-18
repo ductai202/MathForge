@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 
-export type SidebarKey = "tongquan" | "de" | "nhap" | "tailieu" | "lop" | "giao" | "diem" | "api" | "link" | "khach" | "caidat" | "";
+export type SidebarKey = "tongquan" | "de" | "nhap" | "nganhang" | "tailieu" | "lop" | "giao" | "diem" | "api" | "link" | "khach" | "caidat" | "";
 
 const GROUPS: { label: string; items: { key: SidebarKey; label: string; to: string }[] }[] = [
   { label: "CHUNG", items: [{ key: "tongquan", label: "Tổng quan", to: "/teacher" }] },
@@ -9,6 +9,7 @@ const GROUPS: { label: string; items: { key: SidebarKey; label: string; to: stri
     items: [
       { key: "de", label: "Đề thi", to: "/teacher/exams" },
       { key: "nhap", label: "Nhập đề", to: "/teacher/import" },
+      { key: "nganhang", label: "Ngân hàng câu hỏi", to: "/teacher/bank" },
       { key: "tailieu", label: "Tài liệu", to: "/teacher/docs" },
     ],
   },
@@ -38,7 +39,7 @@ const GROUPS: { label: string; items: { key: SidebarKey; label: string; to: stri
 
 const ITEM = "block no-underline rounded-lg px-3 py-[9px] text-sm min-h-11 box-border flex items-center";
 
-/** Menu trái của giáo viên (GvSidebar.dc.html). Hiện các mục của P1-P3; mục "Ngân hàng câu hỏi" thêm ở Task 8. */
+/** Menu trái của giáo viên (GvSidebar.dc.html). */
 export function TeacherSidebar({
   active,
   userName,

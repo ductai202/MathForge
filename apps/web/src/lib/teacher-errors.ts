@@ -17,7 +17,7 @@ const MESSAGES: Record<string, string> = {
   too_large: "File lớn hơn 50 MB",
   length_mismatch: "Tải lên bị gián đoạn. Hãy chọn lại file và thử lại.",
   length_required: "Không xác định được dung lượng file. Hãy chọn lại file.",
-  invalid_query: "Thông tin tài liệu chưa hợp lệ. Kiểm tra lại các ô đã nhập.",
+  invalid_query: "Thông tin gửi lên chưa hợp lệ. Kiểm tra lại các ô đã nhập hoặc bộ lọc.",
   not_pdf_document: "Tài liệu này không phải file PDF.",
 };
 

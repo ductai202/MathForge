@@ -34,7 +34,9 @@ describe("Teacher layout (protected)", () => {
     for (const g of ["CHUNG", "NỘI DUNG", "LỚP HỌC", "KHÁCH", "HỆ THỐNG"]) expect(within(nav).getByText(g)).toBeInTheDocument();
     expect(within(nav).getByRole("button", { name: "Đăng xuất" })).toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "Tài liệu" })).toHaveAttribute("href", "/teacher/docs");
-    expect(within(nav).queryByText("Ngân hàng câu hỏi")).toBeNull();
+    expect(within(nav).getByRole("link", { name: "Ngân hàng câu hỏi" })).toHaveAttribute("href", "/teacher/bank");
+    const order = links.filter((t) => ["Nhập đề", "Ngân hàng câu hỏi", "Tài liệu"].includes(t ?? ""));
+    expect(order).toEqual(["Nhập đề", "Ngân hàng câu hỏi", "Tài liệu"]);
     expect(within(nav).getByText("Thầy Long · Giáo viên")).toBeInTheDocument();
   });
 

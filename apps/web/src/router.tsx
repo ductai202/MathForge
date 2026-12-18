@@ -11,6 +11,7 @@ import Scores from "./pages/teacher/Scores";
 import Import from "./pages/teacher/Import";
 import ApiKeys from "./pages/teacher/ApiKeys";
 import Settings from "./pages/teacher/Settings";
+import Bank from "./pages/teacher/Bank";
 import Documents from "./pages/teacher/Documents";
 import StudentDocuments from "./pages/student/Documents";
 import GuestLinks from "./pages/teacher/GuestLinks";
@@ -64,6 +65,7 @@ export const routes: RouteObject[] = [
       { path: "exams", element: <Exams /> },
       { path: "exams/:id", element: <ExamPreview /> },
       { path: "import", element: <Import /> },
+      { path: "bank", element: <Bank /> },
       { path: "docs", element: <Documents /> },
       { path: "classes", element: <Classes /> },
       { path: "classes/:id", element: <ClassDetail /> },
