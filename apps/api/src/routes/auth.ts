@@ -13,6 +13,7 @@ import {
   type AuthUser,
 } from "../auth/session";
 import { findJoinableClass } from "../classes/access";
+import { loadSettings } from "../settings/load";
 import { createStudent, parseOptText, phoneTaken } from "../classes/students";
 import {
   LIMITS,
@@ -181,6 +182,7 @@ authRoutes.post("/register", async (c) => {
   const cls = await findJoinableClass(db, classCode);
   if (!cls.ok) return c.json({ error: cls.error }, cls.status);
   if (await phoneTaken(db, phone)) return c.json({ error: "phone_exists" }, 409);
+  const status = (await loadSettings(db, cls.cls.teacherId, c.get("config"))).defaults.autoApprove ? "active" : "pending";
   try {
     await createStudent(
       db,
@@ -192,7 +194,7 @@ authRoutes.post("/register", async (c) => {
         password,
         mustChangePassword: false,
         classId: cls.cls.id,
-        status: "pending",
+        status,
       },
       c.get("now")(),
     );
@@ -200,5 +202,5 @@ authRoutes.post("/register", async (c) => {
     if (e instanceof Error && e.message === "phone_exists") return c.json({ error: "phone_exists" }, 409);
     throw e;
   }
-  return c.json({ status: "pending" }, 201);
+  return c.json({ status }, 201);
 });

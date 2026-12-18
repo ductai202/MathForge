@@ -6,6 +6,7 @@ import { canAccessAssignment, studentAssignmentIds } from "../assignments/access
 import { finalizeExpired } from "../attempts/finalize";
 import { createAttempt, studentAudience } from "../attempts/ops";
 import { findJoinableClass } from "../classes/access";
+import { loadSettings } from "../settings/load";
 import type { Db } from "../db/client";
 import { assignmentTargets, assignments, attemptAnswers, attempts, classMembers, classes, exams, questions, users } from "../db/schema";
 import { isObject, isUniqueViolation, isUuid, readJson } from "../util";
@@ -53,18 +54,20 @@ meRoutes.post("/classes/join", async (c) => {
     .where(and(eq(classMembers.classId, r.cls.id), eq(classMembers.userId, userId)))
     .limit(1);
   if (m && m.status !== "rejected") return c.json({ error: "already_member" }, 409);
+  const status = (await loadSettings(db, r.cls.teacherId, c.get("config"))).defaults.autoApprove ? "active" : "pending";
+  const decidedAt = status === "active" ? now : null;
   if (m) {
     await db
       .update(classMembers)
-      .set({ status: "pending", requestedAt: now, decidedAt: null })
+      .set({ status, requestedAt: now, decidedAt })
       .where(and(eq(classMembers.classId, r.cls.id), eq(classMembers.userId, userId)));
   } else {
     await db
       .insert(classMembers)
-      .values({ classId: r.cls.id, userId, status: "pending", requestedAt: now })
+      .values({ classId: r.cls.id, userId, status, requestedAt: now, decidedAt })
       .onConflictDoNothing();
   }
-  return c.json({ status: "pending" }, 201);
+  return c.json({ status }, 201);
 });
 
 type AsgRow = typeof assignments.$inferSelect;

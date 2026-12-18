@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "../auth/middleware";
 import { findJoinableClass } from "../classes/access";
 import { users } from "../db/schema";
+import { siteZaloUrl } from "../settings/load";
 
 export const publicRoutes = new Hono<AppEnv>();
 
@@ -18,4 +19,4 @@ publicRoutes.get("/classes/:code", async (c) => {
   return c.json({ name: r.cls.name, teacherName: t?.name ?? "" });
 });
 
-publicRoutes.get("/config", (c) => c.json({ zaloUrl: c.get("config").zaloUrl }));
+publicRoutes.get("/config", async (c) => c.json({ zaloUrl: await siteZaloUrl(c.get("db"), c.get("config")) }));
