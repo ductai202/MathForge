@@ -323,7 +323,7 @@ describe("POST /public/k/:code/start", () => {
 
   it("strips invisible / bidi characters from names; too short afterwards -> 400", async () => {
     const l = await link();
-    const r = await start(l.code, { ...BAO, phone: "0911000001", name: "\u202eTrần\u200b Gia\u0085 Bảo\ufeff\u2066" });
+    const r = await start(l.code, { ...BAO, phone: "0911000001", name: "\u202eTrần\u200b Gia\u0085 Bảo\ufeff\u2066\u2028\u2029\u00ad\u2060\u180e" });
     expect(r.status).toBe(201);
     const [g] = await h.db.select().from(guests).where(and(eq(guests.linkId, l.id)));
     expect(g!.name).toBe("Trần Gia Bảo");

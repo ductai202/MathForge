@@ -11,7 +11,11 @@ settingsRoutes.use("*", requireUser({ roles: ["teacher"] }));
 
 const LOGO_MIMES = ["image/png", "image/jpeg", "image/webp"];
 const bad = { error: "invalid_body" } as const;
-const clean = (s: string) => s.replace(/[\u0000-\u001f\u007f]/g, "").normalize("NFC").trim();
+const OTHER_CTRL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
+/** Một dòng (tên, tiêu đề): xuống dòng/tab thành 1 khoảng trắng, bỏ ký tự điều khiển khác. */
+const clean = (s: string) => s.replace(/[\r\n\t]+/g, " ").replace(OTHER_CTRL, "").replace(/ {2,}/g, " ").normalize("NFC").trim();
+/** Nhiều dòng (nội dung CTA): giữ \n, \r\n/\r thành \n, tab thành khoảng trắng. */
+const cleanBody = (s: string) => s.replace(/\r\n?/g, "\n").replace(/\t/g, " ").replace(OTHER_CTRL, "").normalize("NFC").trim();
 
 async function build(c: import("hono").Context<AppEnv>): Promise<TeacherSettings> {
   const db = c.get("db");
@@ -34,7 +38,7 @@ settingsRoutes.put("/", async (c) => {
     if (cta[k] !== undefined && cta[k] !== null && typeof cta[k] !== "string") return c.json(bad, 400);
   }
   const title = clean(String(cta.title ?? ""));
-  const text = clean(String(cta.body ?? ""));
+  const text = cleanBody(String(cta.body ?? ""));
   if (title.length > 120 || text.length > 500) return c.json(bad, 400);
   const zalo = normalizeUrl(String(cta.zaloUrl ?? ""));
   const fb = normalizeUrl(String(cta.facebookUrl ?? ""));

@@ -110,7 +110,7 @@ guestPublicRoutes.get("/:code", async (c) => {
 
 const CONTROL = /[\u0000-\u001f\u007f]/;
 /** C1, zero-width, bidi override/isolate, BOM: vô hình, dùng để giả mạo tên trong danh sách của giáo viên. */
-const INVISIBLE = /[\u0080-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
+const INVISIBLE = /[\u0080-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff\u2028\u2029\u00ad\u2060\u180e]/g;
 const SRC_RE = /^[A-Za-z0-9._-]{1,64}$/;
 
 /** Chuỗi sau NFC + trim; `undefined` nếu sai kiểu, độ dài, hoặc có ký tự điều khiển. */

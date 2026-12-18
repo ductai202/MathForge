@@ -75,6 +75,10 @@ describe("teacher settings", () => {
     expect(v.cta.title).toBe("Tiêu đề");
     expect(v.cta.body).toBe("Nội dung");
     expect((await put(A.cookie, input({ displayName: "\u0000\u0001" }))).status).toBe(400);
+    const nl = await j(await put(A.cookie, input({ displayName: "a\nb\t c", cta: { title: "a\nb", body: "a\nb\r\nc\rd\te", zaloUrl: "", facebookUrl: "" } })));
+    expect(nl.displayName).toBe("a b c");
+    expect(nl.cta.title).toBe("a b");
+    expect(nl.cta.body).toBe("a\nb\nc\nd e");
     await put(A.cookie, input());
   });
 
