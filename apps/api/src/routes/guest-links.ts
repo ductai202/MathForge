@@ -11,6 +11,7 @@ export const guestLinkRoutes = new Hono<AppEnv>();
 guestLinkRoutes.use("*", requireUser({ roles: ["teacher"] }));
 
 const bad = { error: "invalid_body" } as const;
+const ISO_RE = /^\d{4}-\d\d-\d\dT[\d:.]+(Z|[+-]\d\d:\d\d)$/;
 const DAY = 86_400_000;
 
 guestLinkRoutes.post("/", async (c) => {
@@ -23,12 +24,12 @@ guestLinkRoutes.post("/", async (c) => {
 
   if (typeof body.examId !== "string" || !isUuid(body.examId)) return c.json(bad, 400);
   if (typeof body.name !== "string") return c.json(bad, 400);
-  const name = body.name.normalize("NFC").trim();
+  const name = body.name.normalize("NFC").replace(/[\u0000-\u001f\u007f]/g, "").trim();
   if (name.length < 1 || name.length > 80) return c.json(bad, 400);
   if (body.kind !== "invite" && body.kind !== "public") return c.json(bad, 400);
   const kind = body.kind;
   if (typeof body.showAnswers !== "boolean") return c.json(bad, 400);
-  if (typeof body.expiresAt !== "string") return c.json(bad, 400);
+  if (typeof body.expiresAt !== "string" || !ISO_RE.test(body.expiresAt)) return c.json(bad, 400);
   const expiresAt = new Date(body.expiresAt);
   if (Number.isNaN(expiresAt.getTime())) return c.json(bad, 400);
   if (expiresAt.getTime() <= now.getTime() || expiresAt.getTime() > now.getTime() + 365 * DAY) return c.json(bad, 400);

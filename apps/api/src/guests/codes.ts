@@ -1,9 +1,17 @@
 const ALNUM = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 const LOWER_ALNUM = "abcdefghijklmnopqrstuvwxyz0123456789";
 
+/** Một byte ngẫu nhiên từ `rand` (lấy 8 bit cao của số trong [0, 1)). */
+const byteOf = (rand: () => number): number => Math.min(255, Math.floor(rand() * 256));
+
+/** Chọn n ký tự không lệch (rejection sampling trên byte ngẫu nhiên). */
 function pick(alphabet: string, n: number, rand: () => number): string {
+  const limit = 256 - (256 % alphabet.length);
   let s = "";
-  for (let i = 0; i < n; i++) s += alphabet[Math.min(alphabet.length - 1, Math.floor(rand() * alphabet.length))];
+  while (s.length < n) {
+    const b = byteOf(rand);
+    if (b < limit) s += alphabet[b % alphabet.length];
+  }
   return s;
 }
 
