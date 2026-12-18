@@ -46,9 +46,10 @@ export function DocumentDialog({
   );
   const [category, setCategory] = useState<string>(edit?.category ?? DOC_CATEGORIES[0]);
   const firstClass = defaultClassId ?? classes[0]?.id ?? null;
-  const [audience, setAudience] = useState(
-    edit ? audienceValue(edit.visibility, edit.classId) : firstClass ? `class:${firstClass}` : "students",
-  );
+  // Chưa chọn thì suy ra từ danh sách lớp hiện có (lớp có thể tải xong sau khi hộp thoại mở).
+  const [picked, setAudience] = useState<string | null>(null);
+  const audience =
+    picked ?? (edit ? audienceValue(edit.visibility, edit.classId) : firstClass ? `class:${firstClass}` : "students");
   const [videoUrl, setVideoUrl] = useState(edit?.videoUrl ?? "");
   const [minutes, setMinutes] = useState(edit?.videoMinutes != null ? String(edit.videoMinutes) : "");
   const [localError, setLocalError] = useState<string | null>(null);
