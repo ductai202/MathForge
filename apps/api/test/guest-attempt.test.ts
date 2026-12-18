@@ -35,6 +35,35 @@ async function begin(opts: Partial<Parameters<typeof seedGuestLink>[2]> = {}, wh
   expect(r.status).toBe(201);
   return { l, cookie: guestCookie(r), attemptId: (await j(r)).attemptId as string };
 }
+const PHONE_DIGITS = ["0987654321", "987654321"];
+
+const text = (t: string) => ({ type: "text" as const, text: t });
+/** 6 câu trả lời ngắn (đáp án "1") với tag được chọn để có 3 tag "Tốt" và 3 tag "Cần cải thiện" (cắt còn 2+2). */
+function tagBundle(code: string) {
+  const tags = [
+    ["t1", "t2", "t3", "t6", "t7"], // q1
+    ["t1", "t2"], // q2
+    ["t1", "t3"], // q3
+    ["t2", "t3", "t4", "t5"], // q4
+    ["t4", "t6"], // q5
+    ["t5", "t6"], // q6
+  ];
+  return {
+    format: "ttc-exam/v1",
+    exam: { title: `Đề ${code}`, code, durationMinutes: 90, tags: ["hsa"], description: "mô tả", scale: 10 },
+    groups: [],
+    questions: tags.map((t, i) => ({ number: i + 1, type: "short_answer", content: [text(`Câu ${i + 1}`)], answer: "1", tags: t })),
+  };
+}
+let tagExamId: string;
+async function tagLink() {
+  if (!tagExamId) {
+    const res = await h.req("POST", "/exams/import", { cookie: T.cookie, body: tagBundle("ga-tags") });
+    tagExamId = (await j(res)).examId;
+    await h.req("POST", `/exams/${tagExamId}/publish?force=true`, { cookie: T.cookie });
+  }
+  return begin({ examId: tagExamId, showAnswers: false });
+}
 const FORBID = ["answer", "accept", "solution", "videoUrl"];
 
 describe("GET /public/k/:code/attempt", () => {
@@ -47,6 +76,8 @@ describe("GET /public/k/:code/attempt", () => {
     expect(v.items).toHaveLength(3);
     expect(v.attempt.className).toBeNull();
     expect(v.checked).toEqual([]);
+    for (const d of PHONE_DIGITS) expect(JSON.stringify(v)).not.toContain(d);
+    expect(deepKeys(v).has("phone")).toBe(false);
     expect(new Date(v.attempt.deadlineAt).getTime() - new Date(v.attempt.startedAt).getTime()).toBe(90 * 60_000);
     const keys = deepKeys(v);
     for (const k of FORBID) expect(keys.has(k), k).toBe(false);
@@ -75,6 +106,26 @@ describe("GET /public/k/:code/attempt", () => {
 });
 
 describe("PUT answers + submit", () => {
+  it("grace boundary: deadline+30s accepted, deadline+31s closed; late manual submit is auto", async () => {
+    const t0 = h.clock.now;
+    const at = (sec: number) => new Date(t0.getTime() + 90 * 60_000 + sec * 1000);
+    const a = await begin();
+    const b = await begin({}, { name: "Lê Văn An", phone: "0912345678" });
+    try {
+      h.clock.now = at(30);
+      expect((await put(a.l.code, a.cookie, [{ number: 1, response: { choice: "B" } }])).status).toBe(200);
+      h.clock.now = at(31);
+      const r = await put(a.l.code, a.cookie, [{ number: 1, response: { choice: "A" } }]);
+      expect(r.status).toBe(409);
+      expect(await j(r)).toEqual({ error: "attempt_closed", attemptId: a.attemptId });
+      const s = await submit(b.l.code, b.cookie);
+      expect(s.status).toBe(200);
+      expect(await j(s)).toMatchObject({ status: "submitted", autoSubmitted: true });
+    } finally {
+      h.clock.now = t0;
+    }
+  });
+
   it("saves answers, reads them back, closes after deadline + 30s", async () => {
     const { l, cookie } = await begin();
     let r = await put(l.code, cookie, [{ number: 1, response: { choice: "B" } }, { number: 2, response: { tf: [true, false, true, false] }, flagged: true }]);
@@ -145,7 +196,25 @@ describe("GET result", () => {
     expect(body.teacherName).toBeTruthy();
     expect(body.callbackRequested).toBe(false);
     expect(body.cta.zaloUrl).toBe("https://zalo.me/cfg");
-    expect(Array.isArray(body.strengths)).toBe(true);
+    // makeBundle: mỗi tag chỉ có 1 câu (total < 2) nên chưa đủ dữ liệu để nhận xét.
+    expect(body.strengths).toEqual([]);
+    for (const d of PHONE_DIGITS) expect(JSON.stringify(body)).not.toContain(d);
+    expect(deepKeys(body).has("phone")).toBe(false);
+  });
+
+  it("strengths: 2 best good + 2 worst improve, ties by tag order, total < 2 ignored", async () => {
+    const { l, cookie } = await tagLink();
+    await put(l.code, cookie, [1, 2, 3].map((n) => ({ number: n, response: { text: "1" } })));
+    await submit(l.code, cookie);
+    const body = await j(await get(l.code, "/result", cookie));
+    expect(body.result.summary).toEqual({ correct: 3, wrong: 0, blank: 3 });
+    expect(body.level).toBe("Trung bình");
+    expect(body.strengths).toEqual([
+      { tag: "t1", verdict: "good", correct: 3, total: 3 },
+      { tag: "t2", verdict: "good", correct: 2, total: 3 },
+      { tag: "t4", verdict: "improve", correct: 0, total: 2 },
+      { tag: "t5", verdict: "improve", correct: 0, total: 2 },
+    ]);
   });
 
   it("level follows score; weak tag shows as improve", async () => {
@@ -154,6 +223,19 @@ describe("GET result", () => {
     const body = await j(await get(l.code, "/result", cookie));
     expect(body.level).toBe("Cần cố gắng");
     expect(body.result.summary.blank).toBe(3);
+    expect(body.strengths).toEqual([]);
+  });
+
+  it("all blank on a multi-question tag exam -> only improve entries, capped at 2", async () => {
+    const { l, cookie } = await tagLink();
+    await submit(l.code, cookie);
+    const body = await j(await get(l.code, "/result", cookie));
+    expect(body.result.summary.blank).toBe(6);
+    expect(body.level).toBe("Cần cố gắng");
+    expect(body.strengths).toEqual([
+      { tag: "t1", verdict: "improve", correct: 0, total: 3 },
+      { tag: "t2", verdict: "improve", correct: 0, total: 3 },
+    ]);
   });
 
   it("showAnswers true -> full with answers", async () => {
@@ -163,7 +245,12 @@ describe("GET result", () => {
     expect(body.result.reveal).toBe("full");
     expect(body.showAnswers).toBe(true);
     expect(body.result.questions).toHaveLength(3);
-    expect(body.result.questions[0].answer).toBeDefined();
+    const byNo = new Map<number, any>(body.result.questions.map((q: any) => [q.number, q]));
+    expect(byNo.get(1).answer).toBe("B");
+    expect(Array.isArray(byNo.get(1).solution)).toBe(true);
+    expect(byNo.get(3).answer).toBe("-3");
+    expect(byNo.get(3).accept).toEqual(["−3"]);
+    expect(byNo.get(3).videoUrl).toBe("https://youtu.be/x");
   });
 });
 
@@ -196,7 +283,7 @@ describe("Review Focus 4: locked / expired link while in progress", () => {
 });
 
 describe("abandoned attempt", () => {
-  it("after deadline + 5 min state shows submitted; stranger sees used on invite link", async () => {
+  it("after the deadline passes (clock +95 min) state shows submitted; stranger sees used on invite link", async () => {
     const { l, cookie } = await begin({ kind: "invite" });
     h.clock.now = new Date(h.clock.now.getTime() + 95 * 60_000);
     try {
