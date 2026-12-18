@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router";
-import type { QuestionInput } from "@ttc/core";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import type { QuestionInput, QuestionStat, QuestionStatsView } from "@ttc/core";
 import { QuestionView, isFlagged } from "../../components/QuestionView";
 import { RichContent } from "../../components/RichContent";
 import { api, ApiError, errorMessage } from "../../lib/api";
@@ -137,7 +137,54 @@ function QuickEdit({
   );
 }
 
-function EditableQuestion({ examId, q }: { examId: string; q: QuestionInput }) {
+const LETTERS = ["A", "B", "C", "D"] as const;
+
+/** Dòng thống kê dưới mỗi câu khi mở xem trước từ bảng điểm (`?assignment=`). */
+function QuestionStatLine({ q, stat }: { q: QuestionInput; stat: QuestionStat }) {
+  const head =
+    stat.pctCorrect == null ? "Chưa có bài nộp" : `${stat.pctCorrect}% đúng · bỏ trống ${stat.blank}`;
+  const wrongTexts = stat.topWrongTexts ?? [];
+  const max = Math.max(1, ...LETTERS.map((l) => stat.choices?.[l] ?? 0));
+  return (
+    <div data-testid={`qstat-${q.number}`} className="bg-bg rounded-[10px] px-3 py-2.5 text-[13px] text-muted flex flex-col gap-1.5">
+      <span>
+        {head}
+        {stat.counted > 0 && stat.type === "mcq" && stat.choices && (
+          <>
+            {" · "}
+            {LETTERS.map((l, i) => (
+              <span key={l}>
+                {i > 0 && " · "}
+                {q.type === "mcq" && q.answer === l ? <b className="text-ink">{`${l} ${stat.choices![l] ?? 0}`}</b> : `${l} ${stat.choices![l] ?? 0}`}
+              </span>
+            ))}
+          </>
+        )}
+        {stat.counted > 0 && stat.type === "true_false" && stat.statementsWrong && (
+          <>{` · Sai theo ý: ${stat.statementsWrong.map((n, i) => `${STATEMENTS[i]} ${n}`).join(" · ")}`}</>
+        )}
+        {stat.counted > 0 && stat.type === "short_answer" && wrongTexts.length > 0 && (
+          <>{` · Hay ghi sai: ${wrongTexts.map((w) => `${w.text} (${w.count})`).join(", ")}`}</>
+        )}
+      </span>
+      {stat.counted > 0 && stat.type === "mcq" && stat.choices && (
+        <div aria-hidden="true" className="flex gap-1 items-end h-6">
+          {LETTERS.map((l) => {
+            const n = stat.choices![l] ?? 0;
+            const right = q.type === "mcq" && q.answer === l;
+            return (
+              <div key={l} className="flex-1 flex flex-col justify-end h-full bg-[#EEF3F6] rounded-sm overflow-hidden">
+                <div className={right ? "bg-ok" : "bg-[#C0392B]/60"} style={{ height: `${(n / max) * 100}%` }} />
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EditableQuestion({ examId, q, stat }: { examId: string; q: QuestionInput; stat?: QuestionStat }) {
   const qc = useQueryClient();
   const flagged = isFlagged(q);
   const [open, setOpen] = useState(false);
@@ -154,7 +201,9 @@ function EditableQuestion({ examId, q }: { examId: string; q: QuestionInput }) {
       q={q}
       showAnswer
       footer={
-        editing ? (
+        <>
+        {stat && <QuestionStatLine q={q} stat={stat} />}
+        {editing ? (
           <QuickEdit
             q={q}
             flagged={flagged}
@@ -173,7 +222,8 @@ function EditableQuestion({ examId, q }: { examId: string; q: QuestionInput }) {
               Sửa đáp án
             </button>
           </div>
-        )
+        )}
+        </>
       }
     />
   );
@@ -190,6 +240,16 @@ export default function ExamPreview() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [duration, setDuration] = useState<string | null>(null);
+
+  const [params] = useSearchParams();
+  const assignmentId = params.get("assignment") ?? "";
+  const qstats = useQuery({
+    queryKey: ["question-stats", assignmentId],
+    enabled: !!assignmentId,
+    retry: false,
+    queryFn: () => api<QuestionStatsView>(`/assignments/${assignmentId}/question-stats`),
+  });
+  const statBy = useMemo(() => new Map((qstats.data?.questions ?? []).map((s) => [s.number, s])), [qstats.data]);
 
   const detail = useQuery({ queryKey: ["exam", id], queryFn: () => api<ExamDetail>(`/exams/${id}`) });
 
@@ -354,6 +414,12 @@ export default function ExamPreview() {
         </div>
       </div>
 
+      {assignmentId && qstats.data && (
+        <div role="status" className="bg-white border-l-4 border-blue rounded-[10px] px-4 py-2.5 text-sm text-navy font-semibold">
+          {`Thống kê theo bài giao · ${qstats.data.assignment.targetsLabel} · ${qstats.data.counted} bài`}
+        </div>
+      )}
+
       {actionError && (
         <div role="alert" className="bg-bad-bg text-bad rounded-lg px-3 py-2.5 text-[13px]">
           {actionError}
@@ -411,7 +477,7 @@ export default function ExamPreview() {
                     <RichContent blocks={groups.get(g!) ?? []} />
                   </section>
                 )}
-                <EditableQuestion examId={id} q={q} />
+                <EditableQuestion examId={id} q={q} stat={statBy.get(q.number)} />
               </div>
             );
           })}

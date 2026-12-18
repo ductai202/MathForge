@@ -33,6 +33,12 @@ function setup() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Teacher ClassDetail", () => {
+  it("has an Xuất danh sách link to the roster export", async () => {
+    setup();
+    renderRoute("/teacher/classes/c1");
+    expect(await screen.findByRole("link", { name: "Xuất danh sách" })).toHaveAttribute("href", "/api/v1/classes/c1/export?format=xlsx");
+  });
+
   it("links each student name to the student statistics page", async () => {
     setup();
     renderRoute("/teacher/classes/c1");

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import type { AssignmentSummary, ClassDetail as ClassDetailData, ClassMember } from "@ttc/core";
+import { DownloadLink } from "../../components/teacher/DownloadLink";
 import { ErrorBox } from "../../components/teacher/ErrorBox";
 import { ImportStudentsDialog } from "../../components/teacher/ImportStudentsDialog";
 import { TempPasswordDialog } from "../../components/teacher/TempPasswordDialog";
@@ -231,6 +232,7 @@ export default function ClassDetail() {
   const [tab, setTab] = useState<"students" | "assigned">("students");
   const [issuing, setIssuing] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [issued, setIssued] = useState<Issued | null>(null);
   const [confirming, setConfirming] = useState<ClassMember | null>(null);
 
@@ -277,6 +279,14 @@ export default function ClassDetail() {
           >
             Nhập danh sách từ Excel
           </button>
+          <DownloadLink
+            path={`/classes/${id}/export?format=xlsx`}
+            fallbackName="danh-sach-lop.xlsx"
+            onError={setExportError}
+            className="inline-flex items-center min-h-[42px] px-4 rounded-[10px] border border-border bg-white text-navy hover:text-navy text-sm font-semibold"
+          >
+            Xuất danh sách
+          </DownloadLink>
           <button
             type="button"
             onClick={() => setIssuing(true)}
@@ -286,6 +296,8 @@ export default function ClassDetail() {
           </button>
         </div>
       </div>
+
+      {exportError && <ErrorBox>{exportError}</ErrorBox>}
 
       {issuing && (
         <IssueForm

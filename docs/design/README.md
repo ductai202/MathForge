@@ -72,3 +72,7 @@ Ghi chú P3:
 - Khách làm bài bằng đúng màn `HsLamBai`/`HsNopBai` của học sinh (route `/k/:code/test`).
 - Xuất Excel danh sách khách: P4 (P3 không hiện nút này).
 - **Khác thiết kế ban đầu:** `GvLinkKhach` thêm ô **"Tên link"** ở form tạo link (đã cập nhật trong `GvLinkKhach.dc.html`): mã link công khai sinh từ tên link, và tên link hiện ở danh sách link và cột link của danh sách khách.
+
+Ghi chú P4 (Task 12):
+- **Khác thiết kế ban đầu:** `GvChiTietLop` thêm nút viền **"Xuất danh sách"** cạnh "Nhập danh sách từ Excel" (đã cập nhật trong `GvChiTietLop.dc.html`); tải file danh sách lớp `.xlsx`.
+- `GvBangDiem`: cạnh nút "Xuất Excel" có thêm link nhỏ "CSV"; "Xem thống kê từng câu ›" mở `/teacher/exams/:examId?assignment=<id>` (`GvXemTruoc` kèm dòng thống kê dưới mỗi câu).

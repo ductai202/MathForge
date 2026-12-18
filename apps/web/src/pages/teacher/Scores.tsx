@@ -1,9 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import type { AssignmentSummary, ScoresView } from "@ttc/core";
+import type { AssignmentSummary, QuestionStat, QuestionStatsView, ScoresView } from "@ttc/core";
+import { DownloadLink } from "../../components/teacher/DownloadLink";
 import { ErrorBox } from "../../components/teacher/ErrorBox";
 import { api } from "../../lib/api";
-import { formatDayMonthHm, formatScore } from "../../lib/format";
+import { commonWrongText, formatDayMonthHm, formatScore } from "../../lib/format";
 import { teacherError } from "../../lib/teacher-errors";
 
 const CARD = "bg-white rounded-xl px-4 py-3.5";
@@ -17,15 +19,55 @@ function Card({ label, value, tone = "text-navy" }: { label: string; value: stri
   );
 }
 
-/** Bảng điểm (GvBangDiem.dc.html). Nút Xuất Excel và "Câu sai nhiều nhất" thuộc P4. */
+/** "Chuyên đề đầu tiên · câu chữ sai nhiều"; bỏ phần thiếu và dấu · thừa. */
+function missedNote(q: QuestionStat): string {
+  return [q.tags[0], q.commonWrong ? commonWrongText(q.commonWrong) : null].filter(Boolean).join(" · ");
+}
+
+function MostMissed({ id, examId, stats }: { id: string; examId: string; stats: UseQueryResult<QuestionStatsView> }) {
+  const d = stats.data;
+  const missed = d ? d.mostMissed.flatMap((n) => d.questions.filter((q) => q.number === n && q.pctCorrect != null)) : [];
+  return (
+    <section aria-label="Câu sai nhiều nhất" className="flex-[1_1_280px] max-w-[340px] bg-white rounded-xl px-[18px] py-4 flex flex-col gap-3 max-[720px]:max-w-none">
+      <h2 className="m-0 text-[15px] text-navy">Câu sai nhiều nhất</h2>
+      {stats.isPending && <span className="text-[13px] text-muted">Đang tải…</span>}
+      {stats.isError && <span role="alert" className="text-[13px] text-bad">{`Không tải được thống kê câu hỏi. ${teacherError(stats.error)}`}</span>}
+      {d && d.counted === 0 && <span className="text-[13px] text-muted">Chưa có bài nộp</span>}
+      {d && d.counted > 0 && missed.length === 0 && <span className="text-[13px] text-muted">Chưa có câu nào bị sai</span>}
+      {missed.map((q) => {
+        const wrong = 100 - q.pctCorrect!;
+        const note = missedNote(q);
+        return (
+          <div key={q.number} className="flex flex-col gap-1">
+            <div className="flex justify-between text-sm">
+              <b>{`Câu ${q.number}`}</b>
+              <span className="text-bad font-bold">{`${wrong}% sai`}</span>
+            </div>
+            <div className="h-1.5 bg-[#EEF3F6] rounded-[3px]" role="img" aria-label={`${wrong}% bài làm sai câu ${q.number}`}>
+              <div className="h-full bg-[#C0392B] rounded-[3px]" style={{ width: `${wrong}%` }} />
+            </div>
+            {note && <span className="text-xs text-muted">{note}</span>}
+          </div>
+        );
+      })}
+      {d && d.counted > 0 && (
+        <Link to={`/teacher/exams/${examId}?assignment=${id}`} className="text-[13px] font-semibold">Xem thống kê từng câu ›</Link>
+      )}
+    </section>
+  );
+}
+
+/** Bảng điểm (GvBangDiem.dc.html), gồm nút Xuất Excel và khối "Câu sai nhiều nhất" (P4). */
 export default function Scores() {
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
+  const [exportError, setExportError] = useState<string | null>(null);
   const list = useQuery({ queryKey: ["assignments"], queryFn: () => api<AssignmentSummary[]>("/assignments") });
   const items = list.data ?? [];
   const id = params.get("assignment") ?? items[0]?.id ?? "";
   const view = useQuery({ queryKey: ["scores", id], enabled: !!id, queryFn: () => api<ScoresView>(`/assignments/${id}/scores`) });
   const v = view.data;
+  const stats = useQuery({ queryKey: ["question-stats", id], enabled: !!id, queryFn: () => api<QuestionStatsView>(`/assignments/${id}/question-stats`) });
   const max = v?.assignment.maxScore ?? 0;
 
   const tone = (score: number) => (max && score / max >= 0.8 ? "text-ok" : max && score / max < 0.5 ? "text-bad" : "");
@@ -39,16 +81,41 @@ export default function Scores() {
           <span className="text-sm text-muted">{subtitle}</span>
         </div>
         {items.length > 0 && (
+          <div className="flex gap-2 flex-wrap items-center">
           <select
             aria-label="Chọn bài giao"
             value={id}
-            onChange={(e) => setParams({ assignment: e.target.value })}
+            onChange={(e) => {
+              setExportError(null);
+              setParams({ assignment: e.target.value });
+            }}
             className="h-[42px] border border-border rounded-[10px] px-2.5 text-sm bg-white"
           >
             {items.map((a) => (
               <option key={a.id} value={a.id}>{`${a.examTitle} — ${a.targetsLabel}`}</option>
             ))}
           </select>
+          {id && (
+            <>
+              <DownloadLink
+                path={`/assignments/${id}/export?format=xlsx`}
+                fallbackName="bang-diem.xlsx"
+                onError={setExportError}
+                className="inline-flex items-center min-h-[42px] px-4 rounded-[10px] bg-ok text-white hover:text-white text-sm font-semibold"
+              >
+                Xuất Excel
+              </DownloadLink>
+              <DownloadLink
+                path={`/assignments/${id}/export?format=csv`}
+                fallbackName="bang-diem.csv"
+                onError={setExportError}
+                className="inline-flex items-center min-h-[42px] px-1 text-[13px] font-semibold"
+              >
+                CSV
+              </DownloadLink>
+            </>
+          )}
+          </div>
         )}
       </div>
 
@@ -60,6 +127,7 @@ export default function Scores() {
           <Link to="/teacher/assign" className="font-semibold">Đi tới Giao đề ›</Link>
         </div>
       )}
+      {exportError && <ErrorBox>{exportError}</ErrorBox>}
       {view.isError && <ErrorBox>{teacherError(view.error)}</ErrorBox>}
 
       {v && (
@@ -71,7 +139,8 @@ export default function Scores() {
             <Card label="Thời gian TB" value={v.stats.avgDurationMinutes == null ? "—" : `${formatScore(v.stats.avgDurationMinutes)} phút`} />
           </div>
 
-          <div className="overflow-x-auto bg-white rounded-xl">
+          <div className="flex gap-5 flex-wrap items-start">
+          <div className="flex-[999_1_500px] min-w-0 overflow-x-auto bg-white rounded-xl max-[720px]:flex-auto">
             <table className="w-full min-w-[560px] text-sm text-left border-separate border-spacing-0">
               <thead>
                 <tr className="text-xs text-muted">
@@ -114,6 +183,8 @@ export default function Scores() {
                 })()}
               </tbody>
             </table>
+          </div>
+          <MostMissed id={id} examId={v.assignment.examId} stats={stats} />
           </div>
         </>
       )}

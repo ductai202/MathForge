@@ -1,3 +1,5 @@
+import type { CommonWrong } from "@ttc/core";
+
 const TZ = "Asia/Ho_Chi_Minh";
 
 /** 16/12/2026 */
@@ -108,4 +110,11 @@ export function formatSigned(n: number | null | undefined): string {
 export function formatHistoryScore(score: number, maxScore: number, scale: number | null): string {
   if (scale != null && maxScore > 0) return formatScore(round1((score / maxScore) * scale));
   return `${formatScore(score)}/${formatScore(maxScore)}`;
+}
+
+/** Câu chữ "sai nhiều" của thống kê từng câu (CommonWrong). Chữ cái của ý là "abcd"[index]. */
+export function commonWrongText(c: CommonWrong): string {
+  if (c.kind === "choice") return `${c.majority ? "đa số chọn" : "nhiều em chọn"} ${c.letter}`;
+  if (c.kind === "statement") return `ý ${"abcd"[c.index] ?? c.index + 1} sai nhiều`;
+  return `nhiều em ghi ${c.text}`;
 }
