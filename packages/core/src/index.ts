@@ -7,3 +7,4 @@ export * from "./grading";
 export * from "./upload";
 export * from "./phone";
 export * from "./api-types";
+export * from "./guest";

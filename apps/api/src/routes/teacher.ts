@@ -87,6 +87,8 @@ teacherRoutes.get("/overview", async (c) => {
       resetRequests: resets[0]!.n,
     },
     openAssignments,
+    guests: { new7d: 0, uncontacted: 0 }, // Task 7 làm thật
+    openGuestLinks: [],
   };
   return c.json(out);
 });

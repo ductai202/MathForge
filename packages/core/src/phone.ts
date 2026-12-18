@@ -10,3 +10,8 @@ export function normalizePhone(s: string): string | null {
 export function formatPhone(p: string): string {
   return /^\d{10}$/.test(p) ? `${p.slice(0, 4)} ${p.slice(4, 7)} ${p.slice(7)}` : p;
 }
+
+/** 0903123118 -> "0903 xxx 118" (4 số đầu, 3 số cuối); chuỗi lạ giữ nguyên. */
+export function maskPhone(p: string): string {
+  return /^0\d{9}$/.test(p) ? `${p.slice(0, 4)} xxx ${p.slice(7)}` : p;
+}

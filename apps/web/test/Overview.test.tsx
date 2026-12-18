@@ -14,6 +14,7 @@ const overview = (o: Partial<TeacherOverview> = {}): TeacherOverview => ({
   topClass: { name: "HSA K25", avg10: 7.1 },
   todos: { pendingMembers: 3, pendingClassId: "c1", flaggedExams: 1, flaggedQuestions: 3, resetRequests: 0 },
   openAssignments: [asg(), asg({ id: "a2", examTitle: "Ôn tập Mũ & logarit", mode: "practice", dueAt: null, submitted: 16, avgScore: null })],
+  guests: { new7d: 0, uncontacted: 0 }, openGuestLinks: [],
   ...o,
 });
 

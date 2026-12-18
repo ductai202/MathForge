@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { maskPhone } from "../src/lib/teacher-errors";
+import { maskPhone } from "@ttc/core";
 
 describe("maskPhone", () => {
   it("keeps the first 4 and last 3 digits", () => {

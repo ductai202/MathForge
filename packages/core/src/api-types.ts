@@ -44,4 +44,36 @@ export type ScoresView = { assignment: AssignmentSummary; stats: { submitted: nu
 export type TeacherOverview = { students: number; openClasses: number; submissions7d: number; submissionsPrev7d: number;
   topClass: { name: string; avg10: number } | null;
   todos: { pendingMembers: number; pendingClassId: string | null; flaggedExams: number; flaggedQuestions: number; resetRequests: number };
-  openAssignments: AssignmentSummary[] };
+  openAssignments: AssignmentSummary[];
+  guests: { new7d: number; uncontacted: number }; openGuestLinks: GuestLinkSummary[] };
+
+export type GuestLinkKind = "invite" | "public";
+export type GuestLinkStatus = "open" | "used" | "expired" | "locked";
+export type GuestStatus = "new" | "wants_callback" | "called_enrolled" | "called_pending";
+export type GuestLevel = "Giỏi" | "Khá" | "Trung bình" | "Cần cố gắng";
+export type GuestCta = { title: string; body: string; zaloUrl: string | null; facebookUrl: string | null };
+export type GuestLinkSummary = { id: string; name: string; code: string; kind: GuestLinkKind; examId: string; examTitle: string;
+  showAnswers: boolean; expiresAt: string; status: GuestLinkStatus; openCount: number; attemptCount: number;
+  callbackCount: number; createdAt: string };
+export type GuestLinkCreate = { examId: string; name: string; kind: GuestLinkKind; expiresAt: string; showAnswers: boolean };
+export type GuestMine =
+  | { state: "in_progress"; attemptId: string; deadlineAt: string }
+  | { state: "submitted"; attemptId: string; maskedPhone: string; submittedAt: string };
+export type GuestLinkState = {
+  link: { code: string; kind: GuestLinkKind; status: GuestLinkStatus; examTitle: string; questionCount: number;
+    durationMinutes: number; teacherName: string; logoUrl: string | null; consentText: string; cta: GuestCta };
+  mine: GuestMine | null };
+export type GuestStartBody = { name: string; phone: string; grade?: string; school?: string; src?: string };
+export type GuestStartResult = { attemptId: string; resumed: boolean };
+export type GuestAlreadySubmitted = { error: "already_submitted"; maskedPhone: string; submittedAt: string };
+export type GuestTagVerdict = { tag: string; verdict: "good" | "improve"; correct: number; total: number };
+export type GuestResultView = { result: ResultView; guestName: string; level: GuestLevel; strengths: GuestTagVerdict[];
+  showAnswers: boolean; cta: GuestCta; teacherName: string; callbackRequested: boolean };
+export type GuestRow = { id: string; name: string; phone: string; school: string | null; grade: string | null;
+  linkId: string; linkName: string; src: string | null; attemptId: string | null; score: number | null;
+  maxScore: number | null; startedAt: string; submittedAt: string | null; status: GuestStatus; callbackRequestedAt: string | null };
+export type GuestListView = { total: number; counts: { all: number; wants_callback: number; new: number };
+  page: number; pageSize: number; rows: GuestRow[] };
+export type TeacherDefaults = { shuffle: boolean; revealAfterDue: boolean; autoApprove: boolean };
+export type TeacherSettings = { displayName: string; username: string; logoUrl: string | null; cta: GuestCta; defaults: TeacherDefaults };
+export type TeacherSettingsInput = { displayName: string; logoAssetId?: string | null; cta: GuestCta; defaults: TeacherDefaults };
