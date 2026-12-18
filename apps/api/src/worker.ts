@@ -1,5 +1,5 @@
 import { createApp } from "./app";
-import { warmDb } from "./cron";
+import { readWakeSchedule, saveWakeSchedule, shouldWake, warmDb } from "./cron";
 import type { DbHandle } from "./db/client";
 import type { BlobStore } from "./storage";
 
@@ -9,6 +9,7 @@ export type WorkerDeps<E> = {
   /** Cấu hình công khai (vd link Zalo) lấy từ env. */
   config?: (env: E) => { zaloUrl?: string | null };
   warm?: typeof warmDb;
+  now?: () => Date;
 };
 
 type Ctx = { waitUntil(p: Promise<unknown>): void };
@@ -36,14 +37,29 @@ export function createWorker<E>(deps: WorkerDeps<E>) {
       }
     },
 
-    async scheduled(_evt: unknown, env: E, ctx: Ctx): Promise<void> {
-      const handle = deps.connect(env);
-      const warm = deps.warm ?? warmDb;
-      ctx.waitUntil(
-        warm(handle.db)
-          .catch((e) => console.error("warm-up failed", e))
-          .finally(() => handle.close().catch(() => {})),
-      );
+    async scheduled(evt: { scheduledTime?: number }, env: E, ctx: Ctx): Promise<void> {
+      const p = runScheduled();
+      ctx.waitUntil(p);
+      await p;
+
+      /** Không bao giờ ném lỗi: lỗi chỉ được ghi log để cron không lặp lại vô ích. */
+      async function runScheduled(): Promise<void> {
+        let handle: DbHandle | null = null;
+        try {
+          const now = evt?.scheduledTime ? new Date(evt.scheduledTime) : (deps.now ?? (() => new Date()))();
+          // Đọc lịch từ R2 trước; chưa cần thì không mở kết nối DB.
+          const blobs = deps.store(env);
+          const kind = shouldWake(now, await readWakeSchedule(blobs));
+          if (!kind) return;
+          handle = deps.connect(env);
+          await (deps.warm ?? warmDb)(handle.db);
+          if (kind === "evening") await saveWakeSchedule(handle.db, blobs, now); // tự chữa lịch
+        } catch (e) {
+          console.error("scheduled failed", e);
+        } finally {
+          await handle?.close().catch(() => {});
+        }
+      }
     },
   };
 }

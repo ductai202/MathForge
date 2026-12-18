@@ -1,5 +1,6 @@
 import { isBlank, type AnswerResponse, type ScoreRow, type ScoresView } from "@ttc/core";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import type { Context } from "hono";
 import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
 import { summarize, targetedStudents } from "../assignments/access";
@@ -11,10 +12,20 @@ import type { Db } from "../db/client";
 import { assignmentTargets, assignments, attemptAnswers, attempts, exams, questions, users } from "../db/schema";
 import { parseSheetFormat, sheetResponse } from "../export/respond";
 import { questionSheet, scoresSheet, ymdVn } from "../export/sheets";
+import { saveWakeSchedule } from "../cron";
 import { isObject, isUuid, readJson } from "../util";
 
 export const assignmentRoutes = new Hono<AppEnv>();
 assignmentRoutes.use("*", requireUser({ roles: ["teacher"] }));
+
+/** Làm mới lịch đánh thức DB ở R2; lỗi chỉ ghi log, không làm hỏng request. */
+async function refreshWake(c: Context<AppEnv>): Promise<void> {
+  try {
+    await saveWakeSchedule(c.get("db"), c.get("blobs"), c.get("now")());
+  } catch (e) {
+    console.error("wake schedule refresh failed", e);
+  }
+}
 
 const REVEALS = ["after_submit", "after_due", "never"] as const;
 type RevealT = (typeof REVEALS)[number];
@@ -122,6 +133,7 @@ assignmentRoutes.post("/", async (c) => {
     ]);
     return a!;
   });
+  await refreshWake(c);
   return c.json((await summarize(db, [row]))[0], 201);
 });
 
@@ -172,6 +184,7 @@ assignmentRoutes.patch("/:id", async (c) => {
   if (dueAt && dueAt <= opensAt) return c.json(bad, 400);
   if (reveal === "after_due" && !dueAt) return c.json(bad, 400);
   const [row] = await db.update(assignments).set({ opensAt, dueAt, reveal }).where(eq(assignments.id, a.id)).returning();
+  await refreshWake(c);
   return c.json((await summarize(db, [row!]))[0]);
 });
 
@@ -182,6 +195,7 @@ assignmentRoutes.delete("/:id", async (c) => {
   const [has] = await db.select({ id: attempts.id }).from(attempts).where(eq(attempts.assignmentId, a.id)).limit(1);
   if (has) return c.json({ error: "has_attempts" }, 409);
   await db.delete(assignments).where(eq(assignments.id, a.id));
+  await refreshWake(c);
   return c.body(null, 204);
 });
 

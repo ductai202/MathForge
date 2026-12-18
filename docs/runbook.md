@@ -107,7 +107,10 @@ Làm một lần:
    ```
 8. Gắn tên miền riêng trong Cloudflare (Workers → Settings → Domains).
 
-Cron `*/4 11-15 * * *` (UTC, tức 18h–23h giờ Việt Nam) chạy `select 1` để Neon không ngủ trong giờ học sinh làm bài. Ngoài giờ này DB được phép ngủ.
+Cron `*/4 * * * *` (UTC) chạy khoảng 360 lượt/ngày. Mỗi lượt chỉ đọc 1 object R2 `system/wake-schedule.json` (thao tác lớp B, khoảng 11 nghìn lượt/tháng trên hạn mức 10 triệu), không đọc DB, nên bản thân cron không đánh thức Neon.
+- DB chỉ được ping (`select 1`) trong giờ tối 11–15 UTC (18h–23h giờ Việt Nam), hoặc khi có `opensAt` thoả `opensAt − 10 phút ≤ now ≤ opensAt + 2 phút`.
+- Lịch (tối đa 50 mốc `opensAt` trong 14 ngày tới, không chứa dữ liệu cá nhân) được ghi lại mỗi khi tạo, sửa hoặc xoá bài giao, và tự chữa lại ở mỗi lượt cron buổi tối. Ghi lịch lỗi chỉ ghi log, không làm hỏng request. Object thiếu hoặc JSON hỏng được coi là lịch rỗng.
+- Mỗi lần mở đề ngoài giờ tối tốn thêm khoảng 15 phút compute của Neon.
 
 ## D. Kiểm tra sau khi deploy
 
