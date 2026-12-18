@@ -1,4 +1,4 @@
-import { ApiError } from "./api";
+import { ApiError, tooManyMessage } from "./api";
 
 const MESSAGES: Record<string, string> = {
   class_code_exists: "Mã lớp đã tồn tại",
@@ -15,7 +15,7 @@ const MESSAGES: Record<string, string> = {
 /** Thông báo tiếng Việt cho lỗi API phía giáo viên; không bao giờ lộ mã lỗi thô. */
 export function teacherError(e: unknown): string {
   if (e instanceof ApiError) {
-    const m = MESSAGES[e.code];
+    const m = tooManyMessage(e) ?? MESSAGES[e.code];
     if (m) return m;
     return e.status >= 500 ? "Máy chủ đang gặp sự cố. Thử lại sau ít phút." : "Có lỗi xảy ra. Thử lại sau.";
   }

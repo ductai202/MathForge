@@ -97,3 +97,4 @@ Cron `*/4 11-15 * * *` (UTC, tức 18h–23h giờ Việt Nam) chạy `select 1`
 1. Mở `https://<tên miền>/login` và đăng nhập.
 2. `ttc push` một đề, xem trước có đủ công thức và hình.
 3. Trên dashboard Cloudflare, thời gian CPU trung bình của các request `/api/v1/*` phải dưới 10 ms. Riêng `login` (PBKDF2 100.000 vòng) có thể vượt; nếu vậy ghi lại để cân nhắc gói 5 USD/tháng (spec §11).
+4. Giới hạn tần suất đăng nhập/đăng ký/quên và đổi mật khẩu nằm ở bảng `auth_throttle` (migration 0003, chạy cùng các migration khác khi deploy). Em học sinh báo "thử quá nhiều lần" thì chỉ cần đợi hết thời gian ghi trên màn hình (tối đa 15 phút với đăng nhập, 60 phút với đăng ký/quên mật khẩu); cần mở ngay thì xoá hàng tương ứng trong `auth_throttle` (khoá là SHA-256, nên xoá cả bảng cho nhanh: `DELETE FROM auth_throttle;`).

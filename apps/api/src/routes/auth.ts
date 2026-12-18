@@ -14,6 +14,19 @@ import {
 } from "../auth/session";
 import { findJoinableClass } from "../classes/access";
 import { createStudent, parseOptText, phoneTaken } from "../classes/students";
+import {
+  LIMITS,
+  clearKeys,
+  clientIp,
+  consume,
+  firstBlock,
+  hit,
+  type Limit,
+  loginIdent,
+  maybePurge,
+  throttleKey,
+  tooMany,
+} from "../auth/throttle";
 import { classMembers, users } from "../db/schema";
 import { isObject, readJson } from "../util";
 
@@ -35,6 +48,21 @@ authRoutes.post("/login", async (c) => {
   if (!username || !password) return c.json({ error: "invalid_body" }, 400);
 
   const db = c.get("db");
+  const at = c.get("now")();
+  const idKey = await throttleKey(LIMITS.loginId, loginIdent(username));
+  const ipKey = await throttleKey(LIMITS.loginIp, clientIp(c));
+  // Chặn TRƯỚC khi băm PBKDF2; không phân biệt định danh có tồn tại hay không.
+  const wait = await firstBlock(
+    db,
+    [
+      { key: idKey, limit: LIMITS.loginId },
+      { key: ipKey, limit: LIMITS.loginIp },
+    ],
+    at,
+  );
+  if (wait !== null) return tooMany(c, wait);
+  await maybePurge(db, at);
+
   const phone = normalizePhone(username);
   const where = phone
     ? eq(users.phone, phone)
@@ -45,7 +73,12 @@ authRoutes.post("/login", async (c) => {
   const [u] = await db.select().from(users).where(where).limit(1);
   // Luôn băm một lần dù user không tồn tại, để thời gian phản hồi không lộ thông tin.
   const ok = await verifyPassword(password, u?.passwordHash ?? DUMMY_HASH);
-  if (!u || !ok || u.disabled) return c.json({ error: "invalid_credentials" }, 401);
+  if (!u || !ok || u.disabled) {
+    await hit(db, idKey, LIMITS.loginId, at);
+    await hit(db, ipKey, LIMITS.loginIp, at);
+    return c.json({ error: "invalid_credentials" }, 401);
+  }
+  await clearKeys(db, [idKey]);
 
   if (u.role === "student") {
     const ms = await db
@@ -57,7 +90,7 @@ authRoutes.post("/login", async (c) => {
     }
   }
 
-  const now = c.get("now")();
+  const now = at;
   await db.update(users).set({ lastLoginAt: now }).where(eq(users.id, u.id));
   const token = await createSession(db, u.id, now);
   setCookie(c, SESSION_COOKIE, token, {
@@ -89,10 +122,16 @@ authRoutes.post("/change-password", requireUser({ allowMustChange: true }), asyn
   const me = c.get("user");
   const [u] = await db.select().from(users).where(eq(users.id, me.id)).limit(1);
   if (!u) return c.json({ error: "unauthorized" }, 401);
+  const cpKey = await throttleKey(LIMITS.changePassword, u.id);
   if (!u.mustChangePassword) {
+    const at = c.get("now")();
+    const wait = await firstBlock(db, [{ key: cpKey, limit: LIMITS.changePassword }], at);
+    if (wait !== null) return tooMany(c, wait);
     if (!currentPassword || !(await verifyPassword(currentPassword, u.passwordHash))) {
+      await hit(db, cpKey, LIMITS.changePassword, at);
       return c.json({ error: "invalid_credentials" }, 401);
     }
+    await clearKeys(db, [cpKey]);
   }
   await db
     .update(users)
@@ -105,9 +144,15 @@ authRoutes.post("/change-password", requireUser({ allowMustChange: true }), asyn
 authRoutes.post("/forgot", async (c) => {
   const body = await c.req.json().catch(() => null);
   const phone = body && typeof body.phone === "string" ? normalizePhone(body.phone) : null;
+  const db = c.get("db");
+  const at = c.get("now")();
+  const checks: { key: string; limit: Limit }[] = [{ key: await throttleKey(LIMITS.forgotIp, clientIp(c)), limit: LIMITS.forgotIp }];
+  if (phone) checks.push({ key: await throttleKey(LIMITS.forgotId, phone), limit: LIMITS.forgotId });
+  const wait = await consume(db, checks, at);
+  if (wait !== null) return tooMany(c, wait);
+  await maybePurge(db, at);
   if (phone) {
-    await c
-      .get("db")
+    await db
       .update(users)
       .set({ resetRequestedAt: c.get("now")() })
       .where(and(eq(users.phone, phone), eq(users.role, "student"), ne(users.disabled, true)));
@@ -116,6 +161,10 @@ authRoutes.post("/forgot", async (c) => {
 });
 
 authRoutes.post("/register", async (c) => {
+  const at = c.get("now")();
+  const wait = await consume(c.get("db"), [{ key: await throttleKey(LIMITS.register, clientIp(c)), limit: LIMITS.register }], at);
+  if (wait !== null) return tooMany(c, wait);
+  await maybePurge(c.get("db"), at);
   const body = await readJson(c);
   if (!isObject(body)) return c.json({ error: "invalid_body" }, 400);
   const name = typeof body.name === "string" ? body.name.trim() : "";

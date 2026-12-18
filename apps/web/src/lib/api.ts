@@ -54,6 +54,15 @@ export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
   return parsed as T;
 }
 
+/** Thông báo tiếng Việt khi máy chủ trả 429 `too_many_attempts` (làm tròn lên phút, tối thiểu 1); lỗi khác thì null. */
+export function tooManyMessage(e: unknown): string | null {
+  if (!(e instanceof ApiError) || e.code !== "too_many_attempts") return null;
+  const raw = (e.body as { retryAfterSec?: unknown } | null)?.retryAfterSec;
+  const sec = typeof raw === "number" && Number.isFinite(raw) ? raw : 0;
+  const min = Math.max(1, Math.ceil(sec / 60));
+  return `Bạn thử quá nhiều lần. Vui lòng đợi ${min} phút rồi thử lại.`;
+}
+
 export function errorMessage(e: unknown): string {
   if (e instanceof ApiError) return `Lỗi ${e.status}: ${e.code}`;
   if (e instanceof Error) return e.message;

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
-import { api, ApiError, errorMessage } from "../lib/api";
+import { api, ApiError, errorMessage, tooManyMessage } from "../lib/api";
 import { ME_KEY, type AuthUser } from "../lib/auth";
 
 const INPUT = "h-12 rounded-[10px] border border-border px-3.5 text-[15px] text-ink bg-white box-border";
@@ -35,11 +35,12 @@ export default function Login() {
 
   const err = login.error;
   const errText =
-    err instanceof ApiError && (err.status === 401 || err.code === "invalid_credentials")
+    tooManyMessage(err) ??
+    (err instanceof ApiError && (err.status === 401 || err.code === "invalid_credentials")
       ? "Sai tên đăng nhập hoặc mật khẩu"
       : err
         ? `Không đăng nhập được. ${errorMessage(err)}`
-        : null;
+        : null);
 
   return (
     <div className="min-h-dvh bg-bg sm:flex sm:items-center sm:justify-center sm:p-6">

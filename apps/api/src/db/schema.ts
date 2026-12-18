@@ -273,3 +273,10 @@ export const attemptAnswers = pgTable(
   },
   (t) => [primaryKey({ columns: [t.attemptId, t.questionNumber] })],
 );
+
+/** Bộ đếm giới hạn tần suất (đăng nhập, đăng ký, quên/đổi mật khẩu). Khoá chỉ chứa băm SHA-256, không có số điện thoại thô. */
+export const authThrottle = pgTable("auth_throttle", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull(),
+  windowStart: ts("window_start").notNull(),
+});

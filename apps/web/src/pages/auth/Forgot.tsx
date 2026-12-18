@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { api, errorMessage } from "../../lib/api";
+import { api, errorMessage, tooManyMessage } from "../../lib/api";
 import { useZaloUrl } from "../../lib/auth";
 import { BackLink, MobileFrame, PRIMARY } from "../../components/student/Frame";
 
@@ -48,7 +48,7 @@ export default function Forgot() {
         )}
         {send.error && (
           <div role="alert" className="bg-bad-bg text-bad rounded-lg px-3 py-2.5 text-[13px]">
-            Không gửi được yêu cầu. {errorMessage(send.error)}
+            {tooManyMessage(send.error) ?? `Không gửi được yêu cầu. ${errorMessage(send.error)}`}
           </div>
         )}
         <button type="submit" disabled={send.isPending} className={PRIMARY}>
