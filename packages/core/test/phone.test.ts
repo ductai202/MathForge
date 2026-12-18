@@ -9,6 +9,10 @@ describe("phone", () => {
     expect(normalizePhone(s)).toBeNull();
   });
   it("formats", () => expect(formatPhone("0912345678")).toBe("0912 345 678"));
+  it("format leaves non-0xxxxxxxxx strings alone", () => {
+    expect(formatPhone("1234567890")).toBe("1234567890");
+    expect(formatPhone("12345")).toBe("12345");
+  });
   it("masks", () => expect(maskPhone("0987654321")).toBe("0987 xxx 321"));
   it("mask leaves odd strings", () => expect(maskPhone("12345")).toBe("12345"));
 });

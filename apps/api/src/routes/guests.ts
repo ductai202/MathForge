@@ -1,5 +1,5 @@
 /** Danh sách khách của giáo viên: tìm kiếm, lọc theo link/trạng thái, đánh dấu đã gọi. SĐT chỉ trả cho giáo viên sở hữu. */
-import { formatPhone, type GuestListView, type GuestRow, type GuestStatus } from "@ttc/core";
+import { formatPhone, normalizePhone, type GuestListView, type GuestRow, type GuestStatus } from "@ttc/core";
 import { and, desc, eq, ilike, like, sql, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
@@ -12,6 +12,7 @@ guestRoutes.use("*", requireUser({ roles: ["teacher"] }));
 
 const STATUSES: GuestStatus[] = ["new", "wants_callback", "called_enrolled", "called_pending"];
 const isStatus = (s: unknown): s is GuestStatus => typeof s === "string" && (STATUSES as string[]).includes(s);
+const SETTABLE: GuestStatus[] = ["called_enrolled", "called_pending"];
 const PAGE_SIZE = 50;
 const esc = (s: string) => s.replace(/[\\%_]/g, (m) => `\\${m}`);
 
@@ -75,7 +76,9 @@ guestRoutes.get("/", async (c) => {
     if (!l) return c.json({ error: "not_found" }, 404);
   }
   const q = (c.req.query("q") ?? "").trim().slice(0, 80);
-  const digits = q.replace(/\D/g, "");
+  const rawDigits = q.replace(/\D/g, "");
+  // "+84 987 …" / "84987…" tìm được SĐT lưu dạng 0987…; "84…" ngắn không kèm "+" vẫn là chuỗi con thường.
+  const digits = normalizePhone(q) ?? (/^\+\s*84/.test(q) ? `0${rawDigits.slice(2)}` : rawDigits);
   const pageNum = Number.parseInt(c.req.query("page") ?? "1", 10);
   const page = Number.isFinite(pageNum) && pageNum >= 1 ? Math.min(pageNum, 100_000) : 1;
   // Khách bỏ dở quá deadline + 30 giây: chốt trước để cột điểm không trống.
@@ -125,11 +128,11 @@ guestRoutes.patch("/:id", async (c) => {
   const me = c.get("user").id;
   const id = c.req.param("id");
   const body = await readJson(c);
-  if (!isObject(body) || !isStatus(body.status)) return c.json({ error: "invalid_body" }, 400);
+  if (!isObject(body) || !isStatus(body.status) || !SETTABLE.includes(body.status)) {
+    return c.json({ error: "invalid_body" }, 400);
+  }
   if (!isUuid(id)) return c.json({ error: "not_found" }, 404);
-  const status = body.status;
-  const set: Partial<typeof guests.$inferInsert> = { status };
-  if (status === "called_enrolled" || status === "called_pending") set.contactedAt = c.get("now")();
+  const set: Partial<typeof guests.$inferInsert> = { status: body.status, contactedAt: c.get("now")() };
   const [u] = await db
     .update(guests)
     .set(set)

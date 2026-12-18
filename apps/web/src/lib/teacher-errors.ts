@@ -28,9 +28,4 @@ export function formatAvg10(n: number | null | undefined): string {
   return n == null ? "—" : n.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
-/** 0912345678 -> "0912 345 678"; chuỗi lạ giữ nguyên. */
-export function formatPhone(p: string): string {
-  return /^0\d{9}$/.test(p) ? `${p.slice(0, 4)} ${p.slice(4, 7)} ${p.slice(7)}` : p;
-}
-
-export { maskPhone } from "@ttc/core";
+export { formatPhone, maskPhone } from "@ttc/core";

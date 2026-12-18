@@ -57,8 +57,10 @@ describe("POST /public/k/:code/callback", () => {
     const g = await startGuest(l.code, { phone: "0912345678" });
     expect((await cb(l.code, { body: { phone: "0999 999 999" } })).status).toBe(204);
     expect((await row(g.phone)).status).toBe("new");
+    expect((await row(g.phone)).callbackRequestedAt).toBeNull();
     expect((await cb(l.code, { body: {} })).status).toBe(204);
     expect((await row(g.phone)).status).toBe("new");
+    expect((await row(g.phone)).callbackRequestedAt).toBeNull();
     expect((await cb(l.code, { body: { phone: "0912 345 678" } })).status).toBe(204);
     expect((await row(g.phone)).status).toBe("wants_callback");
   });
@@ -134,6 +136,20 @@ describe("teacher guests list", () => {
     expect((await j(pct)).rows).toHaveLength(0);
   });
 
+  it("phone search tolerates +84 / 84 prefixes", async () => {
+    for (const q of ["+84 987 654 321", "84987654321", "+84987654", "+84 987"]) {
+      expect((await j(await list(`?q=${encodeURIComponent(q)}`))).rows.map((x: any) => x.name), q).toEqual(["Trần Gia Bảo"]);
+    }
+  });
+
+  it("LIKE wildcards in q are literal (q=% and q=_ match nothing)", async () => {
+    for (const q of ["%", "_", "\\", "%%%", "___"]) {
+      const r = await list(`?q=${encodeURIComponent(q)}`);
+      expect(r.status, q).toBe(200);
+      expect((await j(r)).rows, q).toHaveLength(0);
+    }
+  });
+
   it("link filter; foreign or malformed link -> 404", async () => {
     const v = await j(await list(`?link=${A1.id}`));
     expect(v.rows).toHaveLength(2);
@@ -164,7 +180,11 @@ describe("teacher guests list", () => {
     expect(body).toMatchObject({ id: g.id, status: "called_pending", phone: g.phone });
     expect((await h.db.select().from(guests).where(eq(guests.id, g.id)))[0]!.contactedAt).not.toBeNull();
     expect((await h.req("PATCH", `/teacher/guests/${g.id}`, { cookie: U.cookie, body: { status: "foo" } })).status).toBe(400);
-    expect((await h.req("PATCH", `/teacher/guests/00000000-0000-4000-8000-000000000000`, { cookie: U.cookie, body: { status: "new" } })).status).toBe(404);
+    for (const st of ["new", "wants_callback"]) {
+      expect((await h.req("PATCH", `/teacher/guests/${g.id}`, { cookie: U.cookie, body: { status: st } })).status, st).toBe(400);
+    }
+    expect((await h.db.select().from(guests).where(eq(guests.id, g.id)))[0]!.status).toBe("called_pending");
+    expect((await h.req("PATCH", `/teacher/guests/00000000-0000-4000-8000-000000000000`, { cookie: U.cookie, body: { status: "called_pending" } })).status).toBe(404);
     expect((await h.req("PATCH", `/teacher/guests/${g.id}`, { body: { status: "new" } })).status).toBe(401);
   });
 
@@ -226,9 +246,13 @@ describe("overview guest stats", () => {
     await mk("b", 3, "wants_callback");
     await mk("c", 10);
     await mk("d", 2, "called_enrolled");
+    const open2 = await seedGuestLink(h.db, V.id, { examId: ex });
+    const open3 = await seedGuestLink(h.db, V.id, { examId: ex });
     const o = await j(await h.req("GET", "/teacher/overview", { cookie: V.cookie }));
     expect(o.guests).toEqual({ new7d: 3, uncontacted: 3 });
-    expect(o.openGuestLinks).toHaveLength(1);
-    expect(o.openGuestLinks[0].id).toBe(open.id);
+    expect(o.openGuestLinks).toHaveLength(2);
+    const ids = o.openGuestLinks.map((x: any) => x.id);
+    expect(ids).not.toContain(locked.id);
+    expect([open.id, open2.id, open3.id]).toEqual(expect.arrayContaining(ids));
   });
 });

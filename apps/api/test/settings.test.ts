@@ -1,7 +1,7 @@
 import { DEFAULT_CTA } from "@ttc/core";
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import { classMembers, users } from "../src/db/schema";
+import { assets, classMembers, users } from "../src/db/schema";
 import { createHarness, fakePng, makeBundle, type Harness } from "./harness";
 import { j, seedClass, seedGuestLink } from "./helpers";
 
@@ -41,11 +41,13 @@ describe("teacher settings", () => {
     const res = await put(A.cookie, input({ cta: { title: "", body: "", zaloUrl: "zalo.me/0900000001", facebookUrl: "" } }));
     expect(res.status).toBe(200);
     expect((await j(res)).cta.zaloUrl).toBe("https://zalo.me/0900000001");
-    for (const bad of ["javascript:alert(1)", "ftp://x.com/a", "data:text/html,x", "http://", "not a url"]) {
+    for (const bad of ["javascript:alert(1)", "ftp://x.com/a", "data:text/html,x", "http://", "not a url", "//evil.com", "https:/x", "https:///x", "\\\\evil.com", "https://u:p@x.com"]) {
       const r = await put(A.cookie, input({ cta: { title: "", body: "", zaloUrl: "", facebookUrl: bad } }));
       expect(r.status, bad).toBe(400);
       expect((await j(r)).error).toBe("invalid_url");
     }
+    const canon = await put(A.cookie, input({ cta: { title: "", body: "", zaloUrl: "HTTPS://Zalo.me/A b".replace(" ", "%20"), facebookUrl: "facebook.com" } }));
+    expect((await j(canon)).cta).toMatchObject({ zaloUrl: "https://zalo.me/A%20b", facebookUrl: "https://facebook.com/" });
     // empty clears back to config fallback
     await put(A.cookie, input());
     expect((await get(A.cookie)).cta.zaloUrl).toBe(ZALO);
@@ -62,6 +64,20 @@ describe("teacher settings", () => {
     expect((await put(A.cookie, input({ cta: cta({ title: "x".repeat(120), body: "y".repeat(500) }) }))).status).toBe(200);
   });
 
+  it("strips control characters from displayName, title and body", async () => {
+    const r = await put(
+      A.cookie,
+      input({ displayName: "Thầy\u0000 Ctrl\u007f", cta: { title: "Ti\u0001êu\n đề", body: "Nội\u001f dung", zaloUrl: "", facebookUrl: "" } }),
+    );
+    expect(r.status).toBe(200);
+    const v = await j(r);
+    expect(v.displayName).toBe("Thầy Ctrl");
+    expect(v.cta.title).toBe("Tiêu đề");
+    expect(v.cta.body).toBe("Nội dung");
+    expect((await put(A.cookie, input({ displayName: "\u0000\u0001" }))).status).toBe(400);
+    await put(A.cookie, input());
+  });
+
   it("displayName flows into /auth/me", async () => {
     await put(A.cookie, input({ displayName: "  Thầy Long TTC " }));
     const me = await j(await h.req("GET", "/auth/me", { cookie: A.cookie }));
@@ -75,12 +91,13 @@ describe("teacher settings", () => {
     expect((await j(r)).logoUrl).toBe(`/api/v1/assets/${png.body.id}`);
     // omitted -> kept
     expect((await j(await put(A.cookie, input()))).logoUrl).toBe(`/api/v1/assets/${png.body.id}`);
-    const pdf = await h.upload({ cookie: A.cookie }, new TextEncoder().encode("%PDF-1.4 hello"), "application/pdf");
-    if (pdf.res.status === 200 || pdf.res.status === 201) {
-      const bad = await put(A.cookie, input({ logoAssetId: pdf.body.id }));
-      expect(bad.status).toBe(400);
-      expect((await j(bad)).error).toBe("invalid_logo");
-    }
+    const [pdf] = await h.db
+      .insert(assets)
+      .values({ sha256: "pdf-fixture-sha", r2Key: "pdf-fixture", mime: "application/pdf", bytes: 14, createdBy: A.id })
+      .returning({ id: assets.id });
+    const bad = await put(A.cookie, input({ logoAssetId: pdf!.id }));
+    expect(bad.status).toBe(400);
+    expect((await j(bad)).error).toBe("invalid_logo");
     const missing = await put(A.cookie, input({ logoAssetId: "00000000-0000-4000-8000-000000000000" }));
     expect((await j(missing)).error).toBe("invalid_logo");
     expect((await put(A.cookie, input({ logoAssetId: "zzz" }))).status).toBe(400);
@@ -101,6 +118,18 @@ describe("teacher settings", () => {
     const pub = await j(await h.req("GET", `/public/k/${code}`));
     expect(pub.link.cta.title).toBe("Tiêu đề mới");
     expect((await j(await h.req("GET", "/public/config"))).zaloUrl).toBe("https://zalo.me/new");
+  });
+
+  it("changed displayName flows into guest consent text; public state exposes only allowed CTA fields", async () => {
+    const imp = await j(await h.req("POST", "/exams/import", { cookie: A.cookie, body: makeBundle("st-2") }));
+    await h.req("POST", `/exams/${imp.examId}/publish?force=true`, { cookie: A.cookie });
+    const { code } = await seedGuestLink(h.db, A.id, { examId: imp.examId, durationMinutes: 90 });
+    await put(A.cookie, input({ displayName: "Thầy Mới Đổi" }));
+    const pub = await j(await h.req("GET", `/public/k/${code}`));
+    expect(pub.link.teacherName).toBe("Thầy Mới Đổi");
+    expect(pub.link.consentText).toBe("Thông tin chỉ dùng để thầy Mới Đổi liên hệ tư vấn.");
+    expect(Object.keys(pub.link.cta).sort()).toEqual(["body", "facebookUrl", "title", "zaloUrl"]);
+    await put(A.cookie, input());
   });
 
   it("autoApprove makes self registration and join active", async () => {

@@ -11,7 +11,7 @@ settingsRoutes.use("*", requireUser({ roles: ["teacher"] }));
 
 const LOGO_MIMES = ["image/png", "image/jpeg", "image/webp"];
 const bad = { error: "invalid_body" } as const;
-const clean = (s: string) => s.normalize("NFC").trim();
+const clean = (s: string) => s.replace(/[\u0000-\u001f\u007f]/g, "").normalize("NFC").trim();
 
 async function build(c: import("hono").Context<AppEnv>): Promise<TeacherSettings> {
   const db = c.get("db");

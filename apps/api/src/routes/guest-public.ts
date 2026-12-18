@@ -34,7 +34,7 @@ export const guestPublicRoutes = new Hono<AppEnv>();
  * Bước chung của mọi route `/public/k/:code*`: 429 nếu IP đang bị chặn vì dò mã, 404 (và cộng `guestMiss`)
  * nếu mã không tồn tại, rồi chốt lượt quá giờ của link. Trả `Response` khi phải dừng.
  */
-export async function resolveLink(c: Context<AppEnv>): Promise<LinkContext | Response> {
+export async function resolveLink(c: Context<AppEnv>, opts: { finalize?: boolean } = {}): Promise<LinkContext | Response> {
   const db = c.get("db");
   const now = c.get("now")();
   const missKey = await throttleKey(LIMITS.guestMiss, clientIp(c));
@@ -45,7 +45,7 @@ export async function resolveLink(c: Context<AppEnv>): Promise<LinkContext | Res
     await hit(db, missKey, LIMITS.guestMiss, now);
     return c.json({ error: "link_not_found" }, 404);
   }
-  await finalizeExpired(db, { assignmentId: ctx.link.assignmentId }, now);
+  if (opts.finalize !== false) await finalizeExpired(db, { assignmentId: ctx.link.assignmentId }, now);
   return ctx;
 }
 
@@ -109,13 +109,15 @@ guestPublicRoutes.get("/:code", async (c) => {
 });
 
 const CONTROL = /[\u0000-\u001f\u007f]/;
+/** C1, zero-width, bidi override/isolate, BOM: vô hình, dùng để giả mạo tên trong danh sách của giáo viên. */
+const INVISIBLE = /[\u0080-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
 const SRC_RE = /^[A-Za-z0-9._-]{1,64}$/;
 
 /** Chuỗi sau NFC + trim; `undefined` nếu sai kiểu, độ dài, hoặc có ký tự điều khiển. */
 function cleanText(v: unknown, min: number, max: number): string | undefined {
   if (typeof v !== "string") return undefined;
   if (v.length > max * 4) return undefined; // chặn sớm chuỗi khổng lồ trước khi normalize
-  const s = v.normalize("NFC").trim();
+  const s = v.normalize("NFC").replace(INVISIBLE, "").trim();
   const len = [...s].length;
   if (len < min || len > max || CONTROL.test(s)) return undefined;
   return s;
@@ -160,7 +162,8 @@ async function existingOutcome(db: Db, g: GuestRow, assignmentId: string): Promi
 }
 
 guestPublicRoutes.post("/:code/start", async (c) => {
-  const ctx = await resolveLink(c);
+  // Thứ tự: chặn dò mã -> tìm link -> tính lượt guestStart -> mới chốt lượt quá giờ (flood không tốn DB).
+  const ctx = await resolveLink(c, { finalize: false });
   if (ctx instanceof Response) return ctx;
   const db = c.get("db");
   const now = c.get("now")();
@@ -170,6 +173,7 @@ guestPublicRoutes.post("/:code/start", async (c) => {
   const startKey = await throttleKey(LIMITS.guestStart, clientIp(c));
   const wait = await consume(db, [{ key: startKey, limit: LIMITS.guestStart }], now);
   if (wait !== null) return tooMany(c, wait);
+  await finalizeExpired(db, { assignmentId: link.assignmentId }, now);
 
   const input = parseStart(await readJson(c));
   if (!input) return c.json({ error: "invalid_body" }, 400);

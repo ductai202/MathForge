@@ -40,7 +40,10 @@ export function normalizeUrl(s: string): string | null | "invalid" {
   const t = s.trim();
   if (!t) return null;
   if (t.length > 500 || /[\u0000-\u001f\u007f\s]/.test(t)) return "invalid";
-  const withScheme = HAS_SCHEME.test(t) && !HOST_PORT.test(t) ? t : `https://${t}`;
+  if (/^[\\/]/.test(t)) return "invalid"; // "//evil.com", "\\evil.com"
+  const hasScheme = HAS_SCHEME.test(t) && !HOST_PORT.test(t);
+  if (hasScheme && !/^https?:\/\/[^/\\]/i.test(t)) return "invalid"; // "https:/x", "https:///x"
+  const withScheme = hasScheme ? t : `https://${t}`;
   let u: URL;
   try {
     u = new URL(withScheme);
@@ -49,7 +52,7 @@ export function normalizeUrl(s: string): string | null | "invalid" {
   }
   if (u.protocol !== "https:" && u.protocol !== "http:") return "invalid";
   if (!u.hostname || u.username || u.password) return "invalid";
-  return withScheme;
+  return u.href;
 }
 
 /** Link Zalo chung của site: `zaloUrl` của giáo viên tạo sớm nhất có đặt, không thì cấu hình máy chủ. */

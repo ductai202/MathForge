@@ -1,10 +1,11 @@
 import type { GuestLevel, GuestStatus, GuestTagVerdict, ResultView } from "./api-types";
 
 export function guestLevel(score: number, maxScore: number): GuestLevel {
-  const p = maxScore > 0 ? (score / maxScore) * 100 : 0;
-  if (p >= 80) return "Giỏi";
-  if (p >= 60) return "Khá";
-  if (p >= 40) return "Trung bình";
+  if (!(maxScore > 0)) return "Cần cố gắng";
+  const s100 = score * 100; // so sánh tích, tránh sai số của phép chia
+  if (s100 >= 80 * maxScore) return "Giỏi";
+  if (s100 >= 60 * maxScore) return "Khá";
+  if (s100 >= 40 * maxScore) return "Trung bình";
   return "Cần cố gắng";
 }
 

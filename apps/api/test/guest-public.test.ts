@@ -302,6 +302,37 @@ describe("POST /public/k/:code/start", () => {
     expect((await start(l.code, BAO)).status).toBe(200);
   });
 
+  it("rate-limited start is rejected before any expired-attempt finalisation", async () => {
+    const l = await link({ durationMinutes: 10 });
+    const g = await start(l.code, { ...BAO, phone: "0911222333" });
+    expect(g.status).toBe(201);
+    const { attemptId } = await j(g);
+    const ip = { "cf-connecting-ip": "203.0.113.88" };
+    for (let i = 0; i < LIMITS.guestStart.max; i++) await start(l.code, { ...BAO, phone: "0911222333" }, { headers: ip });
+    const saved = h.clock.now;
+    h.clock.now = new Date(saved.getTime() + 40 * 60_000);
+    try {
+      expect((await start(l.code, BAO, { headers: ip })).status).toBe(429);
+      expect((await attemptRow(attemptId)).status).toBe("in_progress");
+      expect((await state(l.code)).status).toBe(200); // lời gọi khác chốt lượt quá giờ
+      expect((await attemptRow(attemptId)).status).toBe("submitted");
+    } finally {
+      h.clock.now = saved;
+    }
+  });
+
+  it("strips invisible / bidi characters from names; too short afterwards -> 400", async () => {
+    const l = await link();
+    const r = await start(l.code, { ...BAO, phone: "0911000001", name: "\u202eTrần\u200b Gia\u0085 Bảo\ufeff\u2066" });
+    expect(r.status).toBe(201);
+    const [g] = await h.db.select().from(guests).where(and(eq(guests.linkId, l.id)));
+    expect(g!.name).toBe("Trần Gia Bảo");
+    for (const name of ["\u200b\u200b\u200bA", "\u202e\u202eA\u2069", "A\u009f"]) {
+      const bad = await start(l.code, { ...BAO, phone: "0911000002", name });
+      expect(bad.status, JSON.stringify(name)).toBe(400);
+    }
+  });
+
   it("start on unknown code -> 404 link_not_found", async () => {
     const r = await start("nope-nope-1", BAO);
     expect(r.status).toBe(404);
