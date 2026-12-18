@@ -45,7 +45,10 @@ export default function Register() {
           password,
         },
       }),
-    onSuccess: () => navigate("/pending", { replace: true, state: { className: lookup.state === "ok" ? lookup.info.name : undefined } }),
+    onSuccess: (r) =>
+      r.status === "active"
+        ? navigate("/login", { replace: true, state: { notice: "Đã vào lớp. Đăng nhập để bắt đầu." } })
+        : navigate("/pending", { replace: true, state: { className: lookup.state === "ok" ? lookup.info.name : undefined } }),
   });
 
   const submit = (e: FormEvent) => {

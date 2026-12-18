@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { api, ApiError, errorMessage, tooManyMessage } from "../lib/api";
 import { ME_KEY, type AuthUser } from "../lib/auth";
 
@@ -8,6 +8,7 @@ const INPUT = "h-12 rounded-[10px] border border-border px-3.5 text-[15px] text-
 
 export default function Login() {
   const navigate = useNavigate();
+  const notice = (useLocation().state as { notice?: unknown } | null)?.notice;
   const qc = useQueryClient();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -50,6 +51,12 @@ export default function Login() {
           <h1 className="m-0 text-2xl font-extrabold text-navy">Đăng nhập</h1>
           <span className="text-sm text-muted text-center">Dành cho học sinh và giáo viên Toán Thực Chiến</span>
         </div>
+
+        {typeof notice === "string" && (
+          <div role="status" className="bg-ok-bg text-ok rounded-lg px-3 py-2.5 text-[13px] text-center">
+            {notice}
+          </div>
+        )}
 
         <form onSubmit={submit} className="flex flex-col gap-3.5" noValidate>
           <div className="flex flex-col gap-1.5">

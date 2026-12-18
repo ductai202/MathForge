@@ -45,6 +45,21 @@ describe("Login routing", () => {
 });
 
 describe("Register", () => {
+  it("goes to login with a notice when auto-approved", async () => {
+    mockApi({
+      "GET /public/classes/HSA-K25": { json: { name: "Luyện thi HSA K25", teacherName: "Thầy Long" } },
+      "POST /auth/register": { status: 201, json: { status: "active" } },
+    });
+    const { router } = renderRoute("/register");
+    type("Mã lớp", "hsa-k25");
+    type("Họ và tên", "Nguyễn Minh Anh");
+    type("Số điện thoại (dùng để đăng nhập)", "0912 345 678");
+    type("Mật khẩu", "abcdefgh");
+    fireEvent.click(screen.getByRole("button", { name: "Gửi yêu cầu vào lớp" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+    expect(await screen.findByText("Đã vào lớp. Đăng nhập để bắt đầu.")).toBeInTheDocument();
+  });
+
   it("looks up the class on blur and submits to Pending", async () => {
     const api = mockApi({
       "GET /public/classes/HSA-K25": { json: { name: "Luyện thi HSA K25", teacherName: "Thầy Long" } },

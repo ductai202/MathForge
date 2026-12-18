@@ -41,10 +41,12 @@ const ITEM = "block no-underline rounded-lg px-3 py-[9px] text-sm min-h-11 box-b
 export function TeacherSidebar({
   active,
   userName,
+  logoUrl,
   onLogout,
 }: {
   active: SidebarKey;
   userName?: string;
+  logoUrl?: string | null;
   onLogout: () => void;
 }) {
   return (
@@ -53,7 +55,7 @@ export function TeacherSidebar({
       className="w-full min-h-[600px] box-border bg-navy text-white px-3.5 py-5 flex flex-col gap-0.5"
     >
       <Link to="/teacher" className="flex items-center gap-2.5 px-2 pb-[18px] no-underline text-white hover:text-white">
-        <img src="/logo-ttc.png" alt="" className="w-9 h-9 object-contain bg-white rounded-lg" />
+        <img src={logoUrl || "/logo-ttc.png"} alt="" className="w-9 h-9 object-contain bg-white rounded-lg" />
         <span className="flex flex-col">
           <span className="text-sm font-bold">Toán Thực Chiến</span>
           <span className="text-[11px] text-side-sub">{userName ? `${userName} · Giáo viên` : "Giáo viên"}</span>

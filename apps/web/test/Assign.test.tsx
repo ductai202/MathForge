@@ -10,7 +10,7 @@ const classes = [
   { id: "c1", name: "Lớp HSA K25", code: "HSA-K25", selfRegister: true, archivedAt: null, studentCount: 38, pendingCount: 0, openAssignments: 0, avg10: null },
 ];
 
-function setup() {
+function setup(extra: Parameters<typeof mockApi>[0] = {}) {
   return mockApi({
     "GET /auth/me": { json: { user: teacher } },
     "GET /exams": { json: { items: exams } },
@@ -22,6 +22,7 @@ function setup() {
         : { json: [{ userId: "s8", name: "Hà Trong Lớp", username: "TTC-0008", classNames: ["Lớp HSA K25"] }] },
     "POST /assignments": { status: 201, json: { id: "a1" } },
     "GET /assignments": { json: [] },
+    ...extra,
   });
 }
 
@@ -35,6 +36,19 @@ async function addStudent() {
 }
 
 describe("Teacher Assign", () => {
+  it("applies saved defaults (no shuffle, reveal after due)", async () => {
+    setup({
+      "GET /teacher/settings": {
+        json: { displayName: "T", username: "t", logoUrl: null, cta: { title: "", body: "", zaloUrl: null, facebookUrl: null }, defaults: { shuffle: false, revealAfterDue: true, autoApprove: false } },
+      },
+    });
+    renderRoute("/teacher/assign?exam=e1");
+    await waitFor(() => expect(screen.getByLabelText("Trộn thứ tự câu")).not.toBeChecked());
+    expect(screen.getByLabelText("Trộn phương án A–D")).not.toBeChecked();
+    fireEvent.change(screen.getByLabelText("Hạn nộp"), { target: { value: "2030-01-01T10:00" } });
+    expect(screen.getByLabelText(/Sau hạn nộp/)).toBeChecked();
+  });
+
   it("lists only published exams and preselects ?exam", async () => {
     setup();
     renderRoute("/teacher/assign?exam=e1");

@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import type { AssignmentMode, AssignmentSummary, ClassSummary, Reveal } from "@ttc/core";
 import { ErrorBox } from "../../components/teacher/ErrorBox";
 import { api } from "../../lib/api";
+import { useTeacherSettings } from "./Settings";
 import { formatDayMonthHm } from "../../lib/format";
 import { teacherError } from "../../lib/teacher-errors";
 import type { ExamDetail, ExamListItem } from "../../lib/types";
@@ -34,9 +35,14 @@ export default function Assign() {
   const [opensAt, setOpensAt] = useState(() => localInput(new Date()));
   const [dueAt, setDueAt] = useState("");
   const [maxAttempts, setMaxAttempts] = useState("1");
-  const [shuffleQuestions, setShuffleQuestions] = useState(true);
-  const [shuffleChoices, setShuffleChoices] = useState(true);
-  const [reveal, setReveal] = useState<Reveal>("after_submit");
+  // Mặc định lấy từ Cài đặt; người dùng đã chạm vào ô nào thì giữ lựa chọn của họ.
+  const defaults = useTeacherSettings().data?.defaults;
+  const [shuffleQuestionsTouched, setShuffleQuestions] = useState<boolean | null>(null);
+  const [shuffleChoicesTouched, setShuffleChoices] = useState<boolean | null>(null);
+  const [revealTouched, setReveal] = useState<Reveal | null>(null);
+  const shuffleQuestions = shuffleQuestionsTouched ?? defaults?.shuffle ?? true;
+  const shuffleChoices = shuffleChoicesTouched ?? defaults?.shuffle ?? true;
+  const reveal: Reveal = revealTouched ?? (defaults?.revealAfterDue ? "after_due" : "after_submit");
 
   const exams = useQuery({ queryKey: ["exams"], queryFn: () => api<{ items: ExamListItem[] }>("/exams") });
   const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<ClassSummary[]>("/classes") });
