@@ -27,6 +27,36 @@ describe("mapRosterRows", () => {
     expect(out).toEqual({ rows: [{ name: "", phone: "0912000001" }] });
   });
 
+  it("restores the leading 0 after stripping spaces, dots and dashes", () => {
+    const out = mapRosterRows([["Họ tên", "SĐT"], ["A", "912 345 678"], ["B", "912.345.679"], ["C", "912-345-670"], ["D", "0912 345 671"]]);
+    expect(out).toEqual({
+      rows: [
+        { name: "A", phone: "0912345678" },
+        { name: "B", phone: "0912345679" },
+        { name: "C", phone: "0912345670" },
+        { name: "D", phone: "0912 345 671" },
+      ],
+    });
+  });
+
+  it("normalizes NFD names, schools and classes to NFC (and still finds NFD headers)", () => {
+    const nfd = (s: string) => s.normalize("NFD");
+    const out = mapRosterRows([[nfd("Họ tên"), nfd("Trường"), nfd("Lớp")], [nfd("Nguyễn Thị Hồng"), nfd("THPT Việt Đức"), nfd("12 Toán")]]);
+    expect(out).toEqual({ rows: [{ name: "Nguyễn Thị Hồng", school: "THPT Việt Đức", grade: "12 Toán" }] });
+    if ("rows" in out) expect(out.rows[0]!.name).toBe("Nguyễn Thị Hồng".normalize("NFC"));
+  });
+
+  it("cuts school and class to the server limits and reports which cells were cut", () => {
+    const out = mapRosterRows([["Họ tên", "Trường", "Lớp"], ["A", "T".repeat(120), "12"], ["B", "THPT", "L".repeat(25)]]);
+    expect(out).toEqual({
+      rows: [
+        { name: "A", school: "T".repeat(100), grade: "12" },
+        { name: "B", school: "THPT", grade: "L".repeat(20) },
+      ],
+      cut: { 0: { school: true }, 1: { grade: true } },
+    });
+  });
+
   it("errors without a name column", () => {
     expect(mapRosterRows([["Tên trường", "SĐT"], ["A", "0912345678"]])).toEqual({ error: "Không thấy cột Họ tên" });
   });

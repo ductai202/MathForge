@@ -108,7 +108,7 @@ export function readXlsxRows(b: Uint8Array): string[][] {
       const t = c.getAttribute("t") ?? "n";
       const v = childrenNamed(c, "v")[0]?.textContent ?? "";
       let text: string;
-      if (t === "s") text = shared[Number(v)] ?? "";
+      if (t === "s") text = v.trim() === "" ? "" : (shared[Number(v)] ?? "");
       else if (t === "inlineStr") text = childrenNamed(c, "is")[0] ? richText(childrenNamed(c, "is")[0]!) : "";
       else if (t === "n") text = numberText(v);
       else if (t === "b") text = v === "1" ? "TRUE" : v === "0" ? "FALSE" : v;

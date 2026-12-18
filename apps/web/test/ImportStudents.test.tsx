@@ -16,13 +16,17 @@ const detail = (members: ClassMember[] = [mem()]): ClassDetail => ({
   pending: [],
 });
 
-/** Kiểm tra giả: SĐT 0912345678 đã trong lớp, thiếu tên là lỗi, còn lại hợp lệ. */
+/** Kiểm tra giả: SĐT 0912345678 đã trong lớp, 0912999000 thuộc TTC-0042, thiếu tên/trùng SĐT là lỗi, còn lại hợp lệ. */
 function fakeCheck(req: MockReq) {
   const rows = (req.body as { rows: RosterRow[] }).rows;
+  const seen = new Map<string, number>();
   const out: RosterCheck[] = rows.map((r, index) => {
     const phone = r.phone ? r.phone.replace(/\s/g, "") : null;
     if (!r.name.trim()) return { index, status: "error", phone, error: "missing_name" };
+    if (phone && seen.has(phone)) return { index, status: "error", phone, error: "duplicate_in_file", dupOf: seen.get(phone)! };
+    if (phone) seen.set(phone, index);
     if (phone === "0912345678") return { index, status: "already_member", phone, username: "TTC-0001" };
+    if (phone === "0912999000") return { index, status: "error", phone, error: "phone_exists", username: "TTC-0042" };
     return { index, status: "ok", phone };
   });
   return { json: out };
@@ -207,5 +211,73 @@ describe("ImportStudentsDialog", () => {
     api.set("POST /classes/c1/students/import-check", { status: 400, json: { error: "too_many_rows" } });
     pick(screen.getByRole("dialog"), "Họ tên\r\nA\r\n", "lop.csv");
     expect(await screen.findByText("Tối đa 300 học sinh mỗi lần")).toBeInTheDocument();
+  });
+
+  it("shows duplicate, existing-phone and cut-cell messages in the preview", async () => {
+    setup();
+    const d = await openDialog();
+    pick(d, `Họ tên,SĐT,Trường\r\nAn,0912000001,THPT\r\nBình,0912 000 001,\r\nCúc,0912999000,\r\nDung,,${"T".repeat(120)}\r\n`, "lop.csv");
+    expect(await within(d).findByText("Trùng SĐT với dòng 1")).toBeInTheDocument();
+    expect(within(d).getByText("SĐT đã có tài khoản (TTC-0042)")).toBeInTheDocument();
+    expect(within(d).getByText("2 hợp lệ · 2 lỗi · 0 đã trong lớp")).toBeInTheDocument();
+    expect(within(d).getAllByText("(đã cắt bớt)")).toHaveLength(1);
+  });
+
+  it("warns again on close when more accounts were created after the last download", async () => {
+    let calls = 0;
+    setup(() => (++calls === 2 ? Promise.reject(new TypeError("Failed to fetch")) : undefined));
+    const d = await openDialog();
+    pick(d, CSV3, "lop.csv");
+    fireEvent.click(await within(d).findByRole("button", { name: "Tạo 2 tài khoản" }));
+    await within(d).findByRole("button", { name: "Thử lại các dòng lỗi" });
+    fireEvent.click(within(d).getByRole("button", { name: "Tải danh sách tài khoản (Excel)" }));
+    fireEvent.click(within(d).getByRole("button", { name: "Thử lại các dòng lỗi" }));
+    expect(await within(d).findByText("TTC-0004")).toBeInTheDocument();
+    fireEvent.click(within(d).getByRole("button", { name: "Đóng" }));
+    expect(within(d).getByText(/Bạn chưa tải file tài khoản/)).toBeInTheDocument();
+    fireEvent.click(within(d).getByRole("button", { name: "Quay lại" }));
+    fireEvent.click(within(d).getByRole("button", { name: "Tải danh sách tài khoản (Excel)" }));
+    const file = readXlsxRows(await bytesOf(blobs.at(-1)!));
+    expect(file).toHaveLength(3);
+    fireEvent.click(within(d).getByRole("button", { name: "Đóng" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("treats a 409 during retry as 'created but password not received' when the phone is now in the class", async () => {
+    let calls = 0;
+    const api = setup((req) => {
+      calls++;
+      if (calls === 1) return Promise.reject(new TypeError("Failed to fetch"));
+      if ((req.body as { phone: string }).phone === "0912000001" && calls > 2) return { status: 409, json: { error: "phone_exists" } };
+      return undefined;
+    });
+    const d = await openDialog();
+    pick(d, CSV3, "lop.csv");
+    fireEvent.click(await within(d).findByRole("button", { name: "Tạo 2 tài khoản" }));
+    await within(d).findByRole("button", { name: "Thử lại các dòng lỗi" });
+    // Lượt đầu "Trần Văn Bình" mất phản hồi; danh sách lớp lúc thử lại chưa có em, nhưng tạo lại thì 409.
+    let gets = 0;
+    api.set("GET /classes/c1", () => {
+      gets++;
+      return { json: gets === 1 ? detail() : detail([mem(), mem({ userId: "u-binh", name: "Trần Văn Bình", username: "TTC-0020", phone: "0912000001" })]) };
+    });
+    fireEvent.click(within(d).getByRole("button", { name: "Thử lại các dòng lỗi" }));
+    expect(await within(d).findByText(/Đã tạo TTC-0020 nhưng chưa nhận được mật khẩu/)).toBeInTheDocument();
+    expect(within(d).queryByText("SĐT đã có tài khoản")).toBeNull();
+  });
+
+  it("asks the browser to confirm leaving while accounts are not downloaded", async () => {
+    setup();
+    const d = await openDialog();
+    pick(d, CSV3, "lop.csv");
+    fireEvent.click(await within(d).findByRole("button", { name: "Tạo 2 tài khoản" }));
+    await within(d).findByText("TTC-0004");
+    const ev = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(true);
+    fireEvent.click(within(d).getByRole("button", { name: "Tải danh sách tài khoản (Excel)" }));
+    const ev2 = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(ev2);
+    expect(ev2.defaultPrevented).toBe(false);
   });
 });

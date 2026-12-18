@@ -62,6 +62,11 @@ describe("readXlsxRows", () => {
     ]);
   });
 
+  it("reads an empty shared-string <v> as an empty cell, not the first string", () => {
+    const sheet = `<worksheet ${NS}><sheetData><row r="1"><c r="A1" t="s"><v></v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"/></row></sheetData></worksheet>`;
+    expect(readXlsxRows(excelLike(sheet, ["Đầu tiên", "Hai"]))).toEqual([["", "Hai", ""]]);
+  });
+
   it("handles prefixed namespaces and cells without r", () => {
     const sheet = `<x:worksheet xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><x:sheetData><x:row><x:c t="inlineStr"><x:is><x:t>A</x:t></x:is></x:c><x:c><x:v>1</x:v></x:c></x:row></x:sheetData></x:worksheet>`;
     expect(readXlsxRows(excelLike(sheet, []))).toEqual([["A", "1"]]);

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { toXlsx, type ClassDetail, type RosterCheck, type RosterRow } from "@ttc/core";
 import { ApiError, api } from "../../lib/api";
 import { formatPhone, teacherError } from "../../lib/teacher-errors";
-import { mapRosterRows, readRosterFile } from "../../lib/roster";
+import { mapRosterRows, readRosterFile, type RosterCut } from "../../lib/roster";
 import { useDialogFocus } from "../../lib/useDialogFocus";
 import { ErrorBox } from "./ErrorBox";
 
@@ -15,10 +15,11 @@ const BTN_LINK = "bg-transparent border-none p-0 min-h-11 text-[13px] font-semib
 const CONCURRENCY = 2;
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-type Checked = { row: RosterRow; check: RosterCheck };
+type Checked = { row: RosterRow; check: RosterCheck; cut?: RosterCut };
 type Outcome =
   | { kind: "done"; username: string; tempPassword: string }
-  | { kind: "failed"; message: string; retry: boolean }
+  /** `conflict`: máy chủ trả 409 `phone_exists`. */
+  | { kind: "failed"; message: string; retry: boolean; conflict?: boolean }
   /** Đã tạo trên máy chủ nhưng không nhận được phản hồi (mất mạng): không tạo lại, mật khẩu phải cấp lại. */
   | { kind: "unknown"; username: string };
 type Job = { key: number; row: RosterRow; phone: string | null; outcome?: Outcome };
@@ -52,9 +53,9 @@ function checkError(e: unknown): string {
   return teacherError(e);
 }
 
-function createError(e: unknown): { message: string; retry: boolean } {
+function createError(e: unknown): { message: string; retry: boolean; conflict?: boolean } {
   if (e instanceof ApiError) {
-    if (e.code === "phone_exists") return { message: "SĐT đã có tài khoản", retry: false };
+    if (e.code === "phone_exists") return { message: "SĐT đã có tài khoản", retry: false, conflict: true };
     if (e.status === 404) return { message: "Không tìm thấy lớp này", retry: false };
     if (e.status === 401) return { message: "Phiên đăng nhập đã hết. Đăng nhập lại rồi thử lại.", retry: true };
     if (e.status === 400) return { message: "Thông tin chưa hợp lệ", retry: false };
@@ -71,7 +72,8 @@ function saveBytes(bytes: Uint8Array, name: string, type: string) {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  // Một số trình duyệt bắt đầu tải chậm sau click: giữ URL thêm 10 giây rồi mới thu hồi.
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 function ymd(d = new Date()): string {
@@ -115,7 +117,8 @@ export function ImportStudentsDialog({ classId, classCode, onDone }: { classId: 
   const [jobs, setJobs] = useState<Job[]>([]);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
-  const [downloaded, setDownloaded] = useState(false);
+  /** Số tài khoản có trong file đã tải gần nhất (tạo thêm sau đó thì phải tải lại). */
+  const [downloadedCount, setDownloadedCount] = useState(0);
   const [confirmClose, setConfirmClose] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const mounted = useRef(true);
@@ -131,7 +134,19 @@ export function ImportStudentsDialog({ classId, classCode, onDone }: { classId: 
 
   const done = jobs.filter((j) => j.outcome?.kind === "done") as (Job & { outcome: Extract<Outcome, { kind: "done" }> })[];
   const retryable = jobs.filter((j) => j.outcome?.kind === "failed" && j.outcome.retry);
-  const needsConfirm = done.length > 0 && !downloaded;
+  const needsConfirm = done.length > downloadedCount;
+
+  // Rời trang khi đang tạo hoặc chưa tải file thì trình duyệt hỏi lại (mật khẩu tạm sẽ mất).
+  const guardUnload = running || needsConfirm;
+  useEffect(() => {
+    if (!guardUnload) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [guardUnload]);
 
   const requestClose = () => {
     if (running || busy) return;
@@ -154,7 +169,7 @@ export function ImportStudentsDialog({ classId, classCode, onDone }: { classId: 
         throw new Error(checkError(e));
       }
       if (!mounted.current) return;
-      setChecked(mapped.rows.map((row, i) => ({ row, check: res[i]! })));
+      setChecked(mapped.rows.map((row, i) => ({ row, check: res[i]!, cut: mapped.cut?.[i] })));
       setStep("preview");
     } catch (e) {
       if (mounted.current) setError(e instanceof Error ? e.message : "Không đọc được file.");
@@ -171,7 +186,9 @@ export function ImportStudentsDialog({ classId, classCode, onDone }: { classId: 
   const setOutcome = (key: number, outcome: Outcome) =>
     setJobs((js) => js.map((j) => (j.key === key ? { ...j, outcome } : j)));
 
-  async function run(list: Job[]) {
+  /** Tạo tài khoản cho `list`; trả về kết quả từng dòng (theo `key`). */
+  async function run(list: Job[]): Promise<Map<number, Outcome>> {
+    const results = new Map<number, Outcome>();
     setRunning(true);
     setProgress({ done: 0, total: list.length });
     await runPool(list, CONCURRENCY, async (job) => {
@@ -180,14 +197,16 @@ export function ImportStudentsDialog({ classId, classCode, onDone }: { classId: 
           method: "POST",
           json: { name: job.row.name.trim(), phone: job.phone ?? "", school: job.row.school ?? "", grade: job.row.grade ?? "" },
         });
-        if (mounted.current) setOutcome(job.key, { kind: "done", username: r.username, tempPassword: r.tempPassword });
+        results.set(job.key, { kind: "done", username: r.username, tempPassword: r.tempPassword });
       } catch (e) {
-        if (mounted.current) setOutcome(job.key, { kind: "failed", ...createError(e) });
+        results.set(job.key, { kind: "failed", ...createError(e) });
       } finally {
+        if (mounted.current) setOutcome(job.key, results.get(job.key)!);
         if (mounted.current) setProgress((p) => ({ ...p, done: p.done + 1 }));
       }
     });
     if (mounted.current) setRunning(false);
+    return results;
   }
 
   const memberIds = async () => {
@@ -245,7 +264,29 @@ export function ImportStudentsDialog({ classId, classCode, onDone }: { classId: 
       } else again.push(j);
     }
     setJobs((js) => js.map((j) => (found.has(j.key) ? { ...j, outcome: { kind: "unknown", username: found.get(j.key)! } } : j)));
-    if (again.length) await run(again);
+    if (!again.length) return;
+    const results = await run(again);
+    // 409 khi thử lại: SĐT có thể thuộc tài khoản lượt trước đã tạo nhưng mất phản hồi. Đối chiếu lại danh sách lớp.
+    const conflicts = again.filter((j) => {
+      const o = results.get(j.key);
+      return j.phone && o?.kind === "failed" && o.conflict;
+    });
+    if (!conflicts.length || !mounted.current) return;
+    let members: { userId: string; username: string; phone: string | null }[];
+    try {
+      members = (await memberIds()).filter((m) => !before.current.has(m.userId));
+    } catch {
+      return;
+    }
+    if (!mounted.current) return;
+    const mine = new Map<number, string>();
+    for (const j of conflicts) {
+      const m = members.find((x) => x.phone === j.phone);
+      if (m) mine.set(j.key, m.username);
+    }
+    if (mine.size) {
+      setJobs((js) => js.map((j) => (mine.has(j.key) ? { ...j, outcome: { kind: "unknown", username: mine.get(j.key)! } } : j)));
+    }
   }
 
   function downloadAccounts() {
@@ -256,7 +297,7 @@ export function ImportStudentsDialog({ classId, classCode, onDone }: { classId: 
     const bytes = toXlsx([{ name: "Tài khoản", rows, widths: [28, 12, 14, 14] }]);
     const code = (classCode ?? "").toLowerCase().replace(/[^a-z0-9-]/g, "");
     saveBytes(bytes, `tai-khoan-${code ? `${code}-` : ""}${ymd()}.xlsx`, XLSX_MIME);
-    setDownloaded(true);
+    setDownloadedCount(done.length);
   }
 
   return (
@@ -313,13 +354,19 @@ export function ImportStudentsDialog({ classId, classCode, onDone }: { classId: 
                   </tr>
                 </thead>
                 <tbody>
-                  {checked.map(({ row, check }, i) => (
+                  {checked.map(({ row, check, cut }, i) => (
                     <tr key={i}>
                       <td className={`${TD} text-muted`}>{i + 1}</td>
                       <td className={TD}>{row.name}</td>
                       <td className={`${TD} whitespace-nowrap`}>{check.phone ? formatPhone(check.phone) : (row.phone ?? "")}</td>
-                      <td className={TD}>{row.school ?? ""}</td>
-                      <td className={TD}>{row.grade ?? ""}</td>
+                      <td className={TD}>
+                        {row.school ?? ""}
+                        {cut?.school && <span className="block text-xs text-warn-text">(đã cắt bớt)</span>}
+                      </td>
+                      <td className={TD}>
+                        {row.grade ?? ""}
+                        {cut?.grade && <span className="block text-xs text-warn-text">(đã cắt bớt)</span>}
+                      </td>
                       <td
                         className={`${TD} font-semibold ${
                           check.status === "ok" ? "text-ok" : check.status === "already_member" ? "text-muted" : "text-bad"
