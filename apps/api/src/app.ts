@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "./auth/middleware";
 import type { Db } from "./db/client";
 import { cryptoRand } from "./attempts/shuffle";
+import { bankRoutes } from "./routes/bank";
 import { attemptRoutes } from "./routes/attempts";
 import { assignmentRoutes } from "./routes/assignments";
 import { apiKeyRoutes } from "./routes/api-keys";
@@ -51,6 +52,7 @@ export function createApp(deps: AppDeps) {
   app.route("/exams", examRoutes);
   app.route("/classes", classRoutes);
   app.route("/assignments", assignmentRoutes);
+  app.route("/bank", bankRoutes);
   app.route("/documents", documentRoutes);
   app.route("/students", studentRoutes);
   app.route("/public/k", guestPublicRoutes);

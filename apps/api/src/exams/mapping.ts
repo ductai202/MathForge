@@ -1,4 +1,4 @@
-import type { Block, ExamBundle, Issue, QuestionInput } from "@ttc/core";
+import { questionSearchText, type Block, type ExamBundle, type Issue, type QuestionInput } from "@ttc/core";
 import { inArray } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { assets, questionGroups, questions } from "../db/schema";
@@ -96,6 +96,7 @@ export function questionToRow(q: QuestionInput, examId: string, groupId: string 
     tags: q.tags ?? [],
     level: q.level ?? null,
     points: q.points ?? 1,
+    searchText: questionSearchText(q),
   };
 }
 

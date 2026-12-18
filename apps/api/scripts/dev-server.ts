@@ -10,6 +10,7 @@ import { mkdir, open, readFile, rename, rm, stat, writeFile } from "node:fs/prom
 import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createApp } from "../src/app";
+import { backfillSearchText } from "../src/bank/search-text";
 import { createAttempt, submitAttempt } from "../src/attempts/ops";
 import { upsertTeacher } from "../src/auth/teacher";
 import { randomToken, sha256Hex } from "../src/auth/tokens";
@@ -108,6 +109,9 @@ await mkdir(localDir, { recursive: true });
 const client = new PGlite(join(localDir, "pgdata"));
 const db = drizzle(client, { schema });
 await migrate(db, { migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)) });
+
+const backfilled = await backfillSearchText(db as unknown as Db);
+if (backfilled) console.log(`Đã điền search_text cho ${backfilled} câu hỏi`);
 
 const username = process.env.TTC_TEACHER_USER ?? "thaylong";
 const password = process.env.TTC_TEACHER_PASSWORD ?? "ttc-demo-123";

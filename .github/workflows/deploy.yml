@@ -20,6 +20,10 @@ jobs:
         run: pnpm --filter @ttc/api exec drizzle-kit migrate
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      - name: Backfill question search text
+        run: pnpm --filter @ttc/api backfill:search
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
       - name: Deploy Worker + static assets
         run: pnpm --filter @ttc/api exec wrangler deploy
         env:

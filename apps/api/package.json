@@ -8,6 +8,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "dev": "tsx scripts/dev-server.ts",
     "create-teacher": "tsx scripts/create-teacher.ts",
+    "backfill:search": "tsx scripts/backfill-search.ts",
     "db:generate": "drizzle-kit generate",
     "dev:worker": "wrangler dev"
   },
