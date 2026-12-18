@@ -1,0 +1,113 @@
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { GuestListView, GuestRow } from "@ttc/core";
+import { mockApi, renderRoute, teacher } from "./helpers";
+
+const row = (o: Partial<GuestRow>): GuestRow => ({
+  id: "g1", name: "Trần Gia Bảo", phone: "0987654321", school: "THPT Kim Liên", grade: "12", linkId: "l1", linkName: "Test HSA tháng 12",
+  src: null, attemptId: "at1", score: 31, maxScore: 50, startedAt: "2026-12-14T13:50:00Z", submittedAt: "2026-12-14T14:05:00Z",
+  status: "wants_callback", callbackRequestedAt: "2026-12-14T14:06:00Z", ...o,
+});
+
+const rows: GuestRow[] = [
+  row({}),
+  row({ id: "g2", name: "Ngô Thảo Vy", phone: "0936112470", school: "THPT Yên Hoà", grade: "11", attemptId: "at2", score: 27.5, status: "new", submittedAt: "2026-12-14T12:22:00Z" }),
+  row({ id: "g3", name: "Lý Minh Khôi", phone: "0915803226", school: null, grade: null, attemptId: "at3", score: 40, status: "called_enrolled" }),
+  row({ id: "g4", name: "Hoàng Anh Thư", phone: "0978240915", attemptId: null, score: null, submittedAt: null, status: "called_pending" }),
+];
+
+const view = (o: Partial<GuestListView> = {}): GuestListView => ({
+  total: 189, counts: { all: 189, wants_callback: 12, new: 9 }, page: 1, pageSize: 20, rows, ...o,
+});
+
+function setup(v: GuestListView = view()) {
+  return mockApi({
+    "GET /auth/me": { json: { user: teacher } },
+    "GET /teacher/guests": () => ({ json: v }),
+    "GET /guest-links": { json: [{ id: "l1", name: "Test HSA tháng 12" }, { id: "l2", name: "Link B" }] },
+    "PATCH /teacher/guests/g1": { json: { ok: true } },
+  });
+}
+
+afterEach(() => vi.useRealTimers());
+
+describe("Guests page", () => {
+  it("renders rows as in the design and no Xuất Excel", async () => {
+    setup();
+    renderRoute("/teacher/guests");
+    expect(await screen.findByRole("heading", { name: "Danh sách khách" })).toBeInTheDocument();
+    expect(await screen.findByText("Người đã làm đề qua link khách · 189 người")).toBeInTheDocument();
+    expect(await screen.findByText("0987 654 321")).toBeInTheDocument();
+    expect(screen.getAllByText("THPT Kim Liên · 12").length).toBeGreaterThan(0);
+    expect(screen.getByText("27,5")).toBeInTheDocument();
+    expect(screen.getByText("Đang làm")).toBeInTheDocument();
+    expect(screen.getAllByText("14/12 21:05").length).toBeGreaterThan(0);
+    expect(screen.getByText("14/12 19:22")).toBeInTheDocument();
+    expect(screen.getByText("Đã gọi · đăng ký lớp")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Muốn tư vấn (12)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Chưa liên hệ (9)" })).toBeInTheDocument();
+    expect(screen.queryByText(/Xuất Excel/)).toBeNull();
+    expect(screen.getByText("Trần Gia Bảo").closest("a")).toHaveAttribute("href", "/teacher/attempts/at1");
+    expect(screen.getByText("Hoàng Anh Thư").closest("a")).toBeNull();
+    expect(screen.getByText("Số điện thoại chỉ thầy xem được. Khách đồng ý cho liên hệ khi bắt đầu làm bài.")).toBeInTheDocument();
+    expect(screen.queryByText("‹ Trang trước")).toBeNull();
+  });
+
+  it("status chip filters through the API", async () => {
+    const api = setup();
+    renderRoute("/teacher/guests");
+    fireEvent.click(await screen.findByRole("button", { name: "Muốn tư vấn (12)" }));
+    await waitFor(() => expect(api.calls.some((c) => c.path === "/teacher/guests" && c.search.includes("status=wants_callback"))).toBe(true));
+  });
+
+  it("debounces search by 300 ms", async () => {
+    const api = setup();
+    renderRoute("/teacher/guests");
+    const input = await screen.findByLabelText("Tìm theo tên hoặc số điện thoại");
+    expect(input).toHaveAttribute("placeholder", "Tên hoặc số điện thoại");
+    await screen.findByText("0987 654 321");
+    vi.useFakeTimers();
+    fireEvent.change(input, { target: { value: "0987" } });
+    await act(async () => { vi.advanceTimersByTime(200); });
+    expect(api.calls.some((c) => c.search.includes("q=0987"))).toBe(false);
+    await act(async () => { vi.advanceTimersByTime(150); });
+    vi.useRealTimers();
+    await waitFor(() => expect(api.calls.some((c) => c.path === "/teacher/guests" && c.search.includes("q=0987"))).toBe(true));
+  });
+
+  it("opens with the link filter from the query string", async () => {
+    const api = setup();
+    renderRoute("/teacher/guests?link=l1");
+    const select = await screen.findByLabelText("Lọc theo link");
+    await waitFor(() => expect(select).toHaveValue("l1"));
+    const first = api.calls.find((c) => c.path === "/teacher/guests")!;
+    expect(first.search).toContain("link=l1");
+    expect(within(select).getByRole("option", { name: "Tất cả link" })).toBeInTheDocument();
+  });
+
+  it("marks a guest as called with enrolled", async () => {
+    const api = setup();
+    renderRoute("/teacher/guests");
+    await screen.findByText("Trần Gia Bảo");
+    expect(screen.getAllByText("Đánh dấu đã gọi")).toHaveLength(2);
+    fireEvent.click(screen.getAllByText("Đánh dấu đã gọi")[0]!);
+    fireEvent.click(await screen.findByRole("button", { name: "Đăng ký lớp" }));
+    await waitFor(() => expect(api.to("PATCH", "/teacher/guests/g1")).toHaveLength(1));
+    expect(api.to("PATCH", "/teacher/guests/g1")[0]!.body).toEqual({ status: "called_enrolled" });
+    await waitFor(() => expect(api.to("GET", "/teacher/guests").length).toBeGreaterThan(1));
+  });
+
+  it("shows pagination when total exceeds page size", async () => {
+    const api = setup(view({ total: 45 }));
+    renderRoute("/teacher/guests");
+    fireEvent.click(await screen.findByText("Trang sau ›"));
+    await waitFor(() => expect(api.calls.some((c) => c.search.includes("page=2"))).toBe(true));
+  });
+
+  it("renders HTML in a guest name as plain text", async () => {
+    setup(view({ rows: [row({ name: "<img src=x onerror=alert(1)>" })] }));
+    renderRoute("/teacher/guests");
+    expect(await screen.findByText("<img src=x onerror=alert(1)>")).toBeInTheDocument();
+    expect(document.querySelector("table img")).toBeNull();
+  });
+});

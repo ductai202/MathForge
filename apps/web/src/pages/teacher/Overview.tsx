@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
-import type { AssignmentSummary, TeacherOverview } from "@ttc/core";
+import type { AssignmentSummary, GuestLinkSummary, TeacherOverview } from "@ttc/core";
 import { ErrorBox } from "../../components/teacher/ErrorBox";
 import { api } from "../../lib/api";
 import { useMe } from "../../lib/auth";
@@ -62,7 +62,19 @@ function OpenAssignment({ a }: { a: AssignmentSummary }) {
   );
 }
 
-/** Tổng quan giáo viên (GvTongQuan.dc.html). Thẻ "Khách mới" làm ở P3. */
+function OpenGuestLink({ g }: { g: GuestLinkSummary }) {
+  return (
+    <Link to="/teacher/guest-links" className="flex flex-col gap-1.5 text-ink hover:text-ink">
+      <div className="flex justify-between gap-3 text-sm">
+        <b>{`Link khách: ${g.name}`}</b>
+        <span className="text-muted whitespace-nowrap">{g.kind === "public" ? "công khai" : "mời 1 người"}</span>
+      </div>
+      <span className="text-xs text-muted">{`${g.openCount} lượt mở · ${g.attemptCount} khách làm bài · ${g.callbackCount} bấm nhận tư vấn`}</span>
+    </Link>
+  );
+}
+
+/** Tổng quan giáo viên (GvTongQuan.dc.html). */
 export default function Overview() {
   const me = useMe();
   const q = useQuery({ queryKey: OVERVIEW_KEY, queryFn: () => api<TeacherOverview>("/teacher/overview") });
@@ -90,6 +102,7 @@ export default function Overview() {
               sub={`${delta >= 0 ? "+" : "−"}${Math.abs(delta)} so với tuần trước`}
               subClass={`font-semibold ${delta >= 0 ? "text-ok" : "text-bad"}`}
             />
+            <Stat label="Khách mới 7 ngày" value={String(o.guests.new7d)} sub={`${o.guests.uncontacted} chưa liên hệ`} />
             {o.topClass && (
               <Stat label={`Điểm TB lớp ${o.topClass.name}`} value={formatAvg10(o.topClass.avg10)} sub="trên thang 10" />
             )}
@@ -113,7 +126,10 @@ export default function Overview() {
               {t.resetRequests > 0 && (
                 <Todo n={t.resetRequests} text="Yêu cầu đặt lại mật khẩu" action="Xử lý" to="/teacher/classes" tone="info" />
               )}
-              {t.pendingMembers + t.flaggedExams + t.resetRequests === 0 && (
+              {o.guests.uncontacted > 0 && (
+                <Todo n={o.guests.uncontacted} text="Khách chưa được liên hệ" action="Gọi" to="/teacher/guests" tone="info" />
+              )}
+              {t.pendingMembers + t.flaggedExams + t.resetRequests + o.guests.uncontacted === 0 && (
                 <span className="text-sm text-muted py-3">Không có việc cần làm.</span>
               )}
             </section>
@@ -124,9 +140,12 @@ export default function Overview() {
                   + Giao đề
                 </Link>
               </div>
-              {o.openAssignments.length === 0 && <span className="text-sm text-muted">Chưa có bài giao nào đang mở.</span>}
+              {o.openAssignments.length + o.openGuestLinks.length === 0 && <span className="text-sm text-muted">Chưa có bài giao nào đang mở.</span>}
               {o.openAssignments.map((a) => (
                 <OpenAssignment key={a.id} a={a} />
+              ))}
+              {o.openGuestLinks.map((g) => (
+                <OpenGuestLink key={g.id} g={g} />
               ))}
             </section>
           </div>

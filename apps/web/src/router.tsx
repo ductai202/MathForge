@@ -11,6 +11,7 @@ import Scores from "./pages/teacher/Scores";
 import Import from "./pages/teacher/Import";
 import ApiKeys from "./pages/teacher/ApiKeys";
 import GuestLinks from "./pages/teacher/GuestLinks";
+import Guests from "./pages/teacher/Guests";
 import Register from "./pages/auth/Register";
 import Pending from "./pages/auth/Pending";
 import Forgot from "./pages/auth/Forgot";
@@ -65,6 +66,7 @@ export const routes: RouteObject[] = [
       { path: "scores", element: <Scores /> },
       { path: "api-keys", element: <ApiKeys /> },
       { path: "guest-links", element: <GuestLinks /> },
+      { path: "guests", element: <Guests /> },
       { path: "attempts/:id", element: <Result /> },
     ],
   },
