@@ -3,6 +3,7 @@ import { formatPhone, type GuestListView, type GuestRow, type GuestStatus } from
 import { and, desc, eq, ilike, like, sql, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
+import { finalizeExpired } from "../attempts/finalize";
 import { attempts, guestLinks, guests } from "../db/schema";
 import { isObject, isUuid, readJson } from "../util";
 
@@ -77,6 +78,8 @@ guestRoutes.get("/", async (c) => {
   const digits = q.replace(/\D/g, "");
   const pageNum = Number.parseInt(c.req.query("page") ?? "1", 10);
   const page = Number.isFinite(pageNum) && pageNum >= 1 ? Math.min(pageNum, 100_000) : 1;
+  // Khách bỏ dở quá deadline + 30 giây: chốt trước để cột điểm không trống.
+  await finalizeExpired(db, { teacherId: me }, c.get("now")());
 
   const conds: (SQL | undefined)[] = [eq(guests.teacherId, me)];
   if (link) conds.push(eq(guests.linkId, link));

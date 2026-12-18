@@ -176,6 +176,31 @@ describe("teacher guests list", () => {
   });
 });
 
+describe("teacher guests list finalizes abandoned attempts", () => {
+  it("guest who left mid-test shows a score once deadline + 30s has passed", async () => {
+    const W = await h.login();
+    const res = await h.req("POST", "/exams/import", { cookie: W.cookie, body: makeBundle("g7-abandon") });
+    const ex = (await j(res)).examId;
+    await h.req("POST", `/exams/${ex}/publish?force=true`, { cookie: W.cookie });
+    const l = await seedGuestLink(h.db, W.id, { examId: ex, durationMinutes: 90 });
+    const t0 = h.clock.now;
+    const g = await startGuest(l.code);
+    await h.req("PUT", `/public/k/${l.code}/answers`, {
+      cookie: g.cookie,
+      body: { answers: [{ number: 1, response: { choice: "B" } }] },
+      headers: freshIp(),
+    });
+    h.clock.now = new Date(t0.getTime() + 91 * 60_000);
+    try {
+      const v = await j(await h.req("GET", "/teacher/guests", { cookie: W.cookie }));
+      expect(v.rows).toHaveLength(1);
+      expect(v.rows[0]).toMatchObject({ score: 1, submittedAt: new Date(t0.getTime() + 90 * 60_000).toISOString() });
+    } finally {
+      h.clock.now = t0;
+    }
+  });
+});
+
 describe("overview guest stats", () => {
   it("new7d, uncontacted, openGuestLinks", async () => {
     const V = await h.login();
