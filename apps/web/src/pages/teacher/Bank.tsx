@@ -13,6 +13,8 @@ import { teacherError } from "../../lib/teacher-errors";
 
 const STORAGE_KEY = "ttc:bank:selected";
 const TAGS_SHOWN = 12;
+/** Máy chủ nhận tối đa 100 cách viết nhãn mỗi lần lọc. */
+const MAX_SENT_TAGS = 100;
 const LEVELS = ["NB", "TH", "VD", "VDC"] as const;
 const TYPES: { key: QuestionType; label: string }[] = [
   { key: "mcq", label: "Trắc nghiệm" },
@@ -53,14 +55,15 @@ function Card({
   const content = <RichContent blocks={q.content} />;
   return (
     <article className={`bg-white rounded-xl px-4 py-3.5 flex gap-3 border-2 ${selected ? "border-blue" : "border-transparent"}`}>
-      <input type="checkbox" checked={selected} onChange={onToggle} aria-label="Chọn câu" className="w-[18px] h-[18px] mt-0.5 flex-none" />
+      <input type="checkbox" checked={selected} onChange={onToggle} aria-label={`Chọn câu ${q.number}`} className="w-[18px] h-[18px] mt-0.5 flex-none" />
       <div className="flex flex-col gap-2 min-w-0 flex-1">
-        {/* Bấm vào nội dung để xem đáp án; nút "Xem đáp án" bên dưới cho bàn phím. */}
+        {/* Bấm vào nội dung để xem đáp án; nút "Xem đáp án" bên dưới cho bàn phím. Đã mở thì chỉ nút "Thu gọn" mới đóng,
+            để bôi đen chữ trong đáp án không làm thẻ co lại. */}
         <div
           data-testid="bank-card-content"
           onClick={(e) => {
             if ((e.target as HTMLElement).closest("a, button, input, summary")) return;
-            setOpen((o) => !o);
+            setOpen(true);
           }}
           className="text-sm leading-[1.55] cursor-pointer min-w-0 overflow-x-auto"
         >
@@ -114,32 +117,40 @@ export default function Bank() {
   useEffect(() => setText(q), [q]);
   useEffect(() => {
     if (text === q) return;
-    const t = setTimeout(() => update({ q: text }), 300);
+    const t = setTimeout(() => update({ q: text }, true), 300);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text]);
 
-  function update(patch: Record<string, string | string[]>) {
+  /** `replace`: chỉ dùng khi gõ tìm kiếm (mỗi lần gõ không tạo một mục lịch sử); đổi bộ lọc đã chốt thì push để Back quay lại được. */
+  function update(patch: Record<string, string | string[]>, replace = false) {
     const next = new URLSearchParams(paramsRef.current);
     for (const [k, v] of Object.entries(patch)) {
       next.delete(k);
       for (const x of Array.isArray(v) ? v : v ? [v] : []) next.append(k, x);
     }
-    setParams(next, { replace: true });
+    setParams(next, { replace });
   }
 
   const facets = useQuery({ queryKey: ["bank-facets"], queryFn: () => api<BankFacets>("/bank/facets") });
   const [showAllTags, setShowAllTags] = useState(false);
 
-  // Mỗi nhãn đã chọn gửi mọi cách viết (variants) để lọc khớp hết.
-  const variants = useMemo(() => {
-    const byKey = new Map(facets.data?.tags.map((t) => [t.key, t.variants]) ?? []);
-    return tagKeys.flatMap((k) => byKey.get(k) ?? [k]);
+  // Mỗi nhãn đã chọn gửi mọi cách viết (variants) để lọc khớp hết. Bỏ trùng; quá 100 thì cắt và báo.
+  // Khi chưa có facets (đang tải hoặc lỗi) thì không lọc theo nhãn: danh sách vẫn tải được.
+  const { variants, tooManyVariants } = useMemo(() => {
+    if (!facets.data) return { variants: [] as string[], tooManyVariants: false };
+    const byKey = new Map(facets.data.tags.map((t) => [t.key, t.variants]));
+    const all = [...new Set(tagKeys.flatMap((k) => byKey.get(k) ?? [k]))];
+    return { variants: all.slice(0, MAX_SENT_TAGS), tooManyVariants: all.length > MAX_SENT_TAGS };
   }, [facets.data, tagKeys.join("\n")]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Nhãn trên URL không có trong ngân hàng: hiện chip bỏ được, để không bị lọc bởi một nhãn vô hình.
+  const unknownKeys = facets.data ? tagKeys.filter((k) => !facets.data.tags.some((t) => t.key === k)) : [];
 
   const parts: string[] = [];
   if (q) parts.push(`q=${encodeURIComponent(q)}`);
-  if (variants.length) parts.push(`tags=${variants.map(encodeURIComponent).join(",")}`);
+  // Tham số lặp `tags=a&tags=b` (nhãn có thể chứa dấu phẩy); một nhãn có dấu phẩy thì lặp hai lần để không bị hiểu là dạng cũ.
+  const sentTags = variants.length === 1 && variants[0]!.includes(",") ? [variants[0]!, variants[0]!] : variants;
+  for (const v of sentTags) parts.push(`tags=${encodeURIComponent(v)}`);
   if (levels.length) parts.push(`levels=${levels.join(",")}`);
   if (types.length < TYPES.length) parts.push(`types=${types.join(",")}`);
   const filterQs = parts.join("&");
@@ -150,8 +161,8 @@ export default function Bank() {
       api<BankPage>(`/bank/questions?${[filterQs, pageParam ? `offset=${pageParam}` : ""].filter(Boolean).join("&")}`),
     initialPageParam: 0,
     getNextPageParam: (p) => p.nextOffset ?? undefined,
-    // Nhãn đã chọn cần biết variants trước khi gọi.
-    enabled: tagKeys.length === 0 || facets.isSuccess,
+    // Nhãn đã chọn cần biết variants trước khi gọi; nếu facets lỗi thì vẫn tải (không lọc nhãn) thay vì kẹt "Đang tải…".
+    enabled: tagKeys.length === 0 || facets.isSuccess || facets.isError,
     placeholderData: keepPreviousData,
   });
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
@@ -217,7 +228,18 @@ export default function Bank() {
         </label>
       </div>
 
-      {facets.isError && <ErrorBox>Không tải được bộ lọc. {teacherError(facets.error)}</ErrorBox>}
+      {facets.isError && (
+        <ErrorBox>
+          Không tải được bộ lọc. {teacherError(facets.error)}
+          {tagKeys.length > 0 && " Danh sách bên dưới tạm thời chưa lọc theo nhãn."}{" "}
+          <button type="button" onClick={() => void facets.refetch()} className="bg-transparent border-none p-0 text-bad underline">
+            Thử lại
+          </button>
+        </ErrorBox>
+      )}
+      {tooManyVariants && (
+        <ErrorBox>{`Chỉ lọc theo ${MAX_SENT_TAGS} cách viết nhãn đầu tiên. Hãy bỏ bớt nhãn đã chọn.`}</ErrorBox>
+      )}
 
       <div className="flex gap-5 flex-wrap items-start">
         <aside className="flex-[1_1_220px] max-w-[250px] bg-white rounded-xl p-4 flex flex-col gap-4 text-sm">
@@ -235,6 +257,19 @@ export default function Bank() {
                 <span className="min-w-0">{t.label}</span>
                 <span className="ml-auto text-muted">{formatNumber(t.count)}</span>
               </label>
+            ))}
+            {unknownKeys.map((k) => (
+              <span key={k} className={`${CHIP} flex items-center gap-1.5 self-start`}>
+                {`${k} (không còn trong ngân hàng)`}
+                <button
+                  type="button"
+                  aria-label={`Bỏ nhãn ${k}`}
+                  onClick={() => update({ tag: tagKeys.filter((x) => x !== k) })}
+                  className="bg-transparent border-none p-0 text-navy-2 font-bold"
+                >
+                  ×
+                </button>
+              </span>
             ))}
             {!showAllTags && tags.length > shownTags.length && (
               <button type="button" onClick={() => setShowAllTags(true)} className="self-start min-h-8 bg-transparent border-none p-0 text-blue text-[13px]">

@@ -70,6 +70,8 @@ describe("Scores P4: most missed + export", () => {
     renderRoute("/teacher/scores?assignment=a1");
     expect(await screen.findByText("Chưa có bài nộp")).toBeInTheDocument();
     expect(screen.queryByText(/NaN/)).toBeNull();
+    // Thiết kế luôn có liên kết này, kể cả khi chưa ai nộp.
+    expect(screen.getByRole("link", { name: "Xem thống kê từng câu ›" })).toHaveAttribute("href", "/teacher/exams/e1?assignment=a1");
   });
 
   it("shows Chưa có câu nào bị sai when everyone got everything right", async () => {
@@ -98,14 +100,22 @@ describe("Scores P4: most missed + export", () => {
 describe("Scores P4: download behaviour", () => {
   let blobs: Blob[];
   let revoked: string[];
+  const origCreate = Object.getOwnPropertyDescriptor(URL, "createObjectURL");
+  const origRevoke = Object.getOwnPropertyDescriptor(URL, "revokeObjectURL");
+  const restore = (k: "createObjectURL" | "revokeObjectURL", d: PropertyDescriptor | undefined) =>
+    d ? Object.defineProperty(URL, k, d) : delete (URL as unknown as Record<string, unknown>)[k];
   beforeEach(() => {
     blobs = [];
     revoked = [];
-    Object.assign(URL, { createObjectURL: (b: Blob) => (blobs.push(b), "blob:x"), revokeObjectURL: (u: string) => void revoked.push(u) });
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, writable: true, value: (b: Blob) => (blobs.push(b), "blob:x") });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, writable: true, value: (u: string) => void revoked.push(u) });
   });
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    // Không để các stub URL rò sang test file khác.
+    restore("createObjectURL", origCreate);
+    restore("revokeObjectURL", origRevoke);
   });
 
   it("downloads via fetch with the Content-Disposition filename, revokes the URL after 10 s", async () => {
@@ -137,6 +147,8 @@ describe("Scores P4: download behaviour", () => {
   });
 
   it.each([
+    [401, "unauthorized", /Phiên đăng nhập đã hết/],
+    [403, "forbidden", /không có quyền tải file/],
     [404, "not_found", /Không tìm thấy/],
     [400, "invalid_query", /chưa hợp lệ/],
     [429, "too_many", /quá nhanh/],

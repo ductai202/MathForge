@@ -31,7 +31,7 @@ export function saveBlob(blob: Blob, name: string) {
 }
 
 /**
- * Tải file qua GET có cookie. Chỉ lưu khi 2xx và không phải JSON (lỗi dạng JSON không bao giờ thành file).
+ * Tải file qua GET có cookie. `path` tính từ `API_BASE` (ví dụ `/assignments/a1/export?format=xlsx`), không phải URL đầy đủ. Chỉ lưu khi 2xx và không phải JSON (lỗi dạng JSON không bao giờ thành file).
  * Lỗi thì throw `ApiError` (hoặc TypeError khi mất mạng) để `teacherError` dịch ra tiếng Việt.
  */
 export async function downloadFile(path: string, fallbackName: string): Promise<string> {
@@ -54,6 +54,8 @@ export async function downloadFile(path: string, fallbackName: string): Promise<
 }
 
 export function downloadErrorMessage(e: unknown): string {
+  if (e instanceof ApiError && e.status === 401) return "Không tải được file. Phiên đăng nhập đã hết. Hãy đăng nhập lại.";
+  if (e instanceof ApiError && e.status === 403) return "Không tải được file. Bạn không có quyền tải file này.";
   if (e instanceof ApiError && e.status === 429) return "Không tải được file. Bạn thao tác quá nhanh, đợi một lát rồi thử lại.";
   return `Không tải được file. ${teacherError(e)}`;
 }

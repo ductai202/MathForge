@@ -70,7 +70,88 @@ describe("Bank page", () => {
     fireEvent.click(await screen.findByRole("checkbox", { name: /Mũ – logarit/ }));
     await waitFor(() => expect(listCalls(api).some((c) => c.search.includes("tags="))).toBe(true));
     const c = listCalls(api).find((x) => x.search.includes("tags="))!;
-    expect(c.search).toBe("?tags=M%C5%A9%20%E2%80%93%20logarit,m%C5%A9%20%E2%80%93%20logarit");
+    expect(c.search).toBe("?tags=M%C5%A9%20%E2%80%93%20logarit&tags=m%C5%A9%20%E2%80%93%20logarit");
+  });
+
+  it("filter changes push history (Back undoes them); search typing replaces", async () => {
+    setup();
+    const { router } = renderRoute("/teacher/bank");
+    fireEvent.click(await screen.findByRole("button", { name: "VD" }));
+    await waitFor(() => expect(router.state.location.search).toBe("?levels=VD"));
+    expect(router.state.historyAction).toBe("PUSH");
+    await act(async () => { await router.navigate(-1); });
+    expect(router.state.location.search).toBe("");
+    await act(async () => { await router.navigate(1); });
+    const input = await screen.findByLabelText("Tìm câu hỏi");
+    fireEvent.change(input, { target: { value: "sin" } });
+    await waitFor(() => expect(router.state.location.search).toContain("q=sin"));
+    expect(router.state.historyAction).toBe("REPLACE");
+  });
+
+  it("an unknown ?tag key shows a removable chip so the list is never filtered by an invisible tag", async () => {
+    const api = setup();
+    const { router } = renderRoute("/teacher/bank?tag=kh%C3%B4ng%20c%C3%B3");
+    const remove = await screen.findByRole("button", { name: "Bỏ nhãn không có" });
+    expect(screen.getByText(/không có \(không còn trong ngân hàng\)/)).toBeInTheDocument();
+    fireEvent.click(remove);
+    await waitFor(() => expect(router.state.location.search).toBe(""));
+    await waitFor(() => expect(listCalls(api).some((c) => c.search === "")).toBe(true));
+    expect(screen.queryByRole("button", { name: "Bỏ nhãn không có" })).toBeNull();
+  });
+
+  it("facets failure with a tag in the URL: the list still loads (unfiltered by tag) and Thử lại refetches facets", async () => {
+    const api = setup({ "GET /bank/facets": { status: 500, json: { error: "internal" } } });
+    renderRoute("/teacher/bank?tag=h%C3%A0m%20s%E1%BB%91");
+    expect(await screen.findByText(/Không tải được bộ lọc\. Máy chủ đang gặp sự cố/)).toBeInTheDocument();
+    expect(screen.getByText(/chưa lọc theo nhãn/)).toBeInTheDocument();
+    expect(await screen.findByText(/71% làm đúng/)).toBeInTheDocument();
+    expect(listCalls(api).every((c) => !c.search.includes("tags="))).toBe(true);
+    api.set("GET /bank/facets", { json: facets });
+    fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    await waitFor(() => expect(listCalls(api).some((c) => c.search.includes("tags=H%C3%A0m"))).toBe(true));
+    expect(screen.queryByText(/Không tải được bộ lọc/)).toBeNull();
+  });
+
+  it("sends each variant once and caps at 100 with a Vietnamese notice", async () => {
+    const many = Array.from({ length: 120 }, (_, i) => `Nhãn ${i}`);
+    const api = setup({
+      "GET /bank/facets": { json: { ...facets, tags: [{ key: "nhiều", label: "Nhiều", count: 5, variants: [...many, ...many] }] } },
+    });
+    renderRoute("/teacher/bank?tag=nhi%E1%BB%81u");
+    expect(await screen.findByText("Chỉ lọc theo 100 cách viết nhãn đầu tiên. Hãy bỏ bớt nhãn đã chọn.")).toBeInTheDocument();
+    await waitFor(() => expect(listCalls(api).some((c) => c.search.includes("tags="))).toBe(true));
+    const sent = listCalls(api).find((c) => c.search.includes("tags="))!.search.split("&").filter((x) => x.includes("tags="));
+    expect(sent).toHaveLength(100);
+    expect(new Set(sent).size).toBe(100);
+  });
+
+  it("a single topic variant containing a comma is sent twice so the server does not split it", async () => {
+    const api = setup({
+      "GET /bank/facets": { json: { ...facets, tags: [{ key: "a, b", label: "A, B", count: 2, variants: ["A, B"] }] } },
+    });
+    renderRoute("/teacher/bank");
+    fireEvent.click(await screen.findByRole("checkbox", { name: /A, B/ }));
+    await waitFor(() => expect(listCalls(api).some((c) => c.search.includes("tags="))).toBe(true));
+    expect(listCalls(api).find((c) => c.search.includes("tags="))!.search).toBe("?tags=A%2C%20B&tags=A%2C%20B");
+  });
+
+  it("an expanded card does not collapse when its content is clicked (only Thu gọn collapses)", async () => {
+    setup({ "GET /bank/questions/a": { json: detail } });
+    renderRoute("/teacher/bank");
+    const content = (await screen.findAllByTestId("bank-card-content"))[0]!;
+    fireEvent.click(content);
+    expect(await screen.findByText("Đoạn dẫn chung")).toBeInTheDocument();
+    fireEvent.click(content);
+    expect(screen.getByText("Đoạn dẫn chung")).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "Thu gọn" })[0]!);
+    expect(screen.queryByText("Đoạn dẫn chung")).toBeNull();
+  });
+
+  it("checkbox label carries the question number", async () => {
+    setup();
+    renderRoute("/teacher/bank");
+    expect(await screen.findByRole("checkbox", { name: "Chọn câu 12" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Chọn câu 13" })).toBeInTheDocument();
   });
 
   it("level button toggles aria-pressed and sends levels", async () => {
@@ -129,7 +210,7 @@ describe("Bank page", () => {
   it("keeps the selection across a filter change and a reload, in selection order", async () => {
     setup();
     const { unmount } = renderRoute("/teacher/bank");
-    const boxes = await screen.findAllByRole("checkbox", { name: "Chọn câu" });
+    const boxes = await screen.findAllByRole("checkbox", { name: /^Chọn câu \d+$/ });
     fireEvent.click(boxes[1]!);
     fireEvent.click(boxes[0]!);
     expect(screen.getByText("2 câu đã chọn")).toBeInTheDocument();
@@ -139,14 +220,14 @@ describe("Bank page", () => {
     unmount();
     renderRoute("/teacher/bank");
     expect(await screen.findByText("2 câu đã chọn")).toBeInTheDocument();
-    expect((await screen.findAllByRole("checkbox", { name: "Chọn câu" })).every((c) => (c as HTMLInputElement).checked)).toBe(true);
+    expect((await screen.findAllByRole("checkbox", { name: /^Chọn câu \d+$/ })).every((c) => (c as HTMLInputElement).checked)).toBe(true);
   });
 
   it("refuses the 201st question with a Vietnamese notice", async () => {
     sessionStorage.setItem(KEY, JSON.stringify(Array.from({ length: 200 }, (_, i) => `x${i}`)));
     setup();
     renderRoute("/teacher/bank");
-    const boxes = await screen.findAllByRole("checkbox", { name: "Chọn câu" });
+    const boxes = await screen.findAllByRole("checkbox", { name: /^Chọn câu \d+$/ });
     fireEvent.click(boxes[0]!);
     expect(await screen.findByText("Tối đa 200 câu mỗi đề")).toBeInTheDocument();
     expect(screen.getByText("200 câu đã chọn")).toBeInTheDocument();
@@ -156,7 +237,7 @@ describe("Bank page", () => {
   it("compose posts title and ids in order, clears the selection and opens the draft", async () => {
     const api = setup({ "POST /bank/compose": { status: 201, json: { examId: "e9", questionCount: 2 } } });
     const { router } = renderRoute("/teacher/bank");
-    const boxes = await screen.findAllByRole("checkbox", { name: "Chọn câu" });
+    const boxes = await screen.findAllByRole("checkbox", { name: /^Chọn câu \d+$/ });
     fireEvent.click(boxes[1]!);
     fireEvent.click(boxes[0]!);
     fireEvent.click(screen.getByRole("button", { name: "Tạo đề từ câu đã chọn" }));
@@ -173,7 +254,7 @@ describe("Bank page", () => {
   it("compose failure shows a Vietnamese message and keeps the selection", async () => {
     setup({ "POST /bank/compose": { status: 400, json: { error: "invalid_body" } } });
     renderRoute("/teacher/bank");
-    fireEvent.click((await screen.findAllByRole("checkbox", { name: "Chọn câu" }))[0]!);
+    fireEvent.click((await screen.findAllByRole("checkbox", { name: /^Chọn câu \d+$/ }))[0]!);
     fireEvent.click(screen.getByRole("button", { name: "Tạo đề từ câu đã chọn" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Lưu" }));
@@ -185,7 +266,7 @@ describe("Bank page", () => {
   it("compose 500 and 429 are mapped, Escape closes the dialog", async () => {
     const api = setup({ "POST /bank/compose": { status: 500, json: { error: "internal" } } });
     renderRoute("/teacher/bank");
-    fireEvent.click((await screen.findAllByRole("checkbox", { name: "Chọn câu" }))[0]!);
+    fireEvent.click((await screen.findAllByRole("checkbox", { name: /^Chọn câu \d+$/ }))[0]!);
     fireEvent.click(screen.getByRole("button", { name: "Tạo đề từ câu đã chọn" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Lưu" }));
@@ -226,7 +307,7 @@ describe("Bank page", () => {
     renderRoute("/teacher/bank");
     expect(await screen.findByText(/31 câu khớp bộ lọc/)).toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: "Tải thêm" }));
-    await waitFor(() => expect(screen.getAllByRole("checkbox", { name: "Chọn câu" })).toHaveLength(3));
+    await waitFor(() => expect(screen.getAllByRole("checkbox", { name: /^Chọn câu \d+$/ })).toHaveLength(3));
     expect(listCalls(api).some((c) => c.search === "?offset=30")).toBe(true);
     expect(screen.queryByRole("button", { name: "Tải thêm" })).toBeNull();
   });

@@ -50,9 +50,7 @@ function MostMissed({ id, examId, stats }: { id: string; examId: string; stats: 
           </div>
         );
       })}
-      {d && d.counted > 0 && (
-        <Link to={`/teacher/exams/${examId}?assignment=${id}`} className="text-[13px] font-semibold">Xem thống kê từng câu ›</Link>
-      )}
+      <Link to={`/teacher/exams/${examId}?assignment=${id}`} className="text-[13px] font-semibold">Xem thống kê từng câu ›</Link>
     </section>
   );
 }

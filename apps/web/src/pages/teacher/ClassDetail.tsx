@@ -317,12 +317,12 @@ export default function ClassDetail() {
 
       <div className="flex gap-1 border-b border-line">
         <div className="flex gap-1" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === "students"} className={tabCls(tab === "students")} onClick={() => setTab("students")}>
-          Học sinh
-        </button>
-        <button type="button" role="tab" aria-selected={tab === "assigned"} className={tabCls(tab === "assigned")} onClick={() => setTab("assigned")}>
-          Bài đã giao
-        </button>
+          <button type="button" role="tab" aria-selected={tab === "students"} className={tabCls(tab === "students")} onClick={() => setTab("students")}>
+            Học sinh
+          </button>
+          <button type="button" role="tab" aria-selected={tab === "assigned"} className={tabCls(tab === "assigned")} onClick={() => setTab("assigned")}>
+            Bài đã giao
+          </button>
         </div>
         <Link
           to={`/teacher/docs?class=${c.id}`}

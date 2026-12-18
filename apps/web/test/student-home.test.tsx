@@ -57,6 +57,22 @@ describe("student home", () => {
   });
 });
 
+describe("home topic dropdown", () => {
+  it("lists a question-level-only topic without ?tag= and filtering by it works", async () => {
+    const withTopic: StudentAssignment = { ...base, id: "q1", examTitle: "Đề có chuyên đề câu", tags: ["hsa"], topics: ["Hình học không gian"] };
+    const other: StudentAssignment = { ...base, id: "q2", examTitle: "Đề khác", tags: ["hsa"], topics: ["Xác suất"] };
+    mockApi({ "GET /auth/me": { json: { user: student } }, "GET /me/assignments": { json: [withTopic, other] } });
+    renderRoute("/");
+    await screen.findByText("Đề có chuyên đề câu");
+    const select = screen.getByLabelText("Chuyên đề");
+    expect(within(select).getByRole("option", { name: "Hình học không gian" })).toBeInTheDocument();
+    expect(within(select).getByRole("option", { name: "Xác suất" })).toBeInTheDocument();
+    fireEvent.change(select, { target: { value: "Hình học không gian" } });
+    expect(screen.queryByText("Đề khác")).toBeNull();
+    expect(screen.getByText("Đề có chuyên đề câu")).toBeInTheDocument();
+  });
+});
+
 describe("home tag param", () => {
   it("filters by a topic that exists only at question level", async () => {
     const withTopic: StudentAssignment = { ...base, id: "q1", examTitle: "Đề có chuyên đề câu", tags: ["hsa"], topics: ["Hình học không gian"] };

@@ -7,7 +7,7 @@ export default defineConfig({
     setupFiles: ["./test/setup.ts"],
     include: ["test/**/*.test.{ts,tsx}"],
     css: false,
-    // Chạy song song cả bộ test thì vài test nặng (student-home) vượt mốc 5 giây mặc định.
-    testTimeout: 15000,
+    // Chạy song song cả bộ test thì các test dựng cả router (student-home, ClassDetail...) vượt mốc 5 giây mặc định.
+    testTimeout: 20000,
   },
 });
