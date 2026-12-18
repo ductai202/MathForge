@@ -14,6 +14,20 @@ import {
 } from "../src/db/schema";
 import { createTestDb, seedGuestLink, seedStudent, seedUser } from "./helpers";
 
+/** Lỗi phải nhắc tên ràng buộc (ở message, hoặc ở `cause` mà Drizzle bọc lỗi Postgres). */
+async function rejectsWith(p: PromiseLike<unknown>, constraint: string): Promise<void> {
+  let err: unknown;
+  try {
+    await p;
+  } catch (e) {
+    err = e;
+  }
+  expect(err, `expected violation of ${constraint}`).toBeDefined();
+  const parts: string[] = [];
+  for (let e: any = err; e; e = e.cause) parts.push(String(e.message ?? ""), String(e.constraint ?? ""), String(e.detail ?? ""));
+  expect(parts.join(" | ")).toContain(constraint);
+}
+
 const drizzleDir = fileURLToPath(new URL("../drizzle", import.meta.url));
 
 function migrationSql(prefix: string): string {
@@ -86,12 +100,16 @@ describe("schema p3", () => {
     return g!.id;
   };
 
-  const guestAttempt = (assignmentId: string, owner: { studentId?: string | null; guestId?: string | null }) =>
+  const insertAttempt = (
+    assignmentId: string,
+    owner: { studentId?: string | null; guestId?: string | null },
+    attemptNo = 1,
+  ) =>
     db.insert(attempts).values({
       assignmentId,
       studentId: owner.studentId ?? null,
       guestId: owner.guestId ?? null,
-      attemptNo: 1,
+      attemptNo,
       status: "in_progress",
       startedAt: new Date(),
       questionOrder: [1, 2, 3],
@@ -101,16 +119,16 @@ describe("schema p3", () => {
   it("rejects attempt with both student and guest, and with neither", async () => {
     const link = await seedGuestLink(db, teacherId, { examId });
     const guestId = await addGuest(link.id, "0987654321");
-    await expect(guestAttempt(link.assignmentId, { studentId, guestId })).rejects.toThrow();
-    await expect(guestAttempt(link.assignmentId, {})).rejects.toThrow();
-    await guestAttempt(link.assignmentId, { guestId });
+    await rejectsWith(insertAttempt(link.assignmentId, { studentId, guestId }), "attempts_owner_check");
+    await rejectsWith(insertAttempt(link.assignmentId, {}), "attempts_owner_check");
+    await insertAttempt(link.assignmentId, { guestId });
   });
 
   it("allows only one attempt per guest", async () => {
     const link = await seedGuestLink(db, teacherId, { examId });
     const guestId = await addGuest(link.id, "0987654321");
-    await guestAttempt(link.assignmentId, { guestId });
-    await expect(
+    await insertAttempt(link.assignmentId, { guestId });
+    await rejectsWith(
       db.insert(attempts).values({
         assignmentId: link.assignmentId,
         guestId,
@@ -120,21 +138,40 @@ describe("schema p3", () => {
         questionOrder: [1],
         maxScore: 1,
       }),
-    ).rejects.toThrow();
+      "attempts_one_per_guest",
+    );
+  });
+
+  it("two guests can have in_progress attempts on the same assignment", async () => {
+    const link = await seedGuestLink(db, teacherId, { examId });
+    const g1 = await addGuest(link.id, "0987654321");
+    const g2 = await addGuest(link.id, "0912345678");
+    await insertAttempt(link.assignmentId, { guestId: g1 });
+    await insertAttempt(link.assignmentId, { guestId: g2 });
+    expect(await db.select().from(attempts).where(eq(attempts.assignmentId, link.assignmentId))).toHaveLength(2);
+  });
+
+  it("attempts_one_open still rejects a second in_progress attempt for a student", async () => {
+    const [a] = await db
+      .insert(assignments)
+      .values({ examId, teacherId, mode: "test", opensAt: new Date() })
+      .returning({ id: assignments.id });
+    await insertAttempt(a!.id, { studentId }, 1);
+    await rejectsWith(insertAttempt(a!.id, { studentId }, 2), "attempts_one_open");
   });
 
   it("unique (link, phone); same phone on another link is fine", async () => {
     const l1 = await seedGuestLink(db, teacherId, { examId });
     const l2 = await seedGuestLink(db, teacherId, { examId });
     await addGuest(l1.id, "0987654321");
-    await expect(addGuest(l1.id, "0987654321")).rejects.toThrow();
+    await rejectsWith(addGuest(l1.id, "0987654321"), "guests_link_phone");
     await addGuest(l2.id, "0987654321");
   });
 
   it("deleting a link cascades to guests and their attempts", async () => {
     const link = await seedGuestLink(db, teacherId, { examId });
     const guestId = await addGuest(link.id, "0987654321");
-    await guestAttempt(link.assignmentId, { guestId });
+    await insertAttempt(link.assignmentId, { guestId });
     await db.delete(guestLinks).where(eq(guestLinks.id, link.id));
     expect(await db.select().from(guests)).toHaveLength(0);
     expect(await db.select().from(attempts)).toHaveLength(0);
@@ -142,22 +179,26 @@ describe("schema p3", () => {
 
   it("blocks exam delete while a link exists", async () => {
     await seedGuestLink(db, teacherId, { examId });
-    await expect(db.delete(exams).where(eq(exams.id, examId))).rejects.toThrow();
+    await rejectsWith(db.delete(exams).where(eq(exams.id, examId)), "assignments_exam_id_exams_id_fk");
   });
 
   it("blocks assignment delete while a link references it", async () => {
     const link = await seedGuestLink(db, teacherId, { examId });
-    await expect(db.delete(assignments).where(eq(assignments.id, link.assignmentId))).rejects.toThrow();
+    await rejectsWith(
+      db.delete(assignments).where(eq(assignments.id, link.assignmentId)),
+      "guest_links_assignment_id_assignments_id_fk",
+    );
   });
 
   it("rejects unknown link kind, audience and guest status", async () => {
     const link = await seedGuestLink(db, teacherId, { examId });
-    await expect(db.update(guestLinks).set({ kind: "other" }).where(eq(guestLinks.id, link.id))).rejects.toThrow();
-    await expect(
+    await rejectsWith(db.update(guestLinks).set({ kind: "other" }).where(eq(guestLinks.id, link.id)), "guest_links_kind_check");
+    await rejectsWith(
       db.update(assignments).set({ audience: "others" }).where(eq(assignments.id, link.assignmentId)),
-    ).rejects.toThrow();
+      "assignments_audience_check",
+    );
     const guestId = await addGuest(link.id, "0987654321");
-    await expect(db.update(guests).set({ status: "bogus" }).where(eq(guests.id, guestId))).rejects.toThrow();
+    await rejectsWith(db.update(guests).set({ status: "bogus" }).where(eq(guests.id, guestId)), "guests_status_check");
   });
 
   it("seedGuestLink creates a hidden guests-audience assignment without targets", async () => {
