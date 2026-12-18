@@ -1,6 +1,8 @@
 import {
   formatPhone,
+  GUEST_STATUS_LABEL,
   isTopicTag,
+  type GuestRow,
   type SheetCell,
   type ClassMember,
   type CommonWrong,
@@ -117,4 +119,22 @@ export function rosterSheet(_cls: { code: string }, members: ClassMember[]): She
       m.lastLoginAt ? formatVnDateTime(m.lastLoginAt) : null,
     ]);
   return { name: "Danh sách lớp", rows: [header, ...rows], widths: [28, 14, 14, 24, 8, 11, 11, 12, 19] };
+}
+
+/** Danh sách khách (đã lọc). SĐT là chuỗi `0987 654 321`; tên khách do khách tự gõ nên đi qua bộ ghi chống chèn công thức. */
+export function guestsSheet(rows: GuestRow[]): Sheet {
+  const header: SheetCell[] = ["Họ tên", "SĐT", "Trường", "Lớp", "Link", "Nguồn (src)", "Điểm", "Điểm tối đa", "Làm lúc", "Trạng thái"];
+  const body: SheetCell[][] = rows.map((g) => [
+    g.name,
+    g.phone,
+    g.school,
+    g.grade,
+    g.linkName,
+    g.src,
+    g.score,
+    g.maxScore,
+    formatVnDateTime(g.submittedAt ?? g.startedAt),
+    GUEST_STATUS_LABEL[g.status],
+  ]);
+  return { name: "Danh sách khách", rows: [header, ...body], widths: [26, 15, 24, 8, 22, 16, 8, 11, 17, 16] };
 }

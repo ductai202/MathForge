@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GuestListView, GuestRow } from "@ttc/core";
 import { mockApi, renderRoute, teacher } from "./helpers";
 
@@ -32,7 +32,7 @@ function setup(v: GuestListView = view()) {
 afterEach(() => vi.useRealTimers());
 
 describe("Guests page", () => {
-  it("renders rows as in the design and no Xuất Excel", async () => {
+  it("renders rows as in the design", async () => {
     setup();
     renderRoute("/teacher/guests");
     expect(await screen.findByRole("heading", { name: "Danh sách khách" })).toBeInTheDocument();
@@ -46,7 +46,6 @@ describe("Guests page", () => {
     expect(screen.getByText("Đã gọi · đăng ký lớp")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Muốn tư vấn (12)" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Chưa liên hệ (9)" })).toBeInTheDocument();
-    expect(screen.queryByText(/Xuất Excel/)).toBeNull();
     expect(screen.getByText("Trần Gia Bảo").closest("a")).toHaveAttribute("href", "/teacher/attempts/at1");
     expect(screen.getByText("Hoàng Anh Thư").closest("a")).toBeNull();
     expect(screen.getByText("Số điện thoại chỉ thầy xem được. Khách đồng ý cho liên hệ khi bắt đầu làm bài.")).toBeInTheDocument();
@@ -163,5 +162,88 @@ describe("Guests page", () => {
     renderRoute("/teacher/guests");
     expect(await screen.findByText("<img src=x onerror=alert(1)>")).toBeInTheDocument();
     expect(document.querySelector("table img")).toBeNull();
+  });
+});
+
+describe("Guests page: Xuất Excel", () => {
+  let blobs: Blob[];
+  let revoked: string[];
+  beforeEach(() => {
+    blobs = [];
+    revoked = [];
+    Object.assign(URL, { createObjectURL: (b: Blob) => (blobs.push(b), "blob:g"), revokeObjectURL: (u: string) => void revoked.push(u) });
+  });
+
+  it("is a real link carrying the current filters (not the page)", async () => {
+    setup();
+    renderRoute("/teacher/guests?link=l1&status=wants_callback&q=nam&page=2");
+    const a = await screen.findByRole("link", { name: "Xuất Excel" });
+    const href = a.getAttribute("href")!;
+    expect(href).toContain("/teacher/guests/export?");
+    const qs = new URLSearchParams(href.split("?")[1]);
+    expect(qs.get("format")).toBe("xlsx");
+    expect(qs.get("link")).toBe("l1");
+    expect(qs.get("status")).toBe("wants_callback");
+    expect(qs.get("q")).toBe("nam");
+    expect(qs.has("page")).toBe(false);
+  });
+
+  it("without filters the href is just format=xlsx", async () => {
+    setup();
+    renderRoute("/teacher/guests");
+    const a = await screen.findByRole("link", { name: "Xuất Excel" });
+    expect(a.getAttribute("href")).toMatch(/\/teacher\/guests\/export\?format=xlsx$/);
+  });
+
+  it("downloads with the server filename and revokes the URL after 10 s", async () => {
+    const api = setup();
+    api.set("GET /teacher/guests/export", () =>
+      new Response(new Uint8Array([80, 75, 3, 4]), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "Content-Disposition": `attachment; filename="khach-20261218.xlsx"; filename*=UTF-8''khach-20261218.xlsx`,
+        },
+      }),
+    );
+    const names: string[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      if (this.download) names.push(this.download);
+    });
+    renderRoute("/teacher/guests?status=new");
+    await screen.findByText("Trần Gia Bảo");
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.click(screen.getByRole("link", { name: "Xuất Excel" }));
+    await waitFor(() => expect(blobs).toHaveLength(1));
+    expect(api.to("GET", "/teacher/guests/export")[0]!.search).toBe("?status=new&format=xlsx");
+    expect(names).toContain("khach-20261218.xlsx");
+    expect(revoked).toHaveLength(0);
+    vi.advanceTimersByTime(10_000);
+    expect(revoked).toEqual(["blob:g"]);
+    click.mockRestore();
+  });
+
+  it.each([
+    [404, "not_found", /Không tìm thấy/],
+    [429, "too_many", /quá nhanh/],
+    [500, "server_error", /Máy chủ đang gặp sự cố/],
+  ])("shows a Vietnamese message and saves nothing on %i", async (status, error, msg) => {
+    const api = setup();
+    api.set("GET /teacher/guests/export", { status, json: { error } });
+    renderRoute("/teacher/guests");
+    await screen.findByText("Trần Gia Bảo");
+    fireEvent.click(screen.getByRole("link", { name: "Xuất Excel" }));
+    expect(await screen.findByText(msg)).toBeInTheDocument();
+    expect(blobs).toHaveLength(0);
+  });
+
+  it("never saves a 200 JSON body as a file", async () => {
+    const api = setup();
+    api.set("GET /teacher/guests/export", () => new Response(JSON.stringify({ error: "oops" }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    renderRoute("/teacher/guests");
+    await screen.findByText("Trần Gia Bảo");
+    fireEvent.click(screen.getByRole("link", { name: "Xuất Excel" }));
+    expect(await screen.findByText(/Không tải được file/)).toBeInTheDocument();
+    expect(blobs).toHaveLength(0);
   });
 });

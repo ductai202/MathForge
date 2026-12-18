@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { GUEST_STATUS_LABEL } from "@ttc/core";
 import type { GuestLinkSummary, GuestListView, GuestRow, GuestStatus } from "@ttc/core";
+import { DownloadLink } from "../../components/teacher/DownloadLink";
 import { ErrorBox } from "../../components/teacher/ErrorBox";
 import { api } from "../../lib/api";
 import { formatDayMonthHm, formatScore } from "../../lib/format";
@@ -77,6 +78,11 @@ export default function Guests() {
   if (status) search.set("status", status);
   if (page > 1) search.set("page", String(page));
   const qs = search.toString();
+  // File xuất lấy theo bộ lọc đang chọn, không theo trang.
+  const exportParams = new URLSearchParams(search);
+  exportParams.delete("page");
+  exportParams.set("format", "xlsx");
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const list = useQuery({
     queryKey: ["teacher-guests", qs],
@@ -113,10 +119,21 @@ export default function Guests() {
 
   return (
     <>
-      <div className="flex flex-col gap-1">
-        <h1 className="m-0 text-[26px] text-navy">Danh sách khách</h1>
-        <span className="text-sm text-muted">{d ? `Người đã làm đề qua link khách · ${d.total} người` : "Người đã làm đề qua link khách"}</span>
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div className="flex flex-col gap-1">
+          <h1 className="m-0 text-[26px] text-navy">Danh sách khách</h1>
+          <span className="text-sm text-muted">{d ? `Người đã làm đề qua link khách · ${d.total} người` : "Người đã làm đề qua link khách"}</span>
+        </div>
+        <DownloadLink
+          path={`/teacher/guests/export?${exportParams.toString()}`}
+          fallbackName="khach.xlsx"
+          onError={setExportError}
+          className="inline-flex items-center min-h-[42px] px-4 rounded-[10px] bg-ok text-white hover:text-white text-sm font-semibold"
+        >
+          Xuất Excel
+        </DownloadLink>
       </div>
+      {exportError && <ErrorBox>{exportError}</ErrorBox>}
 
       <div className="flex gap-2.5 flex-wrap items-center">
         <label className="flex items-center gap-2 h-10 w-[280px] max-w-full border border-line rounded-[10px] px-3 bg-white box-border">
