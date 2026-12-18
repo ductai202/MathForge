@@ -221,7 +221,7 @@ function AssignedTab({ classId }: { classId: string }) {
   );
 }
 
-/** Chi tiết lớp (GvChiTietLop.dc.html). Nhập Excel và tab Tài liệu làm ở P4. */
+/** Chi tiết lớp (GvChiTietLop.dc.html). Nhập Excel làm ở Task 9. */
 export default function ClassDetail() {
   const { id = "" } = useParams();
   const qc = useQueryClient();
@@ -297,6 +297,12 @@ export default function ClassDetail() {
         <button type="button" role="tab" aria-selected={tab === "assigned"} className={tabCls(tab === "assigned")} onClick={() => setTab("assigned")}>
           Bài đã giao
         </button>
+        <Link
+          to={`/teacher/docs?class=${c.id}`}
+          className="px-3.5 py-2.5 text-sm text-muted min-h-11 box-border flex items-center border-b-[3px] border-transparent hover:text-navy-2"
+        >
+          Tài liệu của lớp
+        </Link>
       </div>
 
       {reset.isError && <ErrorBox>{teacherError(reset.error)}</ErrorBox>}

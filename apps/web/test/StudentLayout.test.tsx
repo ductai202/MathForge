@@ -3,14 +3,15 @@ import { describe, expect, it } from "vitest";
 import { mockApi, renderRoute, student, teacher } from "./helpers";
 
 describe("StudentLayout", () => {
-  it("renders the tab bar for a student, without the Tài liệu tab", async () => {
+  it("renders the tab bar for a student with the four tabs in order", async () => {
     mockApi({ "GET /auth/me": { json: { user: student } } });
     renderRoute("/");
     const nav = await screen.findByRole("navigation", { name: "Điều hướng chính" });
     expect(nav).toHaveTextContent("Trang chủ");
     expect(within(nav).getByRole("link", { name: "Kết quả" })).toHaveAttribute("href", "/history");
     expect(within(nav).getByRole("link", { name: "Tài khoản" })).toHaveAttribute("href", "/me");
-    expect(screen.queryByText("Tài liệu")).toBeNull();
+    expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual(["Trang chủ", "Kết quả", "Tài liệu", "Tài khoản"]);
+    expect(within(nav).getByRole("link", { name: "Tài liệu" })).toHaveAttribute("href", "/docs");
     expect(within(nav).getByRole("link", { name: "Trang chủ" })).toHaveClass("font-bold");
   });
 

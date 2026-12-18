@@ -76,3 +76,16 @@ export function formatDayMonthHm(iso: string | null | undefined): string {
 export function safeHttpUrl(u: string | null | undefined): string | null {
   return u && /^https?:\/\/\S+$/i.test(u) ? u : null;
 }
+
+/** 1_258_291 -> "1,2 MB"; 327_155_712 -> "312 MB"; 10 GiB -> "10 GB". */
+export function formatBytes(n: number): string {
+  if (!Number.isFinite(n) || n < 1024) return `${Math.max(0, Math.round(n || 0))} B`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let v = n / 1024;
+  let i = 0;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  return `${v.toLocaleString("vi-VN", { maximumFractionDigits: v >= 100 ? 0 : 1 })} ${units[i]}`;
+}

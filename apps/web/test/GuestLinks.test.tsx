@@ -36,7 +36,7 @@ afterEach(() => {
 });
 
 describe("Teacher sidebar P3", () => {
-  it("shows KHÁCH group, Cài đặt, and keeps P4 items hidden", async () => {
+  it("shows KHÁCH group, Cài đặt, and keeps Ngân hàng câu hỏi hidden", async () => {
     setup();
     // /teacher/guests is routed by the guest-list page; here the sidebar is rendered directly for that key.
     render(<MemoryRouter><TeacherSidebar active="khach" onLogout={() => {}} /></MemoryRouter>);
@@ -48,7 +48,7 @@ describe("Teacher sidebar P3", () => {
     expect(within(nav).getByRole("link", { name: "Danh sách khách" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getByRole("link", { name: "Link khách" })).not.toHaveAttribute("aria-current");
     expect(within(nav).queryByText("Ngân hàng câu hỏi")).toBeNull();
-    expect(within(nav).queryByText("Tài liệu")).toBeNull();
+    expect(within(nav).getByRole("link", { name: "Tài liệu" })).toBeInTheDocument();
     // order: KHÁCH sits between LỚP HỌC and HỆ THỐNG
     const labels = ["LỚP HỌC", "KHÁCH", "HỆ THỐNG"].map((t) => within(nav).getByText(t));
     expect(labels[0]!.compareDocumentPosition(labels[1]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
