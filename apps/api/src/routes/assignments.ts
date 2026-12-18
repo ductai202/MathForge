@@ -5,6 +5,7 @@ import { requireUser, type AppEnv } from "../auth/middleware";
 import { summarize, targetedStudents } from "../assignments/access";
 import { finalizeExpired } from "../attempts/finalize";
 import { studentAudience } from "../attempts/ops";
+import { loadQuestionStats } from "../stats/queries";
 import { ownsClass, teacherOwnsStudent } from "../classes/access";
 import type { Db } from "../db/client";
 import { assignmentTargets, assignments, attempts, exams, users } from "../db/schema";
@@ -180,6 +181,15 @@ assignmentRoutes.delete("/:id", async (c) => {
   if (has) return c.json({ error: "has_attempts" }, 409);
   await db.delete(assignments).where(eq(assignments.id, a.id));
   return c.body(null, 204);
+});
+
+assignmentRoutes.get("/:id/question-stats", async (c) => {
+  const db = c.get("db");
+  const a = await owned(db, c.get("user").id, c.req.param("id"));
+  if (!a) return c.json({ error: "not_found" }, 404);
+  await finalizeExpired(db, { assignmentId: a.id }, c.get("now")());
+  c.header("Cache-Control", "no-store");
+  return c.json(await loadQuestionStats(db, a.id));
 });
 
 assignmentRoutes.get("/:id/scores", async (c) => {

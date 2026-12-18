@@ -6,6 +6,7 @@ import { canAccessAssignment, studentAssignmentIds } from "../assignments/access
 import { finalizeExpired } from "../attempts/finalize";
 import { createAttempt, studentAudience } from "../attempts/ops";
 import { findJoinableClass } from "../classes/access";
+import { loadStudentStats } from "../stats/queries";
 import { loadSettings } from "../settings/load";
 import type { Db } from "../db/client";
 import { assignmentTargets, assignments, attemptAnswers, attempts, classMembers, classes, exams, questions, users } from "../db/schema";
@@ -281,4 +282,13 @@ meRoutes.get("/attempts", async (c) => {
     scale: r.scale ?? null,
   }));
   return c.json(out);
+});
+
+meRoutes.get("/stats", async (c) => {
+  const db = c.get("db");
+  const now = c.get("now")();
+  const studentId = c.get("user").id;
+  await finalizeExpired(db, { studentId }, now);
+  c.header("Cache-Control", "no-store");
+  return c.json(await loadStudentStats(db, studentId, now));
 });
