@@ -12,6 +12,9 @@ function activeKey(pathname: string): SidebarKey {
   if (pathname.startsWith("/teacher/exams")) return "de";
   if (pathname.startsWith("/teacher/import")) return "nhap";
   if (pathname.startsWith("/teacher/api-keys")) return "api";
+  if (pathname.startsWith("/teacher/guest-links")) return "link";
+  if (pathname.startsWith("/teacher/guests")) return "khach";
+  if (pathname.startsWith("/teacher/settings")) return "caidat";
   return "";
 }
 
