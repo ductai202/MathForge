@@ -89,3 +89,23 @@ export function formatBytes(n: number): string {
   }
   return `${v.toLocaleString("vi-VN", { maximumFractionDigits: v >= 100 ? 0 : 1 })} ${units[i]}`;
 }
+
+/** Làm tròn 1 chữ số thập phân. */
+export function round1(n: number): number {
+  return Math.round(n * 10) / 10;
+}
+
+/** Chênh lệch có dấu: 0.8 -> "+0,8", -0.3 -> "−0,3" (U+2212), 0 -> "0", null/không hữu hạn -> "—". */
+export function formatSigned(n: number | null | undefined): string {
+  if (n == null || !Number.isFinite(n)) return "—";
+  const r = round1(n);
+  if (r === 0) return "0";
+  const body = Math.abs(r).toLocaleString("vi-VN", { maximumFractionDigits: 1 });
+  return `${r > 0 ? "+" : "−"}${body}`;
+}
+
+/** Điểm một dòng lịch sử: có `scale` thì quy về thang đó ("7,2"), không thì "38/50". */
+export function formatHistoryScore(score: number, maxScore: number, scale: number | null): string {
+  if (scale != null && maxScore > 0) return formatScore(round1((score / maxScore) * scale));
+  return `${formatScore(score)}/${formatScore(maxScore)}`;
+}

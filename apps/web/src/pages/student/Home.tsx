@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
+import { tagKey } from "@ttc/core";
 import { useQuery } from "@tanstack/react-query";
 import type { StudentAssignment } from "@ttc/core";
 import { api } from "../../lib/api";
@@ -64,12 +65,17 @@ export default function Home() {
   const me = useMe();
   const q = useQuery({ queryKey: ["me", "assignments"], queryFn: () => api<StudentAssignment[]>("/me/assignments") });
   const [filter, setFilter] = useState<Filter>("all");
-  const [tag, setTag] = useState("");
+  const [params] = useSearchParams();
+  const [tagChoice, setTag] = useState<string | null>(null);
 
   const name = me.data?.user.displayName ?? "";
   const all = q.data ?? [];
   const resume = all.find((a) => a.mode === "test" && a.state === "in_progress" && a.current);
   const tags = [...new Set(all.flatMap((a) => a.tags))].sort((x, y) => x.localeCompare(y, "vi"));
+  // `?tag=` đặt sẵn bộ lọc Chuyên đề; nhãn không có trong danh sách thì bỏ qua.
+  const wanted = params.get("tag") ?? "";
+  const fromUrl = tags.find((t) => t === wanted) ?? (wanted ? tags.find((t) => tagKey(t) === tagKey(wanted)) : undefined) ?? "";
+  const tag = tagChoice ?? fromUrl;
   const classNames = [...new Set(all.map((a) => a.className).filter((c): c is string => !!c))];
   const shown = all.filter(
     (a) =>

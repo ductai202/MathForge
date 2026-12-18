@@ -165,7 +165,9 @@ function StudentTable({ members, onReset, busyId }: { members: ClassMember[]; on
             const label = m.resetRequested ? "Xin đặt lại MK" : m.lastLoginAt ? "Đặt lại mật khẩu" : "Cấp lại mật khẩu tạm";
             return (
               <tr key={m.userId}>
-                <th scope="row" className={`${TD} font-semibold text-left`}>{m.name}</th>
+                <th scope="row" className={`${TD} font-semibold text-left`}>
+                  <Link to={`/teacher/students/${m.userId}`}>{m.name}</Link>
+                </th>
                 <td className={`${TD} text-muted`}>{m.phone ? formatPhone(m.phone) : m.username}</td>
                 <td className={`${TD} text-right`}>{m.submittedCount}</td>
                 <td className={`${TD} text-right font-bold ${low ? "text-bad" : m.avg10 == null ? "text-muted font-normal" : ""}`}>

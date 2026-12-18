@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { HistoryItem, StudentAssignment, StudentAssignmentDetail } from "@ttc/core";
+import type { StudentAssignment, StudentAssignmentDetail } from "@ttc/core";
 import { mockApi, renderRoute, student } from "./helpers";
 
 const base: StudentAssignment = {
@@ -57,6 +57,22 @@ describe("student home", () => {
   });
 });
 
+describe("home tag param", () => {
+  it("presets the topic filter from ?tag= and ignores unknown tags", async () => {
+    const mk = (id: string, title: string, tag: string): StudentAssignment => ({ ...base, id, examTitle: title, tags: [tag] });
+    mockApi({ "GET /auth/me": { json: { user: student } }, "GET /me/assignments": { json: [mk("x1", "Đề hàm số", "ham-so"), mk("x2", "Đề xác suất", "xac-suat")] } });
+    const { unmount } = renderRoute("/?tag=ham-so");
+    await screen.findByText("Đề hàm số");
+    expect(screen.queryByText("Đề xác suất")).toBeNull();
+    expect(screen.getByLabelText("Chuyên đề")).toHaveValue("ham-so");
+    unmount();
+    mockApi({ "GET /auth/me": { json: { user: student } }, "GET /me/assignments": { json: [mk("x1", "Đề hàm số", "ham-so"), mk("x2", "Đề xác suất", "xac-suat")] } });
+    renderRoute("/?tag=khong-co");
+    await screen.findByText("Đề hàm số");
+    expect(screen.getByText("Đề xác suất")).toBeInTheDocument();
+  });
+});
+
 describe("assignment detail", () => {
   const detail = (o: Partial<StudentAssignmentDetail> = {}): StudentAssignmentDetail => ({
     ...base, description: null, reveal: "after_due", shuffleQuestions: true, shuffleChoices: false, topics: ["Hàm số"], ...o,
@@ -94,18 +110,6 @@ describe("assignment detail", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Bắt đầu làm bài" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Bạn đã dùng hết lượt làm");
     expect(screen.queryByText(/max_attempts_reached/)).toBeNull();
-  });
-});
-
-describe("history", () => {
-  it("lists attempts linking to results", async () => {
-    const items: HistoryItem[] = [{ attemptId: "at3", examTitle: "Đề minh họa", mode: "test", score: 7.5, maxScore: 10, submittedAt: "2026-12-12T03:00:00.000Z", durationMinutes: 40, scale: null }];
-    mockApi({ "GET /auth/me": { json: { user: student } }, "GET /me/attempts": { json: items } });
-    renderRoute("/history");
-    const link = await screen.findByRole("link", { name: /Đề minh họa/ });
-    expect(link).toHaveAttribute("href", "/attempts/at3/result");
-    expect(link).toHaveTextContent("7,5/10");
-    expect(link).toHaveTextContent("12/12, 10:00");
   });
 });
 

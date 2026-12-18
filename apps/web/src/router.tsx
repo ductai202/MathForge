@@ -7,6 +7,7 @@ import ClassDetail from "./pages/teacher/ClassDetail";
 import Exams from "./pages/teacher/Exams";
 import ExamPreview from "./pages/teacher/ExamPreview";
 import Assign from "./pages/teacher/Assign";
+import StudentStats from "./pages/teacher/StudentStats";
 import Scores from "./pages/teacher/Scores";
 import Import from "./pages/teacher/Import";
 import ApiKeys from "./pages/teacher/ApiKeys";
@@ -69,6 +70,7 @@ export const routes: RouteObject[] = [
       { path: "docs", element: <Documents /> },
       { path: "classes", element: <Classes /> },
       { path: "classes/:id", element: <ClassDetail /> },
+      { path: "students/:id", element: <StudentStats /> },
       { path: "assign", element: <Assign /> },
       { path: "scores", element: <Scores /> },
       { path: "api-keys", element: <ApiKeys /> },

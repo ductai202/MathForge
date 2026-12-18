@@ -33,6 +33,12 @@ function setup() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Teacher ClassDetail", () => {
+  it("links each student name to the student statistics page", async () => {
+    setup();
+    renderRoute("/teacher/classes/c1");
+    expect(await screen.findByRole("link", { name: "Nguyễn Minh Anh" })).toHaveAttribute("href", "/teacher/students/u-anh");
+  });
+
   it("shows the header, pending block and student table", async () => {
     setup();
     renderRoute("/teacher/classes/c1");
