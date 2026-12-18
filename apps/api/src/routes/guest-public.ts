@@ -304,3 +304,40 @@ guestPublicRoutes.get("/:code/result", async (c) => {
     throw e;
   }
 });
+
+/**
+ * "Gọi lại tư vấn cho tôi". Luôn 204 (không lộ SĐT nào đã làm); khách nhận diện bằng cookie, không có thì bằng SĐT.
+ * Chỉ đặt `wants_callback` khi đang `new`, không ghi đè trạng thái đã gọi.
+ */
+guestPublicRoutes.post("/:code/callback", async (c) => {
+  const ctx = await resolveLink(c);
+  if (ctx instanceof Response) return ctx;
+  const db = c.get("db");
+  const now = c.get("now")();
+  const wait = await consume(db, [{ key: await throttleKey(LIMITS.guestCallback, clientIp(c)), limit: LIMITS.guestCallback }], now);
+  if (wait !== null) return tooMany(c, wait);
+
+  let g = await guestFromCookie(c, ctx.link.id);
+  if (!g) {
+    const body = await readJson(c);
+    const raw = isObject(body) && typeof body.phone === "string" && body.phone.length <= 32 ? body.phone : null;
+    const phone = raw ? normalizePhone(raw) : null;
+    if (phone) {
+      [g] = await db
+        .select()
+        .from(guests)
+        .where(and(eq(guests.linkId, ctx.link.id), eq(guests.phone, phone)))
+        .limit(1);
+    }
+  }
+  if (g) {
+    await db
+      .update(guests)
+      .set({
+        callbackRequestedAt: sql`coalesce(${guests.callbackRequestedAt}, ${now.toISOString()}::timestamptz)`,
+        status: sql`case when ${guests.status} = 'new' then 'wants_callback' else ${guests.status} end`,
+      })
+      .where(eq(guests.id, g.id));
+  }
+  return c.body(null, 204);
+});

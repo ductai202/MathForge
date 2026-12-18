@@ -6,8 +6,9 @@ import { requireUser, type AppEnv } from "../auth/middleware";
 import { finalizeExpired } from "../attempts/finalize";
 import { studentAudience } from "../attempts/ops";
 import { classStats } from "../classes/stats";
-import { assignments, attempts, classMembers, classes, exams, questions, users } from "../db/schema";
+import { assignments, attempts, classMembers, classes, exams, guests, questions, users } from "../db/schema";
 import { FLAG_TAG } from "../exams/mapping";
+import { linkSummaries } from "../guests/links";
 
 export const teacherRoutes = new Hono<AppEnv>();
 teacherRoutes.use("*", requireUser({ roles: ["teacher"] }));
@@ -22,7 +23,7 @@ teacherRoutes.get("/overview", async (c) => {
   const ts = (d: Date) => sql`${d.toISOString()}::timestamptz`;
 
   const live = and(eq(classes.teacherId, me), sql`${classes.archivedAt} is null`);
-  const [openClasses, students, pending, resets, subs, flagged, open, classRows] = await Promise.all([
+  const [openClasses, students, pending, resets, subs, flagged, open, classRows, guestStats, links] = await Promise.all([
     db.select({ n: sql<number>`count(*)::int` }).from(classes).where(live),
     db
       .select({ n: sql<number>`count(distinct ${classMembers.userId})::int` })
@@ -65,6 +66,14 @@ teacherRoutes.get("/overview", async (c) => {
       .orderBy(desc(assignments.createdAt), desc(assignments.id))
       .limit(5),
     db.select().from(classes).where(live),
+    db
+      .select({
+        new7d: sql<number>`count(*) filter (where ${guests.createdAt} >= ${ts(new Date(now.getTime() - 7 * DAY))} and ${guests.createdAt} < ${ts(now)})::int`,
+        uncontacted: sql<number>`count(*) filter (where ${guests.status} in ('new','wants_callback'))::int`,
+      })
+      .from(guests)
+      .where(eq(guests.teacherId, me)),
+    linkSummaries(db, me, now),
   ]);
 
   // Lớp đông học sinh nhất; điểm TB chỉ có khi lớp có bài nộp.
@@ -88,8 +97,8 @@ teacherRoutes.get("/overview", async (c) => {
       resetRequests: resets[0]!.n,
     },
     openAssignments,
-    guests: { new7d: 0, uncontacted: 0 }, // Task 7 làm thật
-    openGuestLinks: [],
+    guests: { new7d: guestStats[0]!.new7d, uncontacted: guestStats[0]!.uncontacted },
+    openGuestLinks: links.filter((l) => l.status === "open").slice(0, 2),
   };
   return c.json(out);
 });
