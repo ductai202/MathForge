@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider, type RouteObject } from "react-router";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { formatHmDayMonth } from "../src/lib/format";
 import { routes } from "../src/router";
 import { guestState, mockApi } from "./helpers";
@@ -213,13 +213,94 @@ describe("Guest entry /k/:code", () => {
     expect(screen.queryByText("Mỗi số điện thoại làm được 1 lần với đề này.")).toBeNull();
   });
 
-  it("unknown link and rate limit show Vietnamese messages, never raw codes", async () => {
-    const api = mockApi({ [`GET ${BASE}`]: { status: 404, json: { error: "link_not_found" } } });
+  it("unknown link shows a not-found message without a retry button", async () => {
+    mockApi({ [`GET ${BASE}`]: { status: 404, json: { error: "link_not_found" } } });
     renderGuest();
     expect(await screen.findByRole("alert")).toHaveTextContent("Không tìm thấy link này. Kiểm tra lại đường link thầy gửi.");
     expect(screen.queryByText(/link_not_found/)).toBeNull();
-    api.set(`GET ${BASE}`, { status: 429, json: { error: "too_many_attempts", retryAfterSec: 61 } });
+    expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
+  });
+
+  it("410 on the state request renders the expired page, not the retry screen", async () => {
+    mockApi({ [`GET ${BASE}`]: { status: 410, json: { error: "link_expired" } } });
+    renderGuest();
+    expect(await screen.findByRole("heading", { name: "Link này không còn hiệu lực" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
+    expect(screen.queryByText(/link_expired/)).toBeNull();
+  });
+
+  it("rate limit on load shows minutes and a retry button", async () => {
+    const api = mockApi({ [`GET ${BASE}`]: { status: 429, json: { error: "too_many_attempts", retryAfterSec: 61 } } });
+    renderGuest();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Bạn thao tác quá nhanh, thử lại sau 2 phút.");
+    api.set(`GET ${BASE}`, { json: guestState() });
     fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Bạn thao tác quá nhanh, thử lại sau 2 phút."));
+    expect(await screen.findByRole("heading", { name: "Đề thử năng lực mẫu" })).toBeInTheDocument();
+  });
+
+  it("ties the inputs to the error text with aria-invalid / aria-describedby", async () => {
+    mockApi({ [`GET ${BASE}`]: { json: guestState() } });
+    renderGuest();
+    await screen.findByRole("heading", { name: "Đề thử năng lực mẫu" });
+    expect(screen.getByLabelText("Họ và tên")).not.toHaveAttribute("aria-invalid");
+    fireEvent.click(screen.getByRole("button", { name: "Bắt đầu làm bài" }));
+    const alert = await screen.findByRole("alert");
+    for (const label of ["Họ và tên", "Số điện thoại"]) {
+      const input = screen.getByLabelText(label);
+      expect(input).toHaveAttribute("aria-invalid", "true");
+      expect(input.getAttribute("aria-describedby")?.split(" ")).toContain(alert.id);
+    }
+    expect(screen.getByLabelText("Số điện thoại")).toHaveAccessibleDescription(
+      "Mỗi số điện thoại làm được 1 lần với đề này. Kiểm tra lại họ tên và số điện thoại.",
+    );
+  });
+});
+
+describe("Guest entry: this browser already started the link", () => {
+  const WARN = "Trình duyệt này đã bắt đầu đề này rồi. Mỗi số điện thoại chỉ làm được 1 lần — nếu bạn đã làm, hãy nhập đúng số điện thoại cũ để làm tiếp hoặc xem lại.";
+  beforeEach(() => localStorage.clear());
+  afterEach(() => localStorage.clear());
+
+  it("a successful start stores only the start time (no name or phone)", async () => {
+    mockApi({
+      [`GET ${BASE}`]: { json: guestState() },
+      [`POST ${BASE}/start`]: { status: 201, json: { attemptId: "at9", resumed: false } },
+      [`GET ${BASE}/attempt`]: pendingAttempt,
+    });
+    const { router } = renderGuest();
+    await screen.findByRole("heading", { name: "Đề thử năng lực mẫu" });
+    expect(screen.queryByText(WARN)).toBeNull();
+    fillForm();
+    fireEvent.click(screen.getByRole("button", { name: "Bắt đầu làm bài" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/k/hsa-thang12/test"));
+    const raw = localStorage.getItem("ttc:guest-started:hsa-thang12");
+    expect(raw).not.toBeNull();
+    expect(Object.keys(JSON.parse(raw!))).toEqual(["startedAt"]);
+    const all = Object.keys(localStorage).map((k) => `${k}=${localStorage.getItem(k)}`).join("|");
+    expect(all).not.toContain("0987654321");
+    expect(all).not.toContain("Bảo");
+  });
+
+  it("public link with the marker and no mine shows the warning but still allows starting", async () => {
+    localStorage.setItem("ttc:guest-started:hsa-thang12", JSON.stringify({ startedAt: "2026-12-14T14:00:00Z" }));
+    const api = mockApi({
+      [`GET ${BASE}`]: { json: guestState() },
+      [`POST ${BASE}/start`]: { status: 200, json: { attemptId: "at9", resumed: true } },
+      [`GET ${BASE}/attempt`]: pendingAttempt,
+    });
+    const { router } = renderGuest();
+    expect(await screen.findByText(WARN)).toBeInTheDocument();
+    fillForm();
+    fireEvent.click(screen.getByRole("button", { name: "Bắt đầu làm bài" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/k/hsa-thang12/test"));
+    expect(api.to("POST", `${BASE}/start`)).toHaveLength(1);
+  });
+
+  it("invite link shows no warning even with the marker", async () => {
+    localStorage.setItem("ttc:guest-started:hsa-thang12", JSON.stringify({ startedAt: "2026-12-14T14:00:00Z" }));
+    mockApi({ [`GET ${BASE}`]: { json: guestState({ link: { kind: "invite" } }) } });
+    renderGuest();
+    await screen.findByRole("heading", { name: "Đề thử năng lực mẫu" });
+    expect(screen.queryByText(WARN)).toBeNull();
   });
 });

@@ -5,12 +5,16 @@ import { normalizePhone, type GuestAlreadySubmitted, type GuestStartBody } from 
 import { MobileFrame, PRIMARY } from "../../components/student/Frame";
 import { ApiError } from "../../lib/api";
 import { guestApi, guestError, guestKey, guestTooMany } from "../../lib/guest";
+import { hasGuestStarted, markGuestStarted } from "../../lib/guest-storage";
 import LinkUsed from "./LinkUsed";
 
 const INPUT =
   "h-12 rounded-[10px] border border-border px-3.5 text-[15px] text-ink bg-white box-border w-full min-w-0 focus:outline-none focus:border-2 focus:border-blue focus:px-[13px]";
 const LABEL = "text-[13px] font-semibold text-ink";
 const BAD_INPUT = "Kiểm tra lại họ tên và số điện thoại.";
+const ERROR_ID = "g-form-error";
+const STARTED_WARNING =
+  "Trình duyệt này đã bắt đầu đề này rồi. Mỗi số điện thoại chỉ làm được 1 lần — nếu bạn đã làm, hãy nhập đúng số điện thoại cũ để làm tiếp hoặc xem lại.";
 
 export function Centered({ children }: { children: React.ReactNode }) {
   return (
@@ -45,10 +49,12 @@ export default function Entry() {
   const [school, setSchool] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState<Blocked | null>(null);
+  const [startedBefore] = useState(() => hasGuestStarted(code));
 
   const start = useMutation({
     mutationFn: (body: GuestStartBody) => guestApi.start(code, body),
     onSuccess: () => {
+      markGuestStarted(code);
       qc.removeQueries({ queryKey: guestKey(code), exact: true });
       navigate(`/k/${encodeURIComponent(code)}/test`, { replace: true });
     },
@@ -69,6 +75,29 @@ export default function Entry() {
     return (
       <Centered>
         <span>Đang tải…</span>
+      </Centered>
+    );
+  }
+  if (state.error instanceof ApiError && state.error.status === 410) {
+    // Không có dữ liệu link: hiện đúng nội dung "hết hiệu lực" của KhachLinkDaDung, không có khung tư vấn.
+    return (
+      <MobileFrame className="p-6 gap-[22px]">
+        <img src="/logo-ttc.png" alt="Toán Thực Chiến" className="w-[88px] h-[88px] object-contain self-center mt-6" />
+        <div className="flex flex-col gap-3 text-center">
+          <h1 className="m-0 text-[22px] font-extrabold text-navy">Link này không còn hiệu lực</h1>
+          <p className="m-0 text-[15px] text-ink-2 leading-[1.55]">
+            Link mời đã được dùng hoặc đã quá hạn. Nếu bạn chưa làm bài, hãy nhắn thầy để nhận link mới.
+          </p>
+        </div>
+      </MobileFrame>
+    );
+  }
+  if (state.error instanceof ApiError && state.error.status === 404) {
+    return (
+      <Centered>
+        <span role="alert" className="text-bad">
+          {guestError(state.error)}
+        </span>
       </Centered>
     );
   }
@@ -141,6 +170,11 @@ export default function Entry() {
 
       <form noValidate onSubmit={onSubmit} className="flex-1 p-5 flex flex-col gap-3.5">
         <span className="text-sm text-muted">Điền thông tin để lưu kết quả và nhận nhận xét từ thầy.</span>
+        {link.kind === "public" && startedBefore && (
+          <div role="note" className="bg-info-bg rounded-[10px] px-3.5 py-3 text-[13px] leading-normal text-navy">
+            {STARTED_WARNING}
+          </div>
+        )}
         <div className="flex flex-col gap-1.5">
           <label htmlFor="g-name" className={LABEL}>
             Họ và tên
@@ -150,6 +184,8 @@ export default function Entry() {
             name="name"
             autoComplete="name"
             maxLength={80}
+            aria-invalid={formError === BAD_INPUT || undefined}
+            aria-describedby={formError ? ERROR_ID : undefined}
             value={name}
             onChange={(e) => setName(e.target.value)}
             className={INPUT}
@@ -167,11 +203,13 @@ export default function Entry() {
             autoComplete="tel"
             placeholder="09xx xxx xxx"
             maxLength={32}
+            aria-invalid={formError === BAD_INPUT || undefined}
+            aria-describedby={[link.kind === "public" ? "g-phone-note" : "", formError ? ERROR_ID : ""].filter(Boolean).join(" ") || undefined}
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             className={INPUT}
           />
-          {link.kind === "public" && <span className="text-xs text-muted">Mỗi số điện thoại làm được 1 lần với đề này.</span>}
+          {link.kind === "public" && <span id="g-phone-note" className="text-xs text-muted">Mỗi số điện thoại làm được 1 lần với đề này.</span>}
         </div>
         <div className="grid grid-cols-2 gap-2.5">
           <div className="flex flex-col gap-1.5 min-w-0">
@@ -217,7 +255,7 @@ export default function Entry() {
 
         <div className="flex-1" />
         {formError && (
-          <span role="alert" className="text-[13px] text-bad text-center">
+          <span id={ERROR_ID} role="alert" className="text-[13px] text-bad text-center">
             {formError}
           </span>
         )}
