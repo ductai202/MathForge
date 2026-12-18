@@ -33,7 +33,7 @@ export function StudentStatsBlocks({ stats, variant }: { stats: StudentStats; va
 
       {recentTests.length > 0 && (
         <section className={CARD} aria-labelledby="stats-recent">
-          <h2 id="stats-recent" className="m-0 text-sm text-navy">Điểm 6 bài kiểm tra gần nhất</h2>
+          <h2 id="stats-recent" className="m-0 text-sm font-bold text-navy">Điểm 6 bài kiểm tra gần nhất</h2>
           <ol className="m-0 p-0 flex items-end gap-2.5 h-[110px] border-b border-line px-1">
             {recentTests.map((t, i) => {
               const last = i === recentTests.length - 1;
@@ -58,7 +58,7 @@ export function StudentStatsBlocks({ stats, variant }: { stats: StudentStats; va
 
       {!teacher && showReview && (
         <section className={CARD} aria-labelledby="stats-review">
-          <h2 id="stats-review" className="m-0 text-sm text-navy">Cần ôn thêm</h2>
+          <h2 id="stats-review" className="m-0 text-sm font-bold text-navy">Cần ôn thêm</h2>
           {weakTopics.map((t) => (
             <Link
               key={t.key}
@@ -80,7 +80,7 @@ export function StudentStatsBlocks({ stats, variant }: { stats: StudentStats; va
 
       {teacher && (
         <section className={CARD} aria-labelledby="stats-topics">
-          <h2 id="stats-topics" className="m-0 text-sm text-navy">Theo chuyên đề</h2>
+          <h2 id="stats-topics" className="m-0 text-sm font-bold text-navy">Theo chuyên đề</h2>
           {topics.length === 0 ? (
             <p className="m-0 text-sm text-muted">Chưa có dữ liệu chuyên đề.</p>
           ) : (
