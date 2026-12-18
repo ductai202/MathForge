@@ -6,7 +6,16 @@ import { fileURLToPath } from "node:url";
 import { hashPassword } from "../src/auth/password";
 import type { Db } from "../src/db/client";
 import * as schema from "../src/db/schema";
-import { assignments, classMembers, classes, guestLinks, users } from "../src/db/schema";
+import {
+  assignmentTargets,
+  assignments,
+  attemptAnswers,
+  attempts,
+  classMembers,
+  classes,
+  guestLinks,
+  users,
+} from "../src/db/schema";
 
 export async function createTestDb(): Promise<Db> {
   const client = new PGlite();
@@ -145,6 +154,86 @@ export async function seedGuestLink(
     })
     .returning({ id: guestLinks.id });
   return { id: l!.id, code, assignmentId: a!.id };
+}
+
+/** Bài giao thường (audience 'students'), kèm target lớp và/hoặc học sinh nếu có. */
+export async function seedAssignment(
+  db: Db,
+  opts: {
+    examId: string;
+    teacherId: string;
+    mode?: "test" | "practice";
+    opensAt?: Date;
+    dueAt?: Date | null;
+    classId?: string;
+    studentIds?: string[];
+  },
+): Promise<{ id: string }> {
+  const [a] = await db
+    .insert(assignments)
+    .values({
+      examId: opts.examId,
+      teacherId: opts.teacherId,
+      mode: opts.mode ?? "test",
+      durationMinutes: 30,
+      opensAt: opts.opensAt ?? new Date("2026-01-01T00:00:00Z"),
+      dueAt: opts.dueAt ?? null,
+      maxAttempts: 5,
+    })
+    .returning({ id: assignments.id });
+  const targets = [
+    ...(opts.classId ? [{ assignmentId: a!.id, classId: opts.classId }] : []),
+    ...(opts.studentIds ?? []).map((studentId) => ({ assignmentId: a!.id, studentId })),
+  ];
+  if (targets.length) await db.insert(assignmentTargets).values(targets);
+  return { id: a!.id };
+}
+
+/** Một attempt (mặc định đã nộp) kèm các dòng attempt_answers. */
+export async function seedSubmittedAttempt(
+  db: Db,
+  opts: {
+    assignmentId: string;
+    studentId: string;
+    attemptNo?: number;
+    score: number;
+    maxScore: number;
+    startedAt?: Date;
+    submittedAt: Date;
+    status?: "submitted" | "in_progress";
+    autoSubmitted?: boolean;
+    answers: { number: number; response: unknown; correct: boolean | null; points: number; flagged?: boolean }[];
+  },
+): Promise<{ id: string }> {
+  const status = opts.status ?? "submitted";
+  const [a] = await db
+    .insert(attempts)
+    .values({
+      assignmentId: opts.assignmentId,
+      studentId: opts.studentId,
+      attemptNo: opts.attemptNo ?? 1,
+      status,
+      startedAt: opts.startedAt ?? new Date(opts.submittedAt.getTime() - 10 * 60_000),
+      submittedAt: status === "submitted" ? opts.submittedAt : null,
+      autoSubmitted: opts.autoSubmitted ?? false,
+      questionOrder: opts.answers.map((x) => x.number),
+      score: opts.score,
+      maxScore: opts.maxScore,
+    })
+    .returning({ id: attempts.id });
+  if (opts.answers.length) {
+    await db.insert(attemptAnswers).values(
+      opts.answers.map((x) => ({
+        attemptId: a!.id,
+        questionNumber: x.number,
+        response: x.response as never,
+        correct: x.correct,
+        points: x.points,
+        flagged: x.flagged ?? false,
+      })),
+    );
+  }
+  return { id: a!.id };
 }
 
 export const j = (r: Response) => r.json() as Promise<any>;
