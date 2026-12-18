@@ -28,7 +28,8 @@ export type StudentAssignment = { id: string; examTitle: string; mode: Assignmen
   best: { attemptId: string; score: number; maxScore: number; submittedAt: string; durationMinutes: number } | null };
 export type StudentAssignmentDetail = StudentAssignment & { description: string | null; reveal: Reveal;
   shuffleQuestions: boolean; shuffleChoices: boolean; topics: string[] };
-export type HistoryItem = { attemptId: string; examTitle: string; mode: AssignmentMode; score: number; maxScore: number; submittedAt: string };
+export type HistoryItem = { attemptId: string; examTitle: string; mode: AssignmentMode; score: number; maxScore: number; submittedAt: string;
+  durationMinutes: number; scale: number | null };
 export type ClassSummary = { id: string; name: string; code: string; selfRegister: boolean; archivedAt: string | null;
   studentCount: number; pendingCount: number; openAssignments: number; avg10: number | null };
 export type ClassMember = { userId: string; name: string; username: string; phone: string | null; school: string | null;
@@ -77,3 +78,38 @@ export type GuestListView = { total: number; counts: { all: number; wants_callba
 export type TeacherDefaults = { shuffle: boolean; revealAfterDue: boolean; autoApprove: boolean };
 export type TeacherSettings = { displayName: string; username: string; logoUrl: string | null; cta: GuestCta; defaults: TeacherDefaults };
 export type TeacherSettingsInput = { displayName: string; logoAssetId?: string | null; cta: GuestCta; defaults: TeacherDefaults };
+
+export type QuestionType = "mcq" | "true_false" | "short_answer";
+export type CommonWrong = { kind: "choice"; letter: Letter; count: number; majority: boolean }
+  | { kind: "statement"; index: number; count: number } | { kind: "text"; text: string; count: number };
+export type QuestionStat = { number: number; type: QuestionType; tags: string[]; level: string | null;
+  counted: number; correct: number; blank: number; pctCorrect: number | null;
+  choices?: Record<Letter, number>; statementsWrong?: [number, number, number, number];
+  topWrongTexts?: { text: string; count: number }[]; commonWrong: CommonWrong | null };
+export type QuestionStatsView = { assignment: AssignmentSummary; counted: number; questions: QuestionStat[]; mostMissed: number[] };
+export type TopicStat = { key: string; tag: string; correct: number; total: number; pct: number };
+export type StudentStats = { avg10: number | null; doneCount: number; delta30d: number | null;
+  recentTests: { attemptId: string; examTitle: string; score10: number; submittedAt: string }[];
+  topics: TopicStat[]; weakTopics: TopicStat[]; flaggedCount: number };
+export type TeacherStudentStats = StudentStats & { student: { id: string; name: string; username: string;
+  phone: string | null; classNames: string[] }; history: HistoryItem[] };
+export type DocKind = "pdf" | "video";
+export type DocVisibility = "class" | "students" | "public";
+export type TeacherDocument = { id: string; title: string; category: string; kind: DocKind; bytes: number | null;
+  pageCount: number | null; videoUrl: string | null; videoMinutes: number | null; visibility: DocVisibility;
+  classId: string | null; className: string | null; downloads: number; createdAt: string; updatedAt: string };
+export type TeacherDocumentList = { items: TeacherDocument[]; usedBytes: number; quotaBytes: number };
+export type StudentDocument = { id: string; title: string; category: string; kind: DocKind; bytes: number | null;
+  pageCount: number | null; videoUrl: string | null; videoMinutes: number | null; audience: string;
+  fileUrl: string | null; createdAt: string };
+export type BankQuestion = { id: string; examId: string; examTitle: string; number: number; type: QuestionType;
+  tags: string[]; level: string | null; content: Block[]; groupRange: [number, number] | null; flagged: boolean;
+  counted: number; pctCorrect: number | null };
+export type BankPage = { total: number; items: BankQuestion[]; nextOffset: number | null };
+export type BankFacets = { totalQuestions: number; totalExams: number;
+  tags: { key: string; label: string; count: number; variants: string[] }[]; levels: { level: string; count: number }[] };
+export type BankQuestionDetail = { examId: string; examTitle: string; question: QuestionInput; group: Block[] | null };
+export type RosterRow = { name: string; phone?: string; school?: string; grade?: string };
+export type RosterCheck = { index: number; status: "ok" | "error" | "already_member"; phone: string | null;
+  error?: "missing_name" | "name_too_long" | "invalid_phone" | "duplicate_in_file" | "phone_exists";
+  dupOf?: number; username?: string };

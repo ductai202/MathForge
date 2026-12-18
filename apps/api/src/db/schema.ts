@@ -142,9 +142,12 @@ export const questions = pgTable(
     tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
     level: text("level"),
     points: numeric("points", { mode: "number" }).notNull().default(1),
+    /** Chữ đã bỏ dấu để tìm trong ngân hàng câu hỏi; null cho tới khi backfill. */
+    searchText: text("search_text"),
   },
   (t) => [
     unique("questions_exam_number").on(t.examId, t.number),
+    index("questions_tags_gin").using("gin", t.tags),
     check("questions_type_check", sql`${t.type} in ('mcq','true_false','short_answer')`),
   ],
 );
@@ -363,3 +366,38 @@ export const teacherSettings = pgTable("teacher_settings", {
   defaultAutoApprove: boolean("default_auto_approve").notNull().default(false),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });
+
+/** Tài liệu của giáo viên: PDF trên R2 hoặc link video. */
+export const documents = pgTable(
+  "documents",
+  {
+    id: id(),
+    teacherId: uuid("teacher_id")
+      .notNull()
+      .references(() => users.id),
+    title: text("title").notNull(),
+    category: text("category").notNull(),
+    kind: text("kind").notNull(),
+    r2Key: text("r2_key"),
+    bytes: integer("bytes"),
+    pageCount: integer("page_count"),
+    videoUrl: text("video_url"),
+    videoMinutes: integer("video_minutes"),
+    visibility: text("visibility").notNull(),
+    classId: uuid("class_id").references(() => classes.id),
+    downloads: integer("downloads").notNull().default(0),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("documents_teacher_created_idx").on(t.teacherId, t.createdAt),
+    index("documents_class_idx").on(t.classId),
+    check("documents_kind_check", sql`${t.kind} in ('pdf','video')`),
+    check("documents_visibility_check", sql`${t.visibility} in ('class','students','public')`),
+    check(
+      "documents_kind_fields_check",
+      sql`(${t.kind} = 'pdf' and ${t.r2Key} is not null and ${t.bytes} is not null and ${t.videoUrl} is null) or (${t.kind} = 'video' and ${t.videoUrl} is not null and ${t.r2Key} is null)`,
+    ),
+    check("documents_visibility_class_check", sql`(${t.visibility} = 'class') = (${t.classId} is not null)`),
+  ],
+);

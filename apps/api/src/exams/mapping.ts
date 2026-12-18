@@ -4,7 +4,8 @@ import type { Db } from "../db/client";
 import { assets, questionGroups, questions } from "../db/schema";
 import { isUuid } from "../util";
 
-export const FLAG_TAG = "can-kiem-tra";
+import { FLAG_TAG } from "@ttc/core";
+export { FLAG_TAG };
 const ASSET_RE = /^asset:([0-9a-f-]{36})$/i;
 
 export type ImageRef = { path: string; src: string };

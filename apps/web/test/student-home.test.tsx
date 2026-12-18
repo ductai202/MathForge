@@ -99,7 +99,7 @@ describe("assignment detail", () => {
 
 describe("history", () => {
   it("lists attempts linking to results", async () => {
-    const items: HistoryItem[] = [{ attemptId: "at3", examTitle: "Đề minh họa", mode: "test", score: 7.5, maxScore: 10, submittedAt: "2026-12-12T03:00:00.000Z" }];
+    const items: HistoryItem[] = [{ attemptId: "at3", examTitle: "Đề minh họa", mode: "test", score: 7.5, maxScore: 10, submittedAt: "2026-12-12T03:00:00.000Z", durationMinutes: 40, scale: null }];
     mockApi({ "GET /auth/me": { json: { user: student } }, "GET /me/attempts": { json: items } });
     renderRoute("/history");
     const link = await screen.findByRole("link", { name: /Đề minh họa/ });

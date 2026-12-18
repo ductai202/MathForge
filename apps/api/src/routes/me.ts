@@ -262,6 +262,8 @@ meRoutes.get("/attempts", async (c) => {
       score: attempts.score,
       maxScore: attempts.maxScore,
       submittedAt: attempts.submittedAt,
+      startedAt: attempts.startedAt,
+      scale: exams.scale,
     })
     .from(attempts)
     .innerJoin(assignments, eq(assignments.id, attempts.assignmentId))
@@ -275,6 +277,8 @@ meRoutes.get("/attempts", async (c) => {
     score: r.score ?? 0,
     maxScore: r.maxScore,
     submittedAt: (r.submittedAt ?? new Date(0)).toISOString(),
+    durationMinutes: r.submittedAt ? Math.max(0, Math.round((r.submittedAt.getTime() - r.startedAt.getTime()) / 60000)) : 0,
+    scale: r.scale ?? null,
   }));
   return c.json(out);
 });
