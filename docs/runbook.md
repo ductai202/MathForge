@@ -132,6 +132,12 @@ Cron `*/4 * * * *` (UTC) chạy khoảng 360 lượt/ngày. Mỗi lượt chỉ 
 
 **Bước `backfill:search` trong `deploy.yml`:** sau `drizzle-kit migrate`, workflow chạy `pnpm --filter @ttc/api backfill:search` để điền `questions.search_text` (cột tìm kiếm của ngân hàng) cho câu cũ còn null. Bước này idempotent (lần sau in `0`); nếu lỗi thì deploy dừng, chạy lại workflow là được. Chạy tay: `$env:DATABASE_URL = "postgresql://..."; pnpm --filter @ttc/api backfill:search`.
 
+**Tính lại toàn bộ `search_text` (`--recompute`):** khi luật `questionSearchText` đổi (ví dụ P4 thêm stoplist lệnh LaTeX như `frac`, `left`, `text`), cột của câu cũ vẫn là kết quả của hàm cũ và chế độ thường không đụng tới (chỉ điền câu null). Sau deploy có đổi luật, chạy một lần: `$env:DATABASE_URL = "postgresql://..."; pnpm --filter @ttc/api backfill:search -- --recompute`. Lệnh duyệt mọi câu theo `id`, ghi đè `search_text`, in số câu đã tính lại; chạy lại bao nhiêu lần cũng cho cùng kết quả (idempotent). Bước tự động trong `deploy.yml` giữ nguyên chế độ thường. Với P4 hiện tại: chạy `--recompute` một lần sau lần deploy đầu có stoplist (nếu DB đã có câu đã được điền `search_text` bằng bản cũ).
+
+**Xuất danh sách khách:** giới hạn 5000 dòng mỗi lần xuất (vượt thì phần còn lại bị cắt, không báo lỗi). Cần nhiều hơn thì lọc theo link khách trước khi xuất.
+
+**Upload PDF trên Worker:** sau khi đọc 5 byte đầu để kiểm `%PDF-`, phần body còn lại được pipe thẳng (`body.pipeTo(FixedLengthStream.writable)`), không qua TransformStream viết bằng JS; đường Node/test vẫn qua `lengthGuard`. TODO: chưa đo CPU thật trên Worker đã deploy (file ~50 MB, gói free 10 ms CPU). Việc cần làm sau deploy đầu: upload một PDF ~40–50 MB rồi xem CPU time của request `POST /api/v1/documents/pdf` trên dashboard; đồng thời kiểm lỗi lệch độ dài (`Content-Length` nói dối) trả đúng 400 `length_mismatch` (nhận diện qua thông báo lỗi của `FixedLengthStream`, chưa kiểm trên runtime thật). Kiểm hạn mức 95% dung lượng không khoá nên hai upload song song có thể cùng qua (chấp nhận được vì còn dư).
+
 ## D. Kiểm tra sau khi deploy
 
 1. Mở `https://<tên miền>/login` và đăng nhập.
@@ -146,6 +152,6 @@ Cron `*/4 * * * *` (UTC) chạy khoảng 360 lượt/ngày. Mỗi lượt chỉ 
    - Quay lui chỉ an toàn khi chưa có khách nào: `SET NOT NULL` trên `student_id` sẽ lỗi nếu đã có attempt của khách.
 6. **P4: tài liệu, R2 và CPU.**
    - Giới hạn PDF 50 MB mỗi file (dưới giới hạn body 100 MB của Worker). Tổng R2 (documents + ảnh) không vượt 95% của 10 GB; quá thì upload nhận 507 `storage_full`. Dung lượng đang dùng hiện ở đầu trang **Tài liệu** ("đã dùng … / 10 GB", tính từ cột `bytes` trong DB). Đối chiếu với số thật ở Cloudflare dashboard → R2 → `ttc-assets` → Metrics (Storage), hoặc `SELECT sum(bytes) FROM documents; SELECT sum(bytes) FROM assets;`.
-   - **TODO (chưa đo):** upload một PDF gần 50 MB lên Worker thật và xem CPU time của request `POST /api/v1/documents/pdf` trên dashboard (Workers → Metrics / Logs). Đường upload có vài bước JS (đọc 5 byte đầu, `TransformStream` kiểm độ dài, `FixedLengthStream`); nếu vượt 10 ms thì phải đổi sang `pipeTo` thẳng sau bước đọc đầu, hoặc dùng gói trả phí. Làm tương tự với `GET /assignments/:id/export` cho lớp đông (300 em × 60 câu).
+   - **TODO (chưa đo):** upload một PDF gần 50 MB lên Worker thật và xem CPU time của request `POST /api/v1/documents/pdf` trên dashboard (Workers → Metrics / Logs). Đường upload đã được đổi: sau bước đọc 5 byte đầu, phần body còn lại được `pipeTo` thẳng vào `FixedLengthStream` (không còn TransformStream JS trên Worker); nếu vẫn vượt 10 ms thì dùng gói trả phí. Bản export chỉ đọc cột cần thiết (cờ bỏ trống tính trong SQL, không tải jsonb `response`). Làm tương tự với `GET /assignments/:id/export` cho lớp đông (300 em × 60 câu).
    - Tải về không hỗ trợ `Range`.
 7. **P4: ngân hàng câu hỏi.** Tìm theo chữ dùng `search_text LIKE '%…%'`, quét tuần tự bảng `questions` (mức 1–5 nghìn câu chấp nhận được). **Xem lại khi quá 20 nghìn câu** (`SELECT count(*) FROM questions;`): khi đó thêm index trigram (`pg_trgm`) hoặc full-text. Index duy nhất P4 thêm là GIN trên `questions.tags`.
