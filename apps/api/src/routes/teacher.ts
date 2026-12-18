@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { summarize } from "../assignments/access";
 import { requireUser, type AppEnv } from "../auth/middleware";
 import { finalizeExpired } from "../attempts/finalize";
+import { studentAudience } from "../attempts/ops";
 import { classStats } from "../classes/stats";
 import { assignments, attempts, classMembers, classes, exams, questions, users } from "../db/schema";
 import { FLAG_TAG } from "../exams/mapping";
@@ -48,7 +49,7 @@ teacherRoutes.get("/overview", async (c) => {
       })
       .from(attempts)
       .innerJoin(assignments, eq(assignments.id, attempts.assignmentId))
-      .where(and(eq(assignments.teacherId, me), eq(attempts.status, "submitted"))),
+      .where(and(eq(assignments.teacherId, me), studentAudience, eq(attempts.status, "submitted"))),
     db
       .select({
         exams: sql<number>`count(distinct ${exams.id})::int`,
@@ -60,7 +61,7 @@ teacherRoutes.get("/overview", async (c) => {
     db
       .select()
       .from(assignments)
-      .where(and(eq(assignments.teacherId, me), sql`(${assignments.dueAt} is null or ${assignments.dueAt} > ${ts(now)})`))
+      .where(and(eq(assignments.teacherId, me), studentAudience, sql`(${assignments.dueAt} is null or ${assignments.dueAt} > ${ts(now)})`))
       .orderBy(desc(assignments.createdAt), desc(assignments.id))
       .limit(5),
     db.select().from(classes).where(live),

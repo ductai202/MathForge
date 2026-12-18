@@ -66,7 +66,7 @@ export async function finalizeAttempt(
 /** Chốt mọi attempt `in_progress` có `deadlineAt + 30 giây < now`. Trả số attempt đã chốt. */
 export async function finalizeExpired(
   db: Db,
-  filter: { studentId?: string; assignmentId?: string; teacherId?: string },
+  filter: { studentId?: string; guestId?: string; assignmentId?: string; teacherId?: string },
   now: Date,
 ): Promise<number> {
   const conds: SQL[] = [
@@ -75,6 +75,7 @@ export async function finalizeExpired(
     sql`${attempts.deadlineAt} < ${new Date(now.getTime() - GRACE_MS).toISOString()}::timestamptz`,
   ];
   if (filter.studentId) conds.push(eq(attempts.studentId, filter.studentId));
+  if (filter.guestId) conds.push(eq(attempts.guestId, filter.guestId));
   if (filter.assignmentId) conds.push(eq(attempts.assignmentId, filter.assignmentId));
   if (filter.teacherId) {
     conds.push(sql`${attempts.assignmentId} in (select ${assignments.id} from ${assignments} where ${assignments.teacherId} = ${filter.teacherId})`);

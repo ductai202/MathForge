@@ -2,12 +2,12 @@ import { isBlank, type HistoryItem, type StudentAssignment, type StudentAssignme
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
-import { canAccessAssignment, examMaxScores, studentAssignmentIds } from "../assignments/access";
+import { canAccessAssignment, studentAssignmentIds } from "../assignments/access";
 import { finalizeExpired } from "../attempts/finalize";
-import { buildChoiceOrders, buildQuestionOrder } from "../attempts/shuffle";
+import { createAttempt, studentAudience } from "../attempts/ops";
 import { findJoinableClass } from "../classes/access";
 import type { Db } from "../db/client";
-import { assignmentTargets, assignments, attemptAnswers, attempts, classMembers, classes, exams, questionGroups, questions, users } from "../db/schema";
+import { assignmentTargets, assignments, attemptAnswers, attempts, classMembers, classes, exams, questions, users } from "../db/schema";
 import { isObject, isUniqueViolation, isUuid, readJson } from "../util";
 
 export const meRoutes = new Hono<AppEnv>();
@@ -170,7 +170,11 @@ async function buildStudentAssignments(db: Db, studentId: string, rows: AsgRow[]
 }
 
 const visibleToStudent = (studentId: string, now: Date, db: Db) =>
-  and(sql`${assignments.id} in ${studentAssignmentIds(db, studentId)}`, sql`${assignments.opensAt} <= ${now.toISOString()}::timestamptz`);
+  and(
+    studentAudience,
+    sql`${assignments.id} in ${studentAssignmentIds(db, studentId)}`,
+    sql`${assignments.opensAt} <= ${now.toISOString()}::timestamptz`,
+  );
 
 meRoutes.get("/assignments", async (c) => {
   const db = c.get("db");
@@ -218,7 +222,7 @@ meRoutes.post("/assignments/:id/attempts", async (c) => {
   const id = c.req.param("id");
   if (!(await canAccessAssignment(db, id, studentId))) return c.json({ error: "not_found" }, 404);
   await finalizeExpired(db, { studentId, assignmentId: id }, now);
-  const [asg] = await db.select().from(assignments).where(eq(assignments.id, id)).limit(1);
+  const [asg] = await db.select().from(assignments).where(and(eq(assignments.id, id), studentAudience)).limit(1);
   if (!asg) return c.json({ error: "not_found" }, 404);
   const mode = asg.mode as StudentAssignment["mode"];
 
@@ -232,45 +236,9 @@ meRoutes.post("/assignments/:id/attempts", async (c) => {
     .where(and(eq(attempts.assignmentId, id), eq(attempts.studentId, studentId)))) as [{ n: number }];
   if (asg.maxAttempts != null && n >= asg.maxAttempts) return c.json({ error: "max_attempts_reached" }, 409);
 
-  const rand = c.get("rand");
-  const [qs, groups, maxes] = await Promise.all([
-    db.select({ number: questions.number, type: questions.type, groupId: questions.groupId }).from(questions).where(eq(questions.examId, asg.examId)),
-    db.select({ id: questionGroups.id, key: questionGroups.key }).from(questionGroups).where(eq(questionGroups.examId, asg.examId)),
-    examMaxScores(db, [asg.examId]),
-  ]);
-  const groupKey = new Map(groups.map((g) => [g.id, g.key]));
-  const questionOrder = buildQuestionOrder(
-    qs.map((q) => ({ number: q.number, groupKey: q.groupId ? (groupKey.get(q.groupId) ?? null) : null })),
-    asg.shuffleQuestions,
-    rand,
-  );
-  const choiceOrders = buildChoiceOrders(
-    qs.filter((q) => q.type === "mcq").map((q) => q.number).sort((a, b) => a - b),
-    asg.shuffleChoices,
-    rand,
-  );
-  // Test: min(bắt đầu + thời lượng, hạn nộp). Ôn tập: đóng đúng hạn nộp (null nếu không có hạn).
-  let deadlineAt: Date | null = asg.dueAt ?? null;
-  if (mode === "test" && asg.durationMinutes != null) {
-    const byDuration = new Date(now.getTime() + asg.durationMinutes * 60_000);
-    deadlineAt = asg.dueAt && asg.dueAt < byDuration ? asg.dueAt : byDuration;
-  }
   try {
-    const [row] = await db
-      .insert(attempts)
-      .values({
-        assignmentId: id,
-        studentId,
-        attemptNo: n + 1,
-        status: "in_progress",
-        startedAt: now,
-        deadlineAt,
-        questionOrder,
-        choiceOrders,
-        maxScore: maxes.get(asg.examId) ?? 0,
-      })
-      .returning({ id: attempts.id });
-    return c.json({ attemptId: row!.id, mode }, 201);
+    const attemptId = await createAttempt(db, asg, { studentId }, n + 1, now, c.get("rand"));
+    return c.json({ attemptId, mode }, 201);
   } catch (e) {
     // Hai request bắt đầu đồng thời: request thua trả attempt đang mở của request thắng.
     if (!isUniqueViolation(e)) throw e;

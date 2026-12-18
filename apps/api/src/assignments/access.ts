@@ -78,7 +78,7 @@ export async function summarize(db: Db, rows: AssignmentRow[]): Promise<Assignme
     db
       .select({ a: attempts.assignmentId, s: attempts.studentId, best: sql<number>`max(${attempts.score})` })
       .from(attempts)
-      .where(and(inArray(attempts.assignmentId, ids), eq(attempts.status, "submitted")))
+      .where(and(inArray(attempts.assignmentId, ids), eq(attempts.status, "submitted"), sql`${attempts.studentId} is not null`))
       .groupBy(attempts.assignmentId, attempts.studentId),
   ]);
   const titleOf = new Map(titles.map((t) => [t.id, t.title]));

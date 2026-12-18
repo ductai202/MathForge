@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
 import { summarize, targetedStudents } from "../assignments/access";
 import { finalizeExpired } from "../attempts/finalize";
+import { studentAudience } from "../attempts/ops";
 import { ownsClass, teacherOwnsStudent } from "../classes/access";
 import type { Db } from "../db/client";
 import { assignmentTargets, assignments, attempts, exams, users } from "../db/schema";
@@ -24,6 +25,7 @@ export async function listAssignments(db: Db, teacherId: string, classId?: strin
     .where(
       and(
         eq(assignments.teacherId, teacherId),
+        studentAudience,
         classId
           ? sql`${assignments.id} in (select assignment_id from ${assignmentTargets} where class_id = ${classId})`
           : undefined,
@@ -130,12 +132,13 @@ assignmentRoutes.get("/", async (c) => {
   return c.json(await listAssignments(db, c.get("user").id, classId));
 });
 
+/** Assignment của học sinh thuộc giáo viên này (assignment ẩn của link khách coi như không tồn tại). */
 async function owned(db: Db, teacherId: string, id: string) {
   if (!isUuid(id)) return null;
   const [a] = await db
     .select()
     .from(assignments)
-    .where(and(eq(assignments.id, id), eq(assignments.teacherId, teacherId)))
+    .where(and(eq(assignments.id, id), eq(assignments.teacherId, teacherId), studentAudience))
     .limit(1);
   return a ?? null;
 }
