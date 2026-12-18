@@ -18,10 +18,12 @@ import type { AppEnv } from "../auth/middleware";
 import { LIMITS, blockedFor, clientIp, consume, hit, throttleKey, tooMany } from "../auth/throttle";
 import { randomToken, sha256Hex } from "../auth/tokens";
 import { finalizeExpired } from "../attempts/finalize";
-import { createAttempt } from "../attempts/ops";
+import { createAttempt, saveAnswers, submitAttempt } from "../attempts/ops";
+import { buildAttemptView } from "../attempts/view";
 import type { Db } from "../db/client";
 import { assignments, attempts, guestLinks, guests } from "../db/schema";
 import { linkStatus } from "../guests/links";
+import { buildGuestResult } from "../guests/result";
 import { findLink, guestFromCookie, setGuestCookie, type GuestRow, type LinkContext } from "../guests/session";
 import { loadSettings } from "../settings/load";
 import { isObject, isUniqueViolation, readJson } from "../util";
@@ -246,5 +248,59 @@ guestPublicRoutes.post("/:code/start", async (c) => {
       const body: GuestStartResult = { attemptId: outcome.attemptId, resumed: outcome.kind === "resumed" };
       return c.json(body, outcome.kind === "created" ? 201 : 200);
     }
+  }
+});
+
+type AttemptRow = typeof attempts.$inferSelect;
+
+/**
+ * Bước chung của bốn route làm bài: link hợp lệ + cookie đúng link, trả khách và lượt làm của họ.
+ * Link khoá/hết hạn không chặn ở đây (lượt đang làm vẫn lưu/nộp được tới deadline + 30 giây).
+ */
+async function guestSession(
+  c: Context<AppEnv>,
+): Promise<{ ctx: LinkContext; guest: GuestRow; attempt: AttemptRow } | Response> {
+  const ctx = await resolveLink(c);
+  if (ctx instanceof Response) return ctx;
+  const guest = await guestFromCookie(c, ctx.link.id);
+  if (!guest) return c.json({ error: "guest_unauthorized" }, 401);
+  const attempt = await guestAttempt(c.get("db"), guest.id, ctx.link.assignmentId);
+  if (!attempt) return c.json({ error: "not_found" }, 404);
+  return { ctx, guest, attempt };
+}
+
+guestPublicRoutes.get("/:code/attempt", async (c) => {
+  const s = await guestSession(c);
+  if (s instanceof Response) return s;
+  return c.json(await buildAttemptView(c.get("db"), s.attempt, c.get("now")()));
+});
+
+guestPublicRoutes.put("/:code/answers", async (c) => {
+  const s = await guestSession(c);
+  if (s instanceof Response) return s;
+  const now = c.get("now")();
+  const r = await saveAnswers(c.get("db"), s.attempt, await readJson(c), now);
+  if ("ok" in r) return c.json({ savedAt: r.savedAt, serverNow: now.toISOString() });
+  if (r.error === "invalid_body") return c.json({ error: "invalid_body" }, 400);
+  if (r.error === "attempt_closed") return c.json({ error: "attempt_closed", attemptId: s.attempt.id }, 409);
+  return c.json({ error: "already_checked" }, 409);
+});
+
+guestPublicRoutes.post("/:code/submit", async (c) => {
+  const s = await guestSession(c);
+  if (s instanceof Response) return s;
+  return c.json(await submitAttempt(c.get("db"), s.attempt, c.get("now")()));
+});
+
+guestPublicRoutes.get("/:code/result", async (c) => {
+  const s = await guestSession(c);
+  if (s instanceof Response) return s;
+  try {
+    const res = await buildGuestResult(c.get("db"), s.guest, s.ctx, c.get("config"), c.get("now")());
+    if (!res) return c.json({ error: "not_found" }, 404);
+    return c.json(res);
+  } catch (e) {
+    if (e instanceof Error && e.message === "not_submitted") return c.json({ error: "not_submitted" }, 409);
+    throw e;
   }
 });
