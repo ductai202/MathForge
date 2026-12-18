@@ -19,6 +19,12 @@ export const LIMITS = {
   forgotId: { prefix: "forgot:id", max: 3, windowMs: 60 * MIN },
   /** Nhập SAI mật khẩu hiện tại khi đổi mật khẩu, theo id người dùng. */
   changePassword: { prefix: "chpw:user", max: 5, windowMs: 15 * MIN },
+  /** Tra mã link khách không tồn tại, theo IP. Bị chặn thì mọi `/public/k/*` của IP đó nhận 429. */
+  guestMiss: { prefix: "guest:miss:ip", max: 30, windowMs: 15 * MIN },
+  /** Mỗi lần gọi start của link khách, theo IP (60 vì cả lớp thường chung một IP). */
+  guestStart: { prefix: "guest:start:ip", max: 60, windowMs: 60 * MIN },
+  /** "Gọi lại tư vấn cho tôi", theo IP. */
+  guestCallback: { prefix: "guest:cb:ip", max: 10, windowMs: 60 * MIN },
 } as const;
 
 export type Limit = (typeof LIMITS)[keyof typeof LIMITS];

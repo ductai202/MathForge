@@ -1,0 +1,250 @@
+/**
+ * Route công khai của link khách (không cần đăng nhập): trạng thái link, bắt đầu / vào lại lượt làm.
+ * Mọi route: chặn IP đã dò quá nhiều mã sai (`guestMiss`), tìm link, chốt lượt quá giờ của link.
+ */
+import {
+  consentText,
+  maskPhone,
+  normalizePhone,
+  type GuestAlreadySubmitted,
+  type GuestLinkKind,
+  type GuestLinkState,
+  type GuestMine,
+  type GuestStartResult,
+} from "@ttc/core";
+import { and, count, eq, isNotNull, sql } from "drizzle-orm";
+import { Hono, type Context } from "hono";
+import type { AppEnv } from "../auth/middleware";
+import { LIMITS, blockedFor, clientIp, consume, hit, throttleKey, tooMany } from "../auth/throttle";
+import { randomToken, sha256Hex } from "../auth/tokens";
+import { finalizeExpired } from "../attempts/finalize";
+import { createAttempt } from "../attempts/ops";
+import type { Db } from "../db/client";
+import { assignments, attempts, guestLinks, guests } from "../db/schema";
+import { linkStatus } from "../guests/links";
+import { findLink, guestFromCookie, setGuestCookie, type GuestRow, type LinkContext } from "../guests/session";
+import { loadSettings } from "../settings/load";
+import { isObject, isUniqueViolation, readJson } from "../util";
+
+export const guestPublicRoutes = new Hono<AppEnv>();
+
+/**
+ * Bước chung của mọi route `/public/k/:code*`: 429 nếu IP đang bị chặn vì dò mã, 404 (và cộng `guestMiss`)
+ * nếu mã không tồn tại, rồi chốt lượt quá giờ của link. Trả `Response` khi phải dừng.
+ */
+export async function resolveLink(c: Context<AppEnv>): Promise<LinkContext | Response> {
+  const db = c.get("db");
+  const now = c.get("now")();
+  const missKey = await throttleKey(LIMITS.guestMiss, clientIp(c));
+  const blocked = await blockedFor(db, missKey, LIMITS.guestMiss, now);
+  if (blocked !== null) return tooMany(c, blocked);
+  const ctx = await findLink(db, c.req.param("code") ?? "");
+  if (!ctx) {
+    await hit(db, missKey, LIMITS.guestMiss, now);
+    return c.json({ error: "link_not_found" }, 404);
+  }
+  await finalizeExpired(db, { assignmentId: ctx.link.assignmentId }, now);
+  return ctx;
+}
+
+/** Số bài khách đã nộp của link (để tính `used` cho link mời). */
+async function submittedCount(db: Db, assignmentId: string): Promise<number> {
+  const [r] = await db
+    .select({ n: count() })
+    .from(attempts)
+    .where(and(eq(attempts.assignmentId, assignmentId), isNotNull(attempts.guestId), eq(attempts.status, "submitted")));
+  return Number(r?.n ?? 0);
+}
+
+async function guestAttempt(db: Db, guestId: string, assignmentId: string) {
+  const [a] = await db
+    .select()
+    .from(attempts)
+    .where(and(eq(attempts.guestId, guestId), eq(attempts.assignmentId, assignmentId)))
+    .limit(1);
+  return a ?? null;
+}
+
+guestPublicRoutes.get("/:code", async (c) => {
+  const ctx = await resolveLink(c);
+  if (ctx instanceof Response) return ctx;
+  const db = c.get("db");
+  const now = c.get("now")();
+  const { link } = ctx;
+
+  let mine: GuestMine | null = null;
+  const g = await guestFromCookie(c, link.id);
+  if (g) {
+    const a = await guestAttempt(db, g.id, link.assignmentId);
+    if (a?.status === "in_progress") {
+      mine = { state: "in_progress", attemptId: a.id, deadlineAt: a.deadlineAt!.toISOString() };
+    } else if (a?.status === "submitted") {
+      mine = { state: "submitted", attemptId: a.id, maskedPhone: maskPhone(g.phone), submittedAt: a.submittedAt!.toISOString() };
+    }
+  }
+  if (!mine) await db.update(guestLinks).set({ openCount: sql`${guestLinks.openCount} + 1` }).where(eq(guestLinks.id, link.id));
+
+  const [settings, submitted] = await Promise.all([
+    loadSettings(db, link.teacherId, c.get("config")),
+    submittedCount(db, link.assignmentId),
+  ]);
+  const body: GuestLinkState = {
+    link: {
+      code: link.code,
+      kind: link.kind as GuestLinkKind,
+      status: linkStatus({ kind: link.kind as GuestLinkKind, lockedAt: link.lockedAt, expiresAt: link.expiresAt }, submitted, now),
+      examTitle: ctx.examTitle,
+      questionCount: ctx.questionCount,
+      durationMinutes: ctx.durationMinutes,
+      teacherName: ctx.teacherName,
+      logoUrl: settings.logoUrl,
+      consentText: consentText(ctx.teacherName),
+      cta: settings.cta,
+    },
+    mine,
+  };
+  return c.json(body);
+});
+
+const CONTROL = /[\u0000-\u001f\u007f]/;
+const SRC_RE = /^[A-Za-z0-9._-]{1,64}$/;
+
+/** Chuỗi sau NFC + trim; `undefined` nếu sai kiểu, độ dài, hoặc có ký tự điều khiển. */
+function cleanText(v: unknown, min: number, max: number): string | undefined {
+  if (typeof v !== "string") return undefined;
+  if (v.length > max * 4) return undefined; // chặn sớm chuỗi khổng lồ trước khi normalize
+  const s = v.normalize("NFC").trim();
+  const len = [...s].length;
+  if (len < min || len > max || CONTROL.test(s)) return undefined;
+  return s;
+}
+
+/** Trường tuỳ chọn: thiếu/null/rỗng -> null; sai -> undefined. */
+function optionalText(v: unknown, max: number): string | null | undefined {
+  if (v === undefined || v === null) return null;
+  const s = cleanText(v, 0, max);
+  if (s === undefined) return undefined;
+  return s === "" ? null : s;
+}
+
+type StartInput = { name: string; phone: string; grade: string | null; school: string | null; src: string | null };
+
+function parseStart(body: unknown): StartInput | null {
+  if (!isObject(body)) return null;
+  const name = cleanText(body.name, 2, 80);
+  const phone = typeof body.phone === "string" && body.phone.length <= 32 ? normalizePhone(body.phone) : null;
+  const grade = optionalText(body.grade, 20);
+  const school = optionalText(body.school, 120);
+  if (name === undefined || !phone || grade === undefined || school === undefined) return null;
+  const src = typeof body.src === "string" && SRC_RE.test(body.src) ? body.src : null;
+  return { name, phone, grade, school, src };
+}
+
+type StartOutcome =
+  | { kind: "created" | "resumed"; attemptId: string; token: string }
+  | { kind: "submitted"; body: GuestAlreadySubmitted }
+  | { kind: "gone"; error: "link_locked" | "link_expired" | "link_used" };
+
+/** Khách `(link, phone)` đã tồn tại: lượt đang làm thì cấp token mới (cookie cũ hết dùng), đã nộp thì 409. */
+async function existingOutcome(db: Db, g: GuestRow, assignmentId: string): Promise<StartOutcome | null> {
+  const a = await guestAttempt(db, g.id, assignmentId);
+  if (!a) return null;
+  if (a.status === "submitted") {
+    return { kind: "submitted", body: { error: "already_submitted", maskedPhone: maskPhone(g.phone), submittedAt: a.submittedAt!.toISOString() } };
+  }
+  const token = randomToken(32);
+  await db.update(guests).set({ resumeTokenHash: await sha256Hex(token) }).where(eq(guests.id, g.id));
+  return { kind: "resumed", attemptId: a.id, token };
+}
+
+guestPublicRoutes.post("/:code/start", async (c) => {
+  const ctx = await resolveLink(c);
+  if (ctx instanceof Response) return ctx;
+  const db = c.get("db");
+  const now = c.get("now")();
+  const rand = c.get("rand");
+  const { link } = ctx;
+
+  const startKey = await throttleKey(LIMITS.guestStart, clientIp(c));
+  const wait = await consume(db, [{ key: startKey, limit: LIMITS.guestStart }], now);
+  if (wait !== null) return tooMany(c, wait);
+
+  const input = parseStart(await readJson(c));
+  if (!input) return c.json({ error: "invalid_body" }, 400);
+
+  let outcome: StartOutcome;
+  try {
+    outcome = await db.transaction(async (txRaw) => {
+      const tx = txRaw as unknown as Db;
+      // Khoá theo link: hai request đồng thời của cùng link chạy lần lượt.
+      const [l] = await tx.select().from(guestLinks).where(eq(guestLinks.id, link.id)).for("update");
+      const [g] = await tx
+        .select()
+        .from(guests)
+        .where(and(eq(guests.linkId, link.id), eq(guests.phone, input.phone)))
+        .limit(1);
+      if (g) {
+        const o = await existingOutcome(tx, g, link.assignmentId);
+        if (o) return o;
+      }
+
+      const status = linkStatus(
+        { kind: l!.kind as GuestLinkKind, lockedAt: l!.lockedAt, expiresAt: l!.expiresAt },
+        await submittedCount(tx, link.assignmentId),
+        now,
+      );
+      if (status === "locked") return { kind: "gone", error: "link_locked" } as const;
+      if (status === "expired") return { kind: "gone", error: "link_expired" } as const;
+      if (status === "used") return { kind: "gone", error: "link_used" } as const;
+      if (l!.kind === "invite") {
+        const [other] = await tx.select({ id: guests.id }).from(guests).where(eq(guests.linkId, link.id)).limit(1);
+        if (other) return { kind: "gone", error: "link_used" } as const;
+      }
+
+      const token = randomToken(32);
+      const [created] = await tx
+        .insert(guests)
+        .values({
+          linkId: link.id,
+          teacherId: link.teacherId,
+          name: input.name,
+          phone: input.phone,
+          grade: input.grade,
+          school: input.school,
+          src: input.src,
+          consentAt: now,
+          consentText: consentText(ctx.teacherName),
+          status: "new",
+          resumeTokenHash: await sha256Hex(token),
+          createdAt: now,
+        })
+        .returning({ id: guests.id });
+      const [asg] = await tx.select().from(assignments).where(eq(assignments.id, link.assignmentId));
+      const attemptId = await createAttempt(tx, asg!, { guestId: created!.id }, 1, now, rand);
+      return { kind: "created", attemptId, token } as const;
+    });
+  } catch (e) {
+    if (!isUniqueViolation(e)) throw e;
+    // Request khác vừa tạo cùng (link, SĐT): trả như khách đã có.
+    const [g] = await db
+      .select()
+      .from(guests)
+      .where(and(eq(guests.linkId, link.id), eq(guests.phone, input.phone)))
+      .limit(1);
+    const o = g ? await existingOutcome(db, g, link.assignmentId) : null;
+    if (!o) throw e;
+    outcome = o;
+  }
+
+  switch (outcome.kind) {
+    case "submitted":
+      return c.json(outcome.body, 409);
+    case "gone":
+      return c.json({ error: outcome.error }, 410);
+    default: {
+      setGuestCookie(c, link.code, outcome.token);
+      const body: GuestStartResult = { attemptId: outcome.attemptId, resumed: outcome.kind === "resumed" };
+      return c.json(body, outcome.kind === "created" ? 201 : 200);
+    }
+  }
+});

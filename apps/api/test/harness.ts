@@ -59,6 +59,13 @@ export async function createHarness(deps: { config?: AppDeps["config"]; rand?: A
 }
 export type Harness = Awaited<ReturnType<typeof createHarness>>;
 
+/** Cookie `ttc_guest=…` (dạng gửi lại trong header `cookie`) lấy từ `set-cookie` của response. */
+export function guestCookie(res: Response): string {
+  const m = /ttc_guest=([^;]+)/.exec(res.headers.get("set-cookie") ?? "");
+  if (!m) throw new Error("no ttc_guest cookie in response");
+  return `ttc_guest=${m[1]}`;
+}
+
 /** Mọi tên khoá có trong một giá trị JSON (duyệt đệ quy). */
 export function deepKeys(v: unknown, out: Set<string> = new Set()): Set<string> {
   if (Array.isArray(v)) for (const x of v) deepKeys(x, out);

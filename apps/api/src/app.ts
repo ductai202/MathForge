@@ -15,6 +15,7 @@ import { studentRoutes } from "./routes/students";
 import { examRoutes } from "./routes/exams";
 import { formatRoutes } from "./routes/format";
 import { guestLinkRoutes } from "./routes/guest-links";
+import { guestPublicRoutes } from "./routes/guest-public";
 import type { BlobStore } from "./storage";
 
 export type AppDeps = {
@@ -48,6 +49,7 @@ export function createApp(deps: AppDeps) {
   app.route("/classes", classRoutes);
   app.route("/assignments", assignmentRoutes);
   app.route("/students", studentRoutes);
+  app.route("/public/k", guestPublicRoutes);
   app.route("/public", publicRoutes);
   app.route("/me", meRoutes);
   app.route("/attempts", attemptRoutes);
