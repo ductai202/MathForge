@@ -223,6 +223,7 @@ export default function Bank() {
         <aside className="flex-[1_1_220px] max-w-[250px] bg-white rounded-xl p-4 flex flex-col gap-4 text-sm">
           <fieldset className="border-none m-0 p-0 flex flex-col gap-2">
             <legend className={LEGEND}>CHUYÊN ĐỀ</legend>
+            {facets.isSuccess && tags.length === 0 && <span className="text-[13px] text-muted">Chưa có nhãn chuyên đề nào.</span>}
             {shownTags.map((t) => (
               <label key={t.key} className="flex gap-2 items-center min-h-8">
                 <input
@@ -282,7 +283,7 @@ export default function Bank() {
           <div className="flex items-center justify-between gap-3 bg-navy text-white rounded-xl py-2.5 pr-2.5 pl-4 flex-wrap">
             <span className="text-sm">
               <b>{`${formatNumber(selected.length)} câu đã chọn`}</b>
-              {` · ${formatNumber(total)} câu khớp bộ lọc`}
+              {list.data && ` · ${formatNumber(total)} câu khớp bộ lọc`}
             </span>
             <span className="flex gap-2 items-center">
               {selected.length > 0 && (
