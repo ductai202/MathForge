@@ -1,4 +1,4 @@
-import type { ScoreRow, ScoresView } from "@ttc/core";
+import { isBlank, type AnswerResponse, type ScoreRow, type ScoresView } from "@ttc/core";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
@@ -8,7 +8,9 @@ import { studentAudience } from "../attempts/ops";
 import { loadQuestionStats } from "../stats/queries";
 import { ownsClass, teacherOwnsStudent } from "../classes/access";
 import type { Db } from "../db/client";
-import { assignmentTargets, assignments, attempts, exams, users } from "../db/schema";
+import { assignmentTargets, assignments, attemptAnswers, attempts, exams, questions, users } from "../db/schema";
+import { parseSheetFormat, sheetResponse } from "../export/respond";
+import { questionSheet, scoresSheet, ymdVn } from "../export/sheets";
 import { isObject, isUuid, readJson } from "../util";
 
 export const assignmentRoutes = new Hono<AppEnv>();
@@ -192,12 +194,14 @@ assignmentRoutes.get("/:id/question-stats", async (c) => {
   return c.json(await loadQuestionStats(db, a.id));
 });
 
-assignmentRoutes.get("/:id/scores", async (c) => {
-  const db = c.get("db");
-  const a = await owned(db, c.get("user").id, c.req.param("id"));
-  if (!a) return c.json({ error: "not_found" }, 404);
-  await finalizeExpired(db, { assignmentId: a.id }, c.get("now")());
+type AssignmentRow = typeof assignments.$inferSelect;
 
+/**
+ * Bảng điểm của một bài giao (đã kiểm quyền): chốt bài quá hạn rồi mỗi học sinh được giao một dòng,
+ * bài nộp điểm cao nhất, sắp điểm giảm dần, chưa làm xếp cuối.
+ */
+export async function buildScoresView(db: Db, a: AssignmentRow, now: Date): Promise<ScoresView> {
+  await finalizeExpired(db, { assignmentId: a.id }, now);
   const targeted = [...((await targetedStudents(db, [a.id])).get(a.id) ?? [])];
   const [people, best, [summary]] = await Promise.all([
     targeted.length
@@ -257,5 +261,49 @@ assignmentRoutes.get("/:id/scores", async (c) => {
     },
     rows,
   };
-  return c.json(view);
+  return view;
+}
+
+assignmentRoutes.get("/:id/scores", async (c) => {
+  const db = c.get("db");
+  const a = await owned(db, c.get("user").id, c.req.param("id"));
+  if (!a) return c.json({ error: "not_found" }, 404);
+  return c.json(await buildScoresView(db, a, c.get("now")()));
+});
+
+assignmentRoutes.get("/:id/export", async (c) => {
+  const db = c.get("db");
+  const a = await owned(db, c.get("user").id, c.req.param("id"));
+  if (!a) return c.json({ error: "not_found" }, 404);
+  const format = parseSheetFormat(c.req.query("format"));
+  if (!format) return c.json({ error: "invalid_query" }, 400);
+  const now = c.get("now")();
+  // buildScoresView chốt bài quá hạn trước mọi truy vấn còn lại.
+  const view = await buildScoresView(db, a, now);
+  const attemptIds = view.rows.flatMap((r) => (r.attemptId ? [r.attemptId] : []));
+  const [qstats, qnums, answerRows, [exam]] = await Promise.all([
+    format === "xlsx" ? loadQuestionStats(db, a.id) : Promise.resolve(null),
+    db.select({ number: questions.number }).from(questions).where(eq(questions.examId, a.examId)).orderBy(questions.number),
+    attemptIds.length
+      ? db
+          .select({
+            attemptId: attemptAnswers.attemptId,
+            number: attemptAnswers.questionNumber,
+            response: attemptAnswers.response,
+            points: attemptAnswers.points,
+          })
+          .from(attemptAnswers)
+          .where(inArray(attemptAnswers.attemptId, attemptIds))
+      : Promise.resolve([]),
+    db.select({ code: exams.code }).from(exams).where(eq(exams.id, a.examId)).limit(1),
+  ]);
+  const perQuestion = new Map<string, Map<number, number | null>>();
+  for (const r of answerRows) {
+    let m = perQuestion.get(r.attemptId);
+    if (!m) perQuestion.set(r.attemptId, (m = new Map()));
+    m.set(r.number, isBlank(r.response as AnswerResponse | null) ? null : Number(r.points ?? 0));
+  }
+  const sheets = [scoresSheet(view, perQuestion, qnums.map((q) => q.number))];
+  if (qstats) sheets.push(questionSheet(qstats));
+  return sheetResponse(format, `bang-diem-${exam?.code ?? "de"}-${ymdVn(now)}`, sheets);
 });

@@ -9,6 +9,8 @@ import { listAssignments } from "./assignments";
 import { classStats, memberStats } from "../classes/stats";
 import { createStudent, parseOptText, phoneTaken } from "../classes/students";
 import type { Db } from "../db/client";
+import { parseSheetFormat, sheetResponse } from "../export/respond";
+import { rosterSheet, ymdVn } from "../export/sheets";
 import { classMembers, classes, users } from "../db/schema";
 import { isObject, isUniqueViolation, isUuid, readJson } from "../util";
 
@@ -91,11 +93,9 @@ classRoutes.get("/:id/assignments", async (c) => {
   return c.json(await listAssignments(db, c.get("user").id, cls.id));
 });
 
-classRoutes.get("/:id", async (c) => {
-  const db = c.get("db");
-  const cls = await ownedClass(db, c.get("user").id, c.req.param("id"));
-  if (!cls) return notFound(c);
-  await finalizeExpired(db, { teacherId: cls.teacherId }, c.get("now")());
+/** Chi tiết lớp (đã kiểm quyền): chốt bài quá hạn, rồi thành viên kèm số liệu. */
+async function loadClassDetail(db: Db, cls: ClassRow, now: Date): Promise<ClassDetail> {
+  await finalizeExpired(db, { teacherId: cls.teacherId }, now);
   const rows = await db
     .select({
       userId: users.id,
@@ -127,12 +127,29 @@ classRoutes.get("/:id", async (c) => {
     resetRequested: r.resetRequestedAt !== null,
     ...stats.get(r.userId)!,
   }));
-  const detail: ClassDetail = {
-    class: (await toSummaries(db, [cls], c.get("now")()))[0]!,
+  return {
+    class: (await toSummaries(db, [cls], now))[0]!,
     members: all.filter((m) => m.status === "active"),
     pending: all.filter((m) => m.status === "pending"),
   };
-  return c.json(detail);
+}
+
+classRoutes.get("/:id", async (c) => {
+  const db = c.get("db");
+  const cls = await ownedClass(db, c.get("user").id, c.req.param("id"));
+  if (!cls) return notFound(c);
+  return c.json(await loadClassDetail(db, cls, c.get("now")()));
+});
+
+classRoutes.get("/:id/export", async (c) => {
+  const db = c.get("db");
+  const cls = await ownedClass(db, c.get("user").id, c.req.param("id"));
+  if (!cls) return notFound(c);
+  const format = parseSheetFormat(c.req.query("format"));
+  if (!format) return c.json({ error: "invalid_query" }, 400);
+  const now = c.get("now")();
+  const d = await loadClassDetail(db, cls, now);
+  return sheetResponse(format, `lop-${cls.code.toLowerCase()}-${ymdVn(now)}`, [rosterSheet(cls, [...d.members, ...d.pending])]);
 });
 
 classRoutes.patch("/:id", async (c) => {
