@@ -41,7 +41,7 @@ describe("Teacher ClassDetail", () => {
     expect(screen.getByText(/3 học sinh · tự đăng ký: bật/)).toBeInTheDocument();
     expect(screen.getByText("2 học sinh xin vào lớp")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Duyệt tất cả 2 ›" })).toBeInTheDocument();
-    expect(screen.queryByText("Nhập danh sách từ Excel")).toBeNull();
+    expect(screen.getByRole("button", { name: "Nhập danh sách từ Excel" })).toBeInTheDocument();
     const table = screen.getByRole("table");
     for (const h of ["Học sinh", "Đăng nhập", "Bài đã nộp", "Điểm TB", "Hoạt động", "Thao tác"]) {
       expect(within(table).getByRole("columnheader", { name: h })).toBeInTheDocument();

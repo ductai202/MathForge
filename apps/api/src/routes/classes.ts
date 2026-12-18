@@ -1,6 +1,7 @@
-import { normalizePhone, type ClassDetail, type ClassMember, type ClassSummary } from "@ttc/core";
+import { normalizePhone, ROSTER_MAX_ROWS, type ClassDetail, type ClassMember, type ClassSummary } from "@ttc/core";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { requireUser, type AppEnv } from "../auth/middleware";
 import { generateTempPassword } from "../auth/passwords-temp";
 import { CLASS_CODE_RE, normalizeClassCode } from "../classes/access";
@@ -8,6 +9,7 @@ import { finalizeExpired } from "../attempts/finalize";
 import { listAssignments } from "./assignments";
 import { classStats, memberStats } from "../classes/stats";
 import { createStudent, parseOptText, phoneTaken } from "../classes/students";
+import { checkRoster, parseRosterRows, STUDENT_NAME_MAX } from "../classes/roster";
 import type { Db } from "../db/client";
 import { parseSheetFormat, sheetResponse } from "../export/respond";
 import { rosterSheet, ymdVn } from "../export/sheets";
@@ -224,7 +226,7 @@ classRoutes.post("/:id/students", async (c) => {
   if (!cls) return notFound(c);
   const body = await readJson(c);
   if (!isObject(body)) return c.json({ error: "invalid_body" }, 400);
-  const name = str(body.name);
+  const name = str(body.name, STUDENT_NAME_MAX);
   if (!name) return c.json({ error: "invalid_body" }, 400);
   let phone: string | null = null;
   if (body.phone !== undefined && body.phone !== null && body.phone !== "") {
@@ -258,3 +260,29 @@ classRoutes.post("/:id/students", async (c) => {
     throw e;
   }
 });
+
+/** Body tối đa cho `import-check`: 300 dòng tên ≤ 200 ký tự kèm SĐT, trường, lớp vẫn dưới 256 KB. */
+const ROSTER_BODY_MAX = 256 * 1024;
+
+/**
+ * Kiểm tra danh sách nhập từ Excel/CSV. Chỉ kiểm tra, không tạo tài khoản, không băm mật khẩu.
+ * Trình duyệt tạo từng tài khoản bằng `POST /classes/:id/students`.
+ */
+classRoutes.post(
+  "/:id/students/import-check",
+  bodyLimit({ maxSize: ROSTER_BODY_MAX, onError: (c) => c.json({ error: "payload_too_large" }, 413) }),
+  async (c) => {
+    const db = c.get("db");
+    const cls = await ownedClass(db, c.get("user").id, c.req.param("id"));
+    if (!cls) return notFound(c);
+    const body = await readJson(c);
+    if (!isObject(body) || !Array.isArray(body.rows) || body.rows.length === 0) {
+      return c.json({ error: "invalid_body" }, 400);
+    }
+    if (body.rows.length > ROSTER_MAX_ROWS) return c.json({ error: "too_many_rows" }, 400);
+    const rows = parseRosterRows(body.rows);
+    if (!rows) return c.json({ error: "invalid_body" }, 400);
+    c.header("Cache-Control", "no-store");
+    return c.json(await checkRoster(db, cls.id, rows));
+  },
+);

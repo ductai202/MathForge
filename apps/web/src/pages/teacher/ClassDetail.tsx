@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import type { AssignmentSummary, ClassDetail as ClassDetailData, ClassMember } from "@ttc/core";
 import { ErrorBox } from "../../components/teacher/ErrorBox";
+import { ImportStudentsDialog } from "../../components/teacher/ImportStudentsDialog";
 import { TempPasswordDialog } from "../../components/teacher/TempPasswordDialog";
 import { api } from "../../lib/api";
 import { formatDayMonth, formatScore } from "../../lib/format";
@@ -221,12 +222,13 @@ function AssignedTab({ classId }: { classId: string }) {
   );
 }
 
-/** Chi tiết lớp (GvChiTietLop.dc.html). Nhập Excel làm ở Task 9. */
+/** Chi tiết lớp (GvChiTietLop.dc.html). */
 export default function ClassDetail() {
   const { id = "" } = useParams();
   const qc = useQueryClient();
   const [tab, setTab] = useState<"students" | "assigned">("students");
   const [issuing, setIssuing] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [issued, setIssued] = useState<Issued | null>(null);
   const [confirming, setConfirming] = useState<ClassMember | null>(null);
 
@@ -265,13 +267,22 @@ export default function ClassDetail() {
             {` · ${c.studentCount} học sinh · tự đăng ký: ${c.selfRegister ? "bật" : "tắt"}`}
           </span>
         </div>
-        <button
-          type="button"
-          onClick={() => setIssuing(true)}
-          className="min-h-[42px] px-4 rounded-[10px] border-none bg-blue text-white text-sm font-semibold"
-        >
-          + Cấp tài khoản
-        </button>
+        <div className="flex gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setImporting(true)}
+            className="min-h-[42px] px-4 rounded-[10px] border border-border bg-white text-navy text-sm font-semibold"
+          >
+            Nhập danh sách từ Excel
+          </button>
+          <button
+            type="button"
+            onClick={() => setIssuing(true)}
+            className="min-h-[42px] px-4 rounded-[10px] border-none bg-blue text-white text-sm font-semibold"
+          >
+            + Cấp tài khoản
+          </button>
+        </div>
       </div>
 
       {issuing && (
@@ -342,6 +353,19 @@ export default function ClassDetail() {
             </div>
           </section>
         </div>
+      )}
+
+      {importing && (
+        <ImportStudentsDialog
+          classId={c.id}
+          classCode={c.code}
+          onDone={() => {
+            setImporting(false);
+            qc.invalidateQueries({ queryKey: ["class", id] });
+            qc.invalidateQueries({ queryKey: ["classes"] });
+            qc.invalidateQueries({ queryKey: ["teacher-overview"] });
+          }}
+        />
       )}
 
       {issued && (
