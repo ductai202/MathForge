@@ -60,6 +60,12 @@ export function formatLongDate(d: Date = new Date()): string {
   return `${wd.charAt(0).toUpperCase()}${wd.slice(1)}, ${formatDate(d.toISOString())}`;
 }
 
+/** 21:05, 14/12 (giờ Việt Nam) */
+export function formatHmDayMonth(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "—" : `${hm(d)}, ${dm(d)}`;
+}
+
 /** 20/12 22:00 */
 export function formatDayMonthHm(iso: string | null | undefined): string {
   const d = iso ? new Date(iso) : null;

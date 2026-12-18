@@ -1,13 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { AnswerResponse, AttemptView } from "@ttc/core";
+import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
+import type { AttemptView } from "@ttc/core";
 import { RichContent } from "../../components/RichContent";
 import { AnswerInput } from "../../components/student/AnswerInput";
 import { QuestionNavSheet, type NavCell } from "../../components/student/QuestionNavSheet";
 import { Timer } from "../../components/student/Timer";
 import { api, ApiError } from "../../lib/api";
-import { attachLeaveFlush, bestEffortFlush, createAutosaver, pendingKey, type Autosaver, type SaveStatus } from "../../lib/autosave";
+import {
+  attachLeaveFlush,
+  bestEffortFlush,
+  createAutosaver,
+  pendingKey,
+  type AnswerPatch,
+  type Autosaver,
+  type SaveStatus,
+} from "../../lib/autosave";
 import { hasAnswer, initialAnswers, readPending, type Local } from "../../lib/attempt-state";
 import { formatClock, remainingMs, serverOffsetMs } from "../../lib/clock";
 import { studentError } from "../../lib/student-errors";
@@ -17,12 +25,24 @@ const RETRY_SUBMIT_MS = 5000;
 
 const isClosed = (e: unknown) => e instanceof ApiError && e.status === 409 && e.code === "attempt_closed";
 
-function Centered({ children }: { children: React.ReactNode }) {
+/**
+ * Nơi `TestSession` lưu, nộp bài và trang chuyển tới sau khi nộp. Học sinh dùng `/attempts/:id…`,
+ * khách dùng `/public/k/:code…`. `errorMessage` đổi lỗi API sang tiếng Việt (mặc định `studentError`).
+ */
+export type AttemptEndpoints = {
+  save(answers: AnswerPatch[]): Promise<unknown>;
+  submit(): Promise<unknown>;
+  resultPath: string;
+  invalidate?: QueryKey[];
+  errorMessage?: (e: unknown) => string;
+};
+
+export function Centered({ children }: { children: React.ReactNode }) {
   return <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted">{children}</div>;
 }
 
 /** Bỏ dữ liệu chờ gửi của bài đã đóng rồi chuyển trang. */
-function LeaveClosed({ attemptId, to }: { attemptId: string; to: string }) {
+export function LeaveClosed({ attemptId, to }: { attemptId: string; to: string }) {
   useEffect(() => {
     try {
       localStorage.removeItem(pendingKey(attemptId));
@@ -35,6 +55,15 @@ function LeaveClosed({ attemptId, to }: { attemptId: string; to: string }) {
 
 export default function TakeTest() {
   const { id = "" } = useParams();
+  const endpoints = useMemo<AttemptEndpoints>(
+    () => ({
+      save: (answers) => api(`/attempts/${id}/answers`, { method: "PUT", json: { answers } }),
+      submit: () => api(`/attempts/${id}/submit`, { method: "POST" }),
+      resultPath: `/attempts/${id}/result`,
+      invalidate: [["me"]],
+    }),
+    [id],
+  );
   const q = useQuery({
     queryKey: ["attempt", id],
     queryFn: () => api<AttemptView>(`/attempts/${id}`),
@@ -62,14 +91,17 @@ export default function TakeTest() {
   const v = q.data;
   if (v.attempt.mode === "practice") return <Navigate to={`/practice/${v.attempt.id}`} replace />;
   if (v.attempt.status === "submitted") return <LeaveClosed attemptId={v.attempt.id} to={`/attempts/${v.attempt.id}/result`} />;
-  return <TestSession key={v.attempt.id} view={v} />;
+  return <TestSession key={v.attempt.id} view={v} endpoints={endpoints} />;
 }
 
-function TestSession({ view }: { view: AttemptView }) {
+export function TestSession({ view, endpoints }: { view: AttemptView; endpoints: AttemptEndpoints }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const attemptId = view.attempt.id;
-  const resultPath = `/attempts/${attemptId}/result`;
+  const resultPath = endpoints.resultPath;
+  // Bản mới nhất của endpoints, để autosaver và hàm nộp không phải tạo lại khi cha render lại.
+  const ep = useRef(endpoints);
+  ep.current = endpoints;
   const items = view.items;
   const total = items.length;
 
@@ -103,7 +135,7 @@ function TestSession({ view }: { view: AttemptView }) {
     } catch {
       /* bỏ qua */
     }
-    void qc.invalidateQueries({ queryKey: ["me"] });
+    for (const queryKey of ep.current.invalidate ?? []) void qc.invalidateQueries({ queryKey });
     navigate(resultPath, { replace: true });
   }, [attemptId, navigate, qc, resultPath]);
 
@@ -114,7 +146,7 @@ function TestSession({ view }: { view: AttemptView }) {
       onStatus: setStatus,
       send: async (list) => {
         try {
-          await api(`/attempts/${attemptId}/answers`, { method: "PUT", json: { answers: list } });
+          await ep.current.save(list);
         } catch (e) {
           if (isClosed(e)) leave();
           throw e;
@@ -182,7 +214,7 @@ function TestSession({ view }: { view: AttemptView }) {
         return;
       }
       try {
-        await api(`/attempts/${attemptId}/submit`, { method: "POST" });
+        await ep.current.submit();
         if (mounted.current) leave();
       } catch (e) {
         if (!mounted.current) {
@@ -193,10 +225,10 @@ function TestSession({ view }: { view: AttemptView }) {
           leave();
           return;
         }
-        fail(wasAuto() ? "Hết giờ nhưng chưa nộp được bài. Đang thử lại…" : `Chưa nộp được bài. ${studentError(e)}`);
+        fail(wasAuto() ? "Hết giờ nhưng chưa nộp được bài. Đang thử lại…" : `Chưa nộp được bài. ${(ep.current.errorMessage ?? studentError)(e)}`);
       }
     },
-    [attemptId, leave],
+    [leave],
   );
 
   const timeUp = left === 0;
