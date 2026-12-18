@@ -1,7 +1,7 @@
 // Server dev local, không cần Neon/Cloudflare/Docker: PGlite lưu ở .local/pgdata, ảnh lưu ở .local/blobs.
 // Chạy: pnpm --filter @ttc/api dev   (API: http://localhost:8787, đã phục vụ luôn apps/web/dist nếu đã build)
 import { PGlite } from "@electric-sql/pglite";
-import { consentText } from "@ttc/core";
+import { consentText, validateBundle } from "@ttc/core";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
@@ -11,7 +11,8 @@ import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createApp } from "../src/app";
 import { backfillSearchText } from "../src/bank/search-text";
-import { createAttempt, submitAttempt } from "../src/attempts/ops";
+import { createAttempt, saveAnswers, submitAttempt } from "../src/attempts/ops";
+import { questionToRow } from "../src/exams/mapping";
 import { upsertTeacher } from "../src/auth/teacher";
 import { randomToken, sha256Hex } from "../src/auth/tokens";
 import { createStudent } from "../src/classes/students";
@@ -149,7 +150,197 @@ if (existing.length === 0) {
   });
 }
 
-await seedDemoGuestLink(db as unknown as Db, username);
+
+// ---------------------------------------------------------------- dữ liệu demo P4 (toàn bộ là dữ liệu bịa)
+
+const DEMO_EXAM_CODE = "demo-p4-thong-ke";
+const txt = (text: string) => [{ type: "text" as const, text }];
+
+/** Đề demo tự bịa (không phải đề thật): 5 câu, 3 chuyên đề, đủ 3 loại câu. */
+function demoBundle() {
+  return {
+    format: "ttc-exam/v1",
+    exam: { title: "Đề demo thống kê (dữ liệu bịa)", code: DEMO_EXAM_CODE, durationMinutes: 30, tags: ["demo"], scale: 10 },
+    groups: [],
+    questions: [
+      { number: 1, type: "mcq", content: txt("Đạo hàm của hàm số $y = \\ln x$ là"), choices: [txt("$x$"), txt("$\\frac{1}{x}$"), txt("$e^x$"), txt("$\\ln x$")], answer: "B", tags: ["Mũ – logarit"], level: "NB" },
+      { number: 2, type: "mcq", content: txt("Nghiệm của phương trình $2^x = 8$ là"), choices: [txt("$2$"), txt("$3$"), txt("$4$"), txt("$8$")], answer: "B", tags: ["Mũ – logarit"], level: "TH" },
+      { number: 3, type: "true_false", content: txt("Cho hàm số $y = x^3 - 3x$. Xét các mệnh đề"), statements: [txt("Hàm số đồng biến trên $(1; +\\infty)$"), txt("Hàm số có 3 điểm cực trị"), txt("$y(0) = 0$"), txt("Đồ thị đi qua điểm $(1; 2)$")], answer: [true, false, true, false], tags: ["Hàm số"], level: "TH" },
+      { number: 4, type: "short_answer", content: txt("Giá trị lớn nhất của $y = -x^2 + 4x$ là"), answer: "4", tags: ["Hàm số"], level: "VD" },
+      { number: 5, type: "mcq", content: txt("Thể tích khối lập phương cạnh $2$ là"), choices: [txt("$4$"), txt("$6$"), txt("$8$"), txt("$12$")], answer: "C", tags: ["Hình học không gian"], level: "NB" },
+    ],
+  };
+}
+
+/**
+ * Chỉ chạy khi giáo viên demo có lớp HSA-K25, chưa có đề `demo-p4-thong-ke` và chưa có bài nộp nào của học sinh
+ * (DB đang dùng thật thì đã có số liệu, không chèn gì). Tạo đề demo (đã xuất bản), 2 học sinh demo nữa,
+ * hai bài giao đã đóng (40 và 10 ngày trước) kèm bài nộp, để màn thống kê có dữ liệu.
+ */
+async function seedDemoStats(db: Db, teacherUsername: string) {
+  const [t] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.username, teacherUsername));
+  if (!t) return;
+  const [cls] = await db
+    .select({ id: schema.classes.id })
+    .from(schema.classes)
+    .where(and(eq(schema.classes.teacherId, t.id), eq(schema.classes.code, "HSA-K25")));
+  if (!cls) return;
+  const [taken] = await db.select({ id: schema.exams.id }).from(schema.exams).where(eq(schema.exams.code, DEMO_EXAM_CODE));
+  if (taken) return;
+  const [anyAttempt] = await db
+    .select({ id: schema.attempts.id })
+    .from(schema.attempts)
+    .innerJoin(schema.assignments, eq(schema.assignments.id, schema.attempts.assignmentId))
+    .where(and(eq(schema.assignments.teacherId, t.id), isNotNull(schema.attempts.studentId)))
+    .limit(1);
+  if (anyAttempt) return;
+
+  const v = validateBundle(demoBundle());
+  if (!v.ok) throw new Error(`demo bundle invalid: ${JSON.stringify(v.issues)}`);
+  const now = new Date();
+  const DAY = 86_400_000;
+  const [exam] = await db
+    .insert(schema.exams)
+    .values({
+      title: v.bundle.exam.title,
+      code: DEMO_EXAM_CODE,
+      tags: v.bundle.exam.tags ?? [],
+      status: "published",
+      source: "web",
+      durationMinutes: v.bundle.exam.durationMinutes ?? null,
+      scale: v.bundle.exam.scale ?? null,
+      createdBy: t.id,
+      createdAt: new Date(now.getTime() - 45 * DAY),
+      publishedAt: new Date(now.getTime() - 45 * DAY),
+    })
+    .returning();
+  await db.insert(schema.questions).values(v.bundle.questions.map((q) => questionToRow(q, exam!.id, null)));
+
+  // Học sinh demo (tên, SĐT bịa). Học sinh Demo 0900000001 đã có từ lúc tạo DB.
+  const roster: { id: string; plan: string[][] }[] = [];
+  const wanted = [
+    { phone: "0900000001", name: "Học sinh Demo", plan: [["A", "B", "TFTT", "3", "C"], ["B", "B", "TFTF", "4", "C"]] },
+    { phone: "0900000002", name: "Học sinh Demo Hai", plan: [["B", "A", "TTTT", "4", "C"], ["B", "B", "TFTF", "", "A"]] },
+    { phone: "0900000003", name: "Học sinh Demo Ba", plan: [["C", "D", "FFFF", "2", "B"], ["B", "C", "TFFF", "-4", "C"]] },
+  ];
+  for (const w of wanted) {
+    const [u] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.phone, w.phone));
+    let id = u?.id;
+    if (!id) {
+      id = (await createStudent(db, { name: w.name, phone: w.phone, school: null, grade: null, password: "ttc-demo-123", mustChangePassword: false, classId: cls.id, status: "active" }, now)).id;
+    } else {
+      await db.insert(schema.classMembers).values({ classId: cls.id, userId: id, status: "active", requestedAt: now, decidedAt: now }).onConflictDoNothing();
+    }
+    roster.push({ id, plan: w.plan });
+  }
+
+  const rand = () => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32;
+  for (const [k, daysAgo] of [40, 10].entries()) {
+    const opensAt = new Date(now.getTime() - daysAgo * DAY);
+    const [asg] = await db
+      .insert(schema.assignments)
+      .values({
+        examId: exam!.id,
+        teacherId: t.id,
+        mode: "test",
+        durationMinutes: 30,
+        opensAt,
+        dueAt: new Date(opensAt.getTime() + 3 * DAY),
+        maxAttempts: 1,
+        reveal: "after_due",
+        createdAt: opensAt,
+      })
+      .returning();
+    await db.insert(schema.assignmentTargets).values({ assignmentId: asg!.id, classId: cls.id });
+    for (const [i, r] of roster.entries()) {
+      const p = r.plan[k]!;
+      const startedAt = new Date(opensAt.getTime() + (60 + i * 7) * 60_000);
+      const attemptId = await createAttempt(db, asg!, { studentId: r.id }, 1, startedAt, rand);
+      const tf = (s: string) => [...s].map((ch) => ch === "T");
+      const answers = [
+        { number: 1, response: { choice: p[0] } },
+        { number: 2, response: { choice: p[1] } },
+        { number: 3, response: { tf: tf(p[2]!) } },
+        ...(p[3] ? [{ number: 4, response: { text: p[3] } }] : []),
+        { number: 5, response: { choice: p[4] } },
+      ];
+      const [a] = await db.select().from(schema.attempts).where(eq(schema.attempts.id, attemptId));
+      const saved = await saveAnswers(db, a!, { answers }, startedAt);
+      if (!("ok" in saved)) throw new Error(`demo answers rejected: ${JSON.stringify(saved)}`);
+      const [a2] = await db.select().from(schema.attempts).where(eq(schema.attempts.id, attemptId));
+      await submitAttempt(db, a2!, new Date(startedAt.getTime() + 18 * 60_000));
+    }
+  }
+  console.log(`Đã tạo đề demo "${exam!.title}" và 6 bài nộp demo (thống kê có dữ liệu)`);
+}
+
+/** PDF 1 trang hợp lệ (bảng xref tính đúng offset), chữ ASCII; dùng làm tài liệu demo. */
+function demoPdf(text: string): Uint8Array {
+  const esc = text.replace(/[\\()]/g, (c) => `\\${c}`);
+  const stream = `BT /F1 20 Tf 60 760 Td (${esc}) Tj 0 -30 Td /F1 12 Tf (TTC - tai lieu demo, du lieu bia) Tj ET`;
+  const objs = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  let out = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  objs.forEach((o, i) => {
+    offsets.push(out.length);
+    out += `${i + 1} 0 obj\n${o}\nendobj\n`;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+  for (const off of offsets) out += `${String(off).padStart(10, "0")} 00000 n \n`;
+  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return new TextEncoder().encode(out); // toàn ASCII: độ dài chuỗi = số byte
+}
+
+/** Khi DB chưa có tài liệu nào: 1 PDF demo cho lớp HSA-K25 (hoặc "Mọi học sinh" nếu không có lớp) và 1 video công khai. */
+async function seedDemoDocuments(db: Db, store: BlobStore, teacherUsername: string) {
+  const [any] = await db.select({ id: schema.documents.id }).from(schema.documents).limit(1);
+  if (any) return;
+  const [t] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.username, teacherUsername));
+  if (!t) return;
+  const [cls] = await db
+    .select({ id: schema.classes.id })
+    .from(schema.classes)
+    .where(and(eq(schema.classes.teacherId, t.id), eq(schema.classes.code, "HSA-K25")));
+  const now = new Date();
+  const pdf = demoPdf("Tong hop cong thuc mu - logarit");
+  const key = `documents/${crypto.randomUUID()}.pdf`;
+  await store.put(key, pdf.buffer as ArrayBuffer, "application/pdf");
+  await db.insert(schema.documents).values([
+    {
+      teacherId: t.id,
+      title: "Tổng hợp công thức mũ – logarit",
+      category: "Công thức",
+      kind: "pdf",
+      r2Key: key,
+      bytes: pdf.length,
+      pageCount: 1,
+      visibility: cls ? "class" : "students",
+      classId: cls?.id ?? null,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      teacherId: t.id,
+      title: "Bài giảng: Thể tích khối chóp",
+      category: "Lý thuyết",
+      kind: "video",
+      videoUrl: "https://youtu.be/demo",
+      videoMinutes: 32,
+      visibility: "public",
+      classId: null,
+      createdAt: now,
+      updatedAt: now,
+    },
+  ]);
+  console.log("Đã tạo 2 tài liệu demo (1 PDF cho lớp HSA-K25, 1 video công khai)");
+}
 
 /**
  * Mỗi lần khởi động: giáo viên demo có đề đã xuất bản (có thời gian làm) mà chưa có link khách nào
@@ -238,9 +429,14 @@ async function seedDemoGuestLink(db: Db, teacherUsername: string) {
   console.log(`Đã tạo link khách demo (đề "${exam.title}") và 2 khách demo: http://localhost:${port}/k/demo-khach`);
 }
 
+const blobs = fsStore(join(localDir, "blobs"));
+await seedDemoStats(db as unknown as Db, username);
+await seedDemoDocuments(db as unknown as Db, blobs, username);
+await seedDemoGuestLink(db as unknown as Db, username);
+
 const app = createApp({
   db: db as unknown as Db,
-  blobs: fsStore(join(localDir, "blobs")),
+  blobs,
   config: { zaloUrl: process.env.ZALO_URL || null },
 });
 

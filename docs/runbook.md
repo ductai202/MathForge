@@ -30,6 +30,14 @@ Lớp `HSA-K25` ("Luyện thi HSA K25") bật tự đăng ký, nên có thể th
 
 Ngoài ra, **mỗi lần khởi động**: nếu thầy demo đã có ít nhất một đề xuất bản (có thời gian làm) mà chưa có link khách nào, server tạo link công khai "Link demo" mã `demo-khach` (hết hạn sau 30 ngày) cho đề xuất bản mới nhất, kèm 2 khách demo (tên và SĐT bịa: "Khách Demo Một" `0900000101` đã nộp và muốn tư vấn, "Khách Demo Hai" `0900000102` đang làm), rồi in `http://localhost:8787/k/demo-khach`. Thầy đã có link khách thì bước này bỏ qua.
 
+**Dữ liệu demo P4** (dữ liệu bịa, không đụng đề thật), cũng mỗi lần khởi động:
+- Nếu thầy demo có lớp `HSA-K25`, chưa có đề mã `demo-p4-thong-ke` và **chưa có bài nộp nào của học sinh**: tạo đề "Đề demo thống kê (dữ liệu bịa)" (5 câu, 3 chuyên đề, đã xuất bản), thêm "Học sinh Demo Hai" `0900000002` và "Học sinh Demo Ba" `0900000003` (mật khẩu `ttc-demo-123`) vào lớp, hai bài giao đã đóng (40 và 10 ngày trước) kèm 6 bài nộp. Nhờ vậy Bảng điểm, "Câu sai nhiều nhất", thống kê từng câu, "Kết quả" của học sinh và "% làm đúng" ở ngân hàng có số liệu ngay.
+- Nếu DB chưa có tài liệu nào: PDF 1 trang "Tổng hợp công thức mũ – logarit" (nhóm "Công thức", cho lớp `HSA-K25`; PDF sinh bằng code) và video công khai "Bài giảng: Thể tích khối chóp" (`https://youtu.be/demo`, 32 phút).
+- Khi khởi động, server điền `questions.search_text` còn thiếu (giống bước `backfill:search` khi deploy).
+- DB đang dùng thật (đã có bài nộp, đã có tài liệu) thì các bước này tự bỏ qua; chạy lại nhiều lần không tạo trùng.
+
+> **Không bao giờ mở cùng một thư mục `.local/pgdata` từ hai tiến trình** (hai `pnpm --filter @ttc/api dev`, hoặc dev server cùng một script đọc DB). PGlite không có khoá liên tiến trình: DB sẽ hỏng (lần mở sau báo `Aborted`). Muốn chạy thêm một server để thử, đặt `TTC_LOCAL_DIR` sang thư mục tạm và `PORT` khác. Lỡ hỏng: dừng mọi tiến trình, sao lưu thư mục, khôi phục bằng `pg_resetwal -f` (Postgres 17 trong Docker) trên **bản sao**.
+
 DB đã có dữ liệu từ trước thì server không seed lại tài khoản demo. Khi đó tạo lớp và học sinh bằng giao diện giáo viên: **Lớp & học sinh** → tạo lớp → **Cấp tài khoản**; học sinh đăng nhập bằng mật khẩu tạm rồi đổi mật khẩu.
 
 ### Thử luồng học sinh trên điện thoại (cùng mạng LAN)
@@ -57,6 +65,15 @@ Làm như mục trên để điện thoại mở được `http://<IP máy tính
 6. Giáo viên: **Danh sách khách** → khách hiện "Muốn tư vấn" → đánh dấu đã gọi. **Tổng quan** có thẻ "Khách mới 7 ngày". Sửa nội dung kêu gọi ở **Cài đặt** thì kết quả của khách mới hiện nội dung mới.
 
 Không có OTP: đừng dùng SĐT thật của người khác khi thử, và nhớ rằng ai biết link cùng SĐT của khách có thể làm tiếp hoặc xem kết quả của khách đó.
+
+### Thử P4 (thống kê, xuất file, nhập danh sách, tài liệu, ngân hàng)
+
+- **R2 giả lập ở máy:** server dev lưu ảnh, PDF và lịch đánh thức trong `.local/blobs/` (mỗi khoá R2 thành một file, `/` đổi thành `_`, kèm file `.type`). Upload PDF ghi ra file tạm rồi đổi tên, lệch độ dài thì xoá, giống R2. Test dùng kho trong bộ nhớ (`memoryStore`).
+- **Tài liệu:** **Tài liệu** → kéo thả PDF (≤ 50 MB, phải bắt đầu bằng `%PDF-`) hoặc **+ Link video** (YouTube) → chọn nhóm và người xem (một lớp, mọi học sinh, công khai). Học sinh mở tab **Tài liệu**. Link công khai `/api/v1/documents/<id>/file` mở được khi chưa đăng nhập; tài liệu lớp/mọi học sinh trả 404 với người không có quyền.
+- **Xuất file:** **Bảng điểm** → **Xuất Excel** (hai sheet "Bảng điểm", "Thống kê câu") hoặc link **CSV**; chi tiết lớp → **Xuất danh sách**; **Danh sách khách** → **Xuất Excel** (theo bộ lọc đang chọn). Mở `.xlsx` bằng Excel/LibreOffice/Google Sheets: dấu tiếng Việt đúng, SĐT giữ số 0. Với Excel locale Việt Nam, dùng `.xlsx` (CSV dấu `,` sẽ dồn vào một cột).
+- **Nhập danh sách học sinh:** chi tiết lớp → **Nhập danh sách từ Excel** → chọn `.xlsx`/`.csv` có cột "Họ tên" (bắt buộc), "SĐT", "Trường", "Lớp" (tối đa 300 dòng, 2 MB). Màn kiểm tra báo từng dòng (hợp lệ, đã trong lớp, trùng SĐT trong file, SĐT đã có tài khoản, thiếu tên); máy chủ chỉ kiểm, không tạo gì. Bấm **Tạo N tài khoản**: trình duyệt gọi `POST /classes/:id/students` cho từng em. **Tải danh sách tài khoản (Excel)** trước khi đóng: mật khẩu tạm chỉ hiện một lần.
+- **Ngân hàng câu hỏi:** lọc chuyên đề/mức độ/loại, tìm không dấu → chọn câu → **Tạo đề từ câu đã chọn** → đề nháp mở ở màn xem trước → **Xuất bản**. Đề ghép không có thời gian mặc định: nhập thời gian ở form giao đề.
+- **Thống kê:** học sinh mở tab **Kết quả** (`/history`); giáo viên mở học sinh ở **Lớp & học sinh** (`/teacher/students/:id`), "Xem thống kê từng câu ›" ở **Bảng điểm**.
 
 - Sửa giao diện có hot reload: chạy `pnpm dev` ở thư mục gốc (API cổng 8787 và Vite cổng 5173), rồi mở http://localhost:5173.
 - Chạy bằng Worker thật trên máy: `pnpm --filter @ttc/api dev:worker` (cần `.dev.vars` có `DB_URL` trỏ tới Postgres hỗ trợ giao thức Neon).
@@ -111,6 +128,9 @@ Cron `*/4 * * * *` (UTC) chạy khoảng 360 lượt/ngày. Mỗi lượt chỉ 
 - DB chỉ được ping (`select 1`) trong giờ tối 11–15 UTC (18h–23h giờ Việt Nam), hoặc khi có `opensAt` thoả `opensAt − 10 phút ≤ now ≤ opensAt + 2 phút`.
 - Lịch (tối đa 50 mốc `opensAt` trong 14 ngày tới, không chứa dữ liệu cá nhân) được ghi lại mỗi khi tạo, sửa hoặc xoá bài giao, và tự chữa lại ở mỗi lượt cron buổi tối. Ghi lịch lỗi chỉ ghi log, không làm hỏng request. Object thiếu hoặc JSON hỏng được coi là lịch rỗng.
 - Mỗi lần mở đề ngoài giờ tối tốn thêm khoảng 15 phút compute của Neon.
+- Ngay sau lần deploy đầu, R2 chưa có `system/wake-schedule.json` cho tới lượt cron buổi tối đầu tiên hoặc lần tạo/sửa bài giao đầu tiên; đề mở trước thời điểm đó (ngoài giờ tối) sẽ không được đánh thức trước. Xem lịch: `pnpm --filter @ttc/api exec wrangler r2 object get ttc-assets/system/wake-schedule.json --pipe --remote`. Lịch ghi đè theo kiểu "người ghi sau thắng" (hai lần sửa bài giao cùng lúc có thể ghi lịch cũ hơn; lượt cron buổi tối tự chữa).
+
+**Bước `backfill:search` trong `deploy.yml`:** sau `drizzle-kit migrate`, workflow chạy `pnpm --filter @ttc/api backfill:search` để điền `questions.search_text` (cột tìm kiếm của ngân hàng) cho câu cũ còn null. Bước này idempotent (lần sau in `0`); nếu lỗi thì deploy dừng, chạy lại workflow là được. Chạy tay: `$env:DATABASE_URL = "postgresql://..."; pnpm --filter @ttc/api backfill:search`.
 
 ## D. Kiểm tra sau khi deploy
 
@@ -124,3 +144,8 @@ Cron `*/4 * * * *` (UTC) chạy khoảng 360 lượt/ngày. Mỗi lượt chỉ 
    - Hai CHECK mới quét `attempts` và `assignments` một lần. Mọi dòng P2 có `student_id` khác null, `guest_id` null và `audience = 'students'` nên đều hợp lệ (đã test nâng cấp DB có dữ liệu P2 ở `schema-p3.test.ts`).
    - FK `attempts.guest_id → guests` được tạo sau `CREATE TABLE guests` (đã đọc lại SQL).
    - Quay lui chỉ an toàn khi chưa có khách nào: `SET NOT NULL` trên `student_id` sẽ lỗi nếu đã có attempt của khách.
+6. **P4: tài liệu, R2 và CPU.**
+   - Giới hạn PDF 50 MB mỗi file (dưới giới hạn body 100 MB của Worker). Tổng R2 (documents + ảnh) không vượt 95% của 10 GB; quá thì upload nhận 507 `storage_full`. Dung lượng đang dùng hiện ở đầu trang **Tài liệu** ("đã dùng … / 10 GB", tính từ cột `bytes` trong DB). Đối chiếu với số thật ở Cloudflare dashboard → R2 → `ttc-assets` → Metrics (Storage), hoặc `SELECT sum(bytes) FROM documents; SELECT sum(bytes) FROM assets;`.
+   - **TODO (chưa đo):** upload một PDF gần 50 MB lên Worker thật và xem CPU time của request `POST /api/v1/documents/pdf` trên dashboard (Workers → Metrics / Logs). Đường upload có vài bước JS (đọc 5 byte đầu, `TransformStream` kiểm độ dài, `FixedLengthStream`); nếu vượt 10 ms thì phải đổi sang `pipeTo` thẳng sau bước đọc đầu, hoặc dùng gói trả phí. Làm tương tự với `GET /assignments/:id/export` cho lớp đông (300 em × 60 câu).
+   - Tải về không hỗ trợ `Range`.
+7. **P4: ngân hàng câu hỏi.** Tìm theo chữ dùng `search_text LIKE '%…%'`, quét tuần tự bảng `questions` (mức 1–5 nghìn câu chấp nhận được). **Xem lại khi quá 20 nghìn câu** (`SELECT count(*) FROM questions;`): khi đó thêm index trigram (`pg_trgm`) hoặc full-text. Index duy nhất P4 thêm là GIN trên `questions.tags`.
