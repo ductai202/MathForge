@@ -2,14 +2,14 @@ import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import type { HistoryItem, StudentStats } from "@ttc/core";
 import { StudentStatsBlocks } from "../../components/stats/StudentStatsBlocks";
-import { api } from "../../lib/api";
+import { ApiError, api } from "../../lib/api";
 import { formatDayMonth, formatHistoryScore } from "../../lib/format";
 import { studentError } from "../../lib/student-errors";
 
-function Failed({ error, retry, label }: { error: unknown; retry: () => void; label: string }) {
+function Failed({ error, retry, label, message }: { error: unknown; retry: () => void; label: string; message?: string }) {
   return (
     <div role="alert" className="text-sm text-bad text-center flex flex-col gap-2 items-center">
-      <span>{label}{studentError(error)}</span>
+      <span>{message ?? `${label}${studentError(error)}`}</span>
       <button type="button" onClick={retry} className="min-h-11 px-4 rounded-[10px] bg-blue text-white font-semibold border-none">Thử lại</button>
     </div>
   );
@@ -37,7 +37,12 @@ export default function History() {
             {stats.isPending ? (
               <p className="text-sm text-muted text-center m-0">Đang tải thống kê…</p>
             ) : stats.error ? (
-              <Failed error={stats.error} retry={() => stats.refetch()} label="Không tải được thống kê. " />
+              <Failed
+                error={stats.error}
+                retry={() => stats.refetch()}
+                label="Không tải được thống kê. "
+                message={stats.error instanceof ApiError && stats.error.status === 404 ? "Không tìm thấy dữ liệu thống kê." : undefined}
+              />
             ) : (
               <StudentStatsBlocks stats={stats.data} variant="student" />
             )}

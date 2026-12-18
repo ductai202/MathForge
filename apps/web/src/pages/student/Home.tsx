@@ -71,16 +71,20 @@ export default function Home() {
   const name = me.data?.user.displayName ?? "";
   const all = q.data ?? [];
   const resume = all.find((a) => a.mode === "test" && a.state === "in_progress" && a.current);
-  const tags = [...new Set(all.flatMap((a) => a.tags))].sort((x, y) => x.localeCompare(y, "vi"));
+  // Chuyên đề lọc được: nhãn của đề và của từng câu, gộp theo tagKey (giữ nhãn gặp đầu tiên).
+  const tagsOf = (a: StudentAssignment) => [...a.tags, ...a.topics];
+  const byKey = new Map<string, string>();
+  for (const t of all.flatMap(tagsOf)) if (!byKey.has(tagKey(t))) byKey.set(tagKey(t), t);
+  const tags = [...byKey.values()].sort((x, y) => x.localeCompare(y, "vi"));
   // `?tag=` đặt sẵn bộ lọc Chuyên đề; nhãn không có trong danh sách thì bỏ qua.
   const wanted = params.get("tag") ?? "";
-  const fromUrl = tags.find((t) => t === wanted) ?? (wanted ? tags.find((t) => tagKey(t) === tagKey(wanted)) : undefined) ?? "";
+  const fromUrl = wanted ? (byKey.get(tagKey(wanted)) ?? "") : "";
   const tag = tagChoice ?? fromUrl;
   const classNames = [...new Set(all.map((a) => a.className).filter((c): c is string => !!c))];
   const shown = all.filter(
     (a) =>
       (filter === "all" || (filter === "done" ? a.state === "done" : a.state === "not_started" || a.state === "in_progress")) &&
-      (!tag || a.tags.includes(tag)),
+      (!tag || tagsOf(a).some((t) => tagKey(t) === tagKey(tag))),
   );
 
   let banner = null;

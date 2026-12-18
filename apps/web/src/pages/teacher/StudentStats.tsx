@@ -16,7 +16,7 @@ export default function StudentStats() {
   const q = useQuery({ queryKey: ["student", id, "stats"], queryFn: () => api<TeacherStudentStats>(`/students/${id}/stats`) });
   const back = <Link to="/teacher/classes" className="text-[13px]">‹ Lớp & học sinh</Link>;
 
-  if (q.isPending) return <span className="text-sm text-muted">Đang tải…</span>;
+  if (q.isPending) return <span role="status" className="text-sm text-muted">Đang tải…</span>;
   if (q.isError) {
     const notFound = q.error instanceof ApiError && q.error.status === 404;
     return (

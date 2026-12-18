@@ -105,7 +105,7 @@ describe("student history and statistics", () => {
   });
 
   it.each([
-    [404, "not_found", "Không tìm thấy đề này"],
+    [404, "not_found", "Không tìm thấy dữ liệu thống kê."],
     [500, "internal", "Máy chủ đang gặp sự cố. Thử lại sau ít phút."],
     [429, "rate_limited", "Có lỗi xảy ra. Thử lại sau."],
   ])("maps a %i stats error to Vietnamese and keeps the history", async (status, code, text) => {

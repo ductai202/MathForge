@@ -106,6 +106,22 @@ describe("create assignment", () => {
 });
 
 describe("student view", () => {
+  it("lists question-level topics: merged by tagKey, no flag tag, capped at 12", async () => {
+    const b = makeBundle(`as-topics-${++n}`) as any;
+    b.questions[0].tags = ["Hàm số", " hàm  số", "can-kiem-tra"];
+    b.questions[1].tags = Array.from({ length: 14 }, (_, i) => `Chuyên đề ${i + 1}`);
+    const { examId } = await j(await h.req("POST", "/exams/import", { cookie: T.cookie, body: b }));
+    await h.req("POST", `/exams/${examId}/publish?force=true`, { cookie: T.cookie });
+    const s = await seedStudent(h.db);
+    const cls = await seedClass(h.db, T.id, { code: `AS-TP${n}`, members: [{ userId: s.id, status: "active" }] });
+    const a = await j(await give({ examId, targets: { classIds: [cls.id] } }));
+    const cookie = await h.loginWith(s.username, s.password);
+    const list = await j(await h.req("GET", "/me/assignments", { cookie }));
+    const topics = list.find((x: any) => x.id === a.id).topics as string[];
+    expect(topics).toHaveLength(12);
+    expect(topics.slice(0, 3)).toEqual(["Hàm số", "Chuyên đề 1", "Chuyên đề 2"]);
+    expect(topics).not.toContain("can-kiem-tra");
+  });
   it("pending student sees nothing; opensAt in the future hides; due ordering", async () => {
     const ex = await exam();
     const act = await seedStudent(h.db);
@@ -139,7 +155,8 @@ describe("student view", () => {
     h.clock.now = new Date("2026-12-16T10:00:00Z");
 
     const d = await j(await h.req("GET", `/me/assignments/${soon.id}`, { cookie: ac }));
-    expect(d.topics).toEqual(["dai-so", "can-kiem-tra"]);
+    expect(d.topics).toEqual(["dai-so"]); // nhãn cờ can-kiem-tra không bao giờ là chuyên đề
+    expect(list[0].topics).toEqual(["dai-so"]);
     expect(d.reveal).toBe("after_submit");
     expect(d.description).toBe("mô tả");
     expect(JSON.stringify(d)).not.toMatch(/"(answer|accept|solution|videoUrl)"/);

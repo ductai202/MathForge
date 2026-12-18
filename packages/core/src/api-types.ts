@@ -23,11 +23,11 @@ export type ResultView = { attempt: { id: string; mode: AssignmentMode; startedA
   reveal: "full" | "pending" | "score_only"; revealAt: string | null; questions: ResultQuestion[] };
 export type StudentAssignment = { id: string; examTitle: string; mode: AssignmentMode; className: string | null;
   questionCount: number; durationMinutes: number | null; opensAt: string; dueAt: string | null; maxAttempts: number | null;
-  attemptsUsed: number; tags: string[]; state: "not_started" | "in_progress" | "done" | "closed";
+  attemptsUsed: number; tags: string[]; topics: string[]; state: "not_started" | "in_progress" | "done" | "closed";
   current: { attemptId: string; answered: number; deadlineAt: string | null } | null;
   best: { attemptId: string; score: number; maxScore: number; submittedAt: string; durationMinutes: number } | null };
 export type StudentAssignmentDetail = StudentAssignment & { description: string | null; reveal: Reveal;
-  shuffleQuestions: boolean; shuffleChoices: boolean; topics: string[] };
+  shuffleQuestions: boolean; shuffleChoices: boolean };
 export type HistoryItem = { attemptId: string; examTitle: string; mode: AssignmentMode; score: number; maxScore: number; submittedAt: string;
   durationMinutes: number; scale: number | null };
 export type ClassSummary = { id: string; name: string; code: string; selfRegister: boolean; archivedAt: string | null;

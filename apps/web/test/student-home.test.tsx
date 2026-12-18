@@ -6,7 +6,7 @@ import { mockApi, renderRoute, student } from "./helpers";
 const base: StudentAssignment = {
   id: "a1", examTitle: "Đề số 02", mode: "test", className: "HSA K25", questionCount: 50, durationMinutes: 75,
   opensAt: "2026-12-14T01:00:00.000Z", dueAt: "2026-12-20T15:00:00.000Z", maxAttempts: 1, attemptsUsed: 0,
-  tags: ["Hàm số"], state: "not_started", current: null, best: null,
+  tags: ["Hàm số"], topics: [], state: "not_started", current: null, best: null,
 };
 const inProgress: StudentAssignment = {
   ...base, id: "a2", examTitle: "Đề đang làm", attemptsUsed: 1, state: "in_progress",
@@ -58,6 +58,16 @@ describe("student home", () => {
 });
 
 describe("home tag param", () => {
+  it("filters by a topic that exists only at question level", async () => {
+    const withTopic: StudentAssignment = { ...base, id: "q1", examTitle: "Đề có chuyên đề câu", tags: ["hsa"], topics: ["Hình học không gian"] };
+    const other: StudentAssignment = { ...base, id: "q2", examTitle: "Đề khác", tags: ["hsa"], topics: ["Xác suất"] };
+    mockApi({ "GET /auth/me": { json: { user: student } }, "GET /me/assignments": { json: [withTopic, other] } });
+    renderRoute("/?tag=H%C3%ACnh%20h%E1%BB%8Dc%20kh%C3%B4ng%20gian");
+    await screen.findByText("Đề có chuyên đề câu");
+    expect(screen.queryByText("Đề khác")).toBeNull();
+    expect(screen.getByLabelText("Chuyên đề")).toHaveValue("Hình học không gian");
+  });
+
   it("presets the topic filter from ?tag= and ignores unknown tags", async () => {
     const mk = (id: string, title: string, tag: string): StudentAssignment => ({ ...base, id, examTitle: title, tags: [tag] });
     mockApi({ "GET /auth/me": { json: { user: student } }, "GET /me/assignments": { json: [mk("x1", "Đề hàm số", "ham-so"), mk("x2", "Đề xác suất", "xac-suat")] } });

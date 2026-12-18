@@ -1,4 +1,4 @@
-import { isBlank, type StudentAssignment, type StudentAssignmentDetail } from "@ttc/core";
+import { isBlank, isTopicTag, tagKey, type StudentAssignment, type StudentAssignmentDetail } from "@ttc/core";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
@@ -112,7 +112,10 @@ async function buildStudentAssignments(db: Db, studentId: string, rows: AsgRow[]
   for (const q of qs) {
     qCount.set(q.examId, (qCount.get(q.examId) ?? 0) + 1);
     const t = topics.get(q.examId) ?? [];
-    for (const tag of q.tags) if (!t.includes(tag)) t.push(tag);
+    // Chuyên đề cấp câu hỏi: gộp theo tagKey, bỏ nhãn cờ, tối đa 12 (giữ thứ tự gặp đầu tiên).
+    for (const tag of q.tags) {
+      if (t.length < 12 && isTopicTag(tag) && !t.some((x) => tagKey(x) === tagKey(tag))) t.push(tag);
+    }
     topics.set(q.examId, t);
   }
   const className = new Map<string, string>();
@@ -150,6 +153,7 @@ async function buildStudentAssignments(db: Db, studentId: string, rows: AsgRow[]
       maxAttempts: r.maxAttempts,
       attemptsUsed: att.length,
       tags: ex.tags,
+      topics: topics.get(r.examId) ?? [],
       state,
       current: cur
         ? { attemptId: cur.id, answered: answered.get(cur.id) ?? 0, deadlineAt: cur.deadlineAt ? cur.deadlineAt.toISOString() : null }
@@ -170,7 +174,6 @@ async function buildStudentAssignments(db: Db, studentId: string, rows: AsgRow[]
       reveal: r.reveal as StudentAssignmentDetail["reveal"],
       shuffleQuestions: r.shuffleQuestions,
       shuffleChoices: r.shuffleChoices,
-      topics: topics.get(r.examId) ?? [],
     };
     return detail;
   });
@@ -195,7 +198,7 @@ meRoutes.get("/assignments", async (c) => {
   if (!rows.length) return c.json([]);
   const out = await buildStudentAssignments(db, c.get("user").id, rows, now);
   // Danh sách không kèm trường chi tiết.
-  return c.json(out.map(({ description: _d, reveal: _r, shuffleQuestions: _sq, shuffleChoices: _sc, topics: _t, ...a }) => a));
+  return c.json(out.map(({ description: _d, reveal: _r, shuffleQuestions: _sq, shuffleChoices: _sc, ...a }) => a));
 });
 
 meRoutes.get("/assignments/:id", async (c) => {
