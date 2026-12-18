@@ -24,6 +24,7 @@ import Practice from "./pages/student/Practice";
 import Result from "./pages/student/Result";
 import GuestEntry from "./pages/guest/Entry";
 import GuestTest from "./pages/guest/GuestTest";
+import GuestResult from "./pages/guest/GuestResult";
 
 export const routes: RouteObject[] = [
   { path: "/login", element: <Login /> },
@@ -34,6 +35,7 @@ export const routes: RouteObject[] = [
   // Khách: ngoài mọi layout có đăng nhập.
   { path: "/k/:code", element: <GuestEntry /> },
   { path: "/k/:code/test", element: <GuestTest /> },
+  { path: "/k/:code/result", element: <GuestResult /> },
   // Các route con của học sinh: Task 9 (đây), 10-12 thêm làm bài, ôn tập, kết quả.
   {
     path: "/",
