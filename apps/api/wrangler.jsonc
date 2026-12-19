@@ -10,6 +10,9 @@
     "run_worker_first": ["/api/*"]
   },
   "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "ttc-assets" }],
-  "triggers": { "crons": ["*/4 * * * *"] }
+  "triggers": { "crons": ["*/4 * * * *"] },
+  // Log xem ở Cloudflare → Workers & Pages → ttc → Observability (gói Free giữ vài ngày, không tính tiền).
+  // Phải khai báo ở đây, nếu chỉ bật trên web thì lần deploy sau sẽ tắt đi.
+  "observability": { "enabled": true, "head_sampling_rate": 1, "redact_query_string": true }
   // Secret: DB_URL (wrangler secret put DB_URL)
 }
