@@ -12,7 +12,8 @@ type Props = {
   | {
       variant: "used";
       maskedPhone: string;
-      submittedAt: string;
+      /** Không có khi đến từ 409 (máy chủ không tiết lộ giờ nộp của SĐT lạ). */
+      submittedAt?: string;
       /** Có thì hiện nút "Xem lại kết quả của tôi" (chỉ khi cookie còn: `mine.state = "submitted"`). */
       resultPath?: string;
       /** SĐT khách vừa nhập (đến từ 409); không có thì máy chủ nhận diện bằng cookie. */
@@ -39,7 +40,7 @@ export default function LinkUsed(props: Props) {
           <div className="flex flex-col gap-3 text-center">
             <h1 className="m-0 text-[22px] font-extrabold text-navy">Bạn đã làm đề này rồi</h1>
             <p className="m-0 text-[15px] text-ink-2 leading-[1.55]">
-              Số <b>{props.maskedPhone}</b> đã nộp bài lúc {formatHmDayMonth(props.submittedAt)}. Mỗi số điện thoại chỉ làm
+              Số <b>{props.maskedPhone}</b> đã nộp bài{props.submittedAt ? ` lúc ${formatHmDayMonth(props.submittedAt)}` : ""}. Mỗi số điện thoại chỉ làm
               được 1 lần.
             </p>
           </div>

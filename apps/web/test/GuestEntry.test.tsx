@@ -89,12 +89,12 @@ describe("Guest entry /k/:code", () => {
     expect(document.querySelector("img")).toHaveAttribute("src", "/api/v1/assets/logo1");
   });
 
-  it("409 already_submitted shows the used page with masked phone and time; callback sends the typed phone", async () => {
+  it("409 already_submitted shows the used page with masked phone and no submit time; callback sends the typed phone", async () => {
     const api = mockApi({
       [`GET ${BASE}`]: { json: guestState() },
       [`POST ${BASE}/start`]: {
         status: 409,
-        json: { error: "already_submitted", maskedPhone: "0987 xxx 321", submittedAt: "2026-12-14T14:05:00Z" },
+        json: { error: "already_submitted", maskedPhone: "0987 xxx 321" },
       },
       [`POST ${BASE}/callback`]: { status: 204 },
     });
@@ -103,9 +103,8 @@ describe("Guest entry /k/:code", () => {
     fillForm();
     fireEvent.click(screen.getByRole("button", { name: "Bắt đầu làm bài" }));
     expect(await screen.findByRole("heading", { name: "Bạn đã làm đề này rồi" })).toBeInTheDocument();
-    expect(screen.getByText(/đã nộp bài lúc 21:05, 14\/12/)).toHaveTextContent(
-      "Số 0987 xxx 321 đã nộp bài lúc 21:05, 14/12. Mỗi số điện thoại chỉ làm được 1 lần.",
-    );
+    expect(screen.getByText(/đã nộp bài/)).toHaveTextContent("Số 0987 xxx 321 đã nộp bài. Mỗi số điện thoại chỉ làm được 1 lần.");
+    expect(screen.queryByText(/lúc/)).toBeNull();
     expect(screen.queryByText("Xem lại kết quả của tôi")).toBeNull();
     expect(screen.getByText("Muốn học cùng Toán Thực Chiến?")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Nhận tư vấn lộ trình" }));

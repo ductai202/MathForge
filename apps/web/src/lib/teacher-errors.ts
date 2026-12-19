@@ -10,6 +10,7 @@ const MESSAGES: Record<string, string> = {
   invalid_target: "Lớp hoặc học sinh được chọn không hợp lệ. Chọn lại người nhận.",
   exam_assigned: "Đề đã được giao cho học sinh nên không gỡ xuất bản hay xoá được.",
   exam_not_published: "Đề này chưa xuất bản nên chưa giao được.",
+  exam_answers_exposed: "Đề này đang có kênh khác cho xem đáp án. Hãy xác nhận trước khi tiếp tục.",
   storage_full: "Kho lưu trữ sắp đầy (10 GB)",
   not_pdf: "File không phải PDF",
   invalid_pdf: "File không phải PDF",

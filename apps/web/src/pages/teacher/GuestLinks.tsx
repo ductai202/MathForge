@@ -7,6 +7,7 @@ import { formatDayMonth } from "../../lib/format";
 import { teacherError } from "../../lib/teacher-errors";
 import type { ExamListItem } from "../../lib/types";
 import { ErrorBox } from "../../components/teacher/ErrorBox";
+import { ExposedDialog, exposedReason } from "../../components/teacher/ExposedDialog";
 import { QrDialog } from "../../components/teacher/QrDialog";
 
 const LINKS = ["guest-links"] as const;
@@ -112,7 +113,7 @@ export default function GuestLinks() {
   const chosenExam = examId || published[0]?.id || "";
 
   const create = useMutation({
-    mutationFn: (body: GuestLinkCreate) => api<GuestLinkSummary>("/guest-links", { method: "POST", json: body }),
+    mutationFn: (body: GuestLinkCreate & { force?: boolean }) => api<GuestLinkSummary>("/guest-links", { method: "POST", json: body }),
     onSuccess: (l) => {
       setShownCode(l.code);
       setName("");
@@ -129,6 +130,7 @@ export default function GuestLinks() {
     },
   });
 
+  const exposed = create.isError ? exposedReason(create.error) : null;
   const errText = (e: unknown) => (e instanceof ApiError && ERRORS[e.code]) || teacherError(e);
   const trimmed = name.trim();
   const canCreate = !!trimmed && !!chosenExam && !!expiry && !create.isPending;
@@ -232,7 +234,7 @@ export default function GuestLinks() {
             </button>
           </div>
         </form>
-        {create.isError && <ErrorBox>{errText(create.error)}</ErrorBox>}
+        {create.isError && !exposed && <ErrorBox>{errText(create.error)}</ErrorBox>}
         {shownCode && <LinkBox code={shownCode} />}
       </section>
 
@@ -300,6 +302,9 @@ export default function GuestLinks() {
             </tbody>
           </table>
         </div>
+      )}
+      {exposed && create.variables && (
+        <ExposedDialog reason={exposed} onCancel={() => create.reset()} onConfirm={() => create.mutate({ ...create.variables!, force: true })} />
       )}
     </>
   );

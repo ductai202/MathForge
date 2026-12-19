@@ -125,6 +125,41 @@ describe("Teacher Assign", () => {
     expect(api.to("POST", "/assignments")[0]!.body).toMatchObject({ mode: "practice", reveal: "after_submit" });
   });
 
+  it("409 exam_answers_exposed: dialog by reason; cancel does nothing; confirm resends the same body with force", async () => {
+    const api = setup();
+    let n = 0;
+    api.set("POST /assignments", () =>
+      n++ < 2 ? { status: 409, json: { error: "exam_answers_exposed", reason: "guest_link" } } : { status: 201, json: { id: "a1" } },
+    );
+    renderRoute("/teacher/assign?exam=e1");
+    await addClass();
+    fireEvent.click(screen.getByRole("button", { name: "Giao đề" }));
+    const dlg = await screen.findByRole("dialog");
+    expect(within(dlg).getByText(/link khách hiển thị đáp án/)).toBeInTheDocument();
+    expect(screen.queryByText(/exam_answers_exposed/)).toBeNull();
+    expect(within(dlg).getByRole("button", { name: "Huỷ" })).toHaveFocus();
+    fireEvent.click(within(dlg).getByRole("button", { name: "Huỷ" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.to("POST", "/assignments")).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Giao đề" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Vẫn tiếp tục" }));
+    await waitFor(() => expect(api.to("POST", "/assignments")).toHaveLength(3));
+    const calls = api.to("POST", "/assignments");
+    expect(calls[1]!.body).not.toHaveProperty("force");
+    expect(calls[2]!.body).toMatchObject({ ...(calls[1]!.body as object), force: true });
+  });
+
+  it("other errors keep the inline message and no dialog", async () => {
+    const api = setup();
+    api.set("POST /assignments", { status: 409, json: { error: "exam_not_published" } });
+    renderRoute("/teacher/assign?exam=e1");
+    await addClass();
+    fireEvent.click(screen.getByRole("button", { name: "Giao đề" }));
+    expect(await screen.findByText("Đề này chưa xuất bản nên chưa giao được.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("disables 'Sau hạn nộp' until a due date is set", async () => {
     setup();
     renderRoute("/teacher/assign?exam=e1");

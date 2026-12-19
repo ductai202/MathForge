@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import type { AssignmentMode, AssignmentSummary, ClassSummary, Reveal } from "@ttc/core";
 import { ErrorBox } from "../../components/teacher/ErrorBox";
+import { ExposedDialog, exposedReason } from "../../components/teacher/ExposedDialog";
 import { api } from "../../lib/api";
 import { useTeacherSettings } from "./Settings";
 import { formatDayMonthHm } from "../../lib/format";
@@ -83,10 +84,11 @@ export default function Assign() {
   const effReveal: Reveal = mode === "practice" || (reveal === "after_due" && !dueAt) ? "after_submit" : reveal;
 
   const submit = useMutation({
-    mutationFn: () =>
+    mutationFn: (force?: boolean) =>
       api<AssignmentSummary>("/assignments", {
         method: "POST",
         json: {
+          ...(force ? { force: true } : {}),
           examId,
           mode,
           ...(mode === "test" && durationShown ? { durationMinutes: Number(durationShown) } : {}),
@@ -109,6 +111,7 @@ export default function Assign() {
     },
   });
 
+  const exposed = submit.isError ? exposedReason(submit.error) : null;
   const canSubmit = !!examId && chips.length > 0 && !!opensAt && !submit.isPending && (mode === "practice" || durationShown !== "");
   const dueText = dueAt ? formatDayMonthHm(dueIso) : "";
   const summaryMode =
@@ -137,7 +140,7 @@ export default function Assign() {
           className="flex-[999_1_480px] min-w-0 bg-white rounded-[14px] p-[22px] flex flex-col gap-[18px]"
           onSubmit={(e) => {
             e.preventDefault();
-            if (canSubmit) submit.mutate();
+            if (canSubmit) submit.mutate(undefined);
           }}
         >
           <label className={LABEL}>
@@ -280,11 +283,11 @@ export default function Assign() {
             <span>{summaryMode}</span>
             {mode === "test" && <span>{revealText}</span>}
             <span className="text-muted text-[13px]">Học sinh thấy đề trong mục “Đề được giao” khi đến giờ mở.</span>
-            {submit.isError && <ErrorBox>{teacherError(submit.error)}</ErrorBox>}
+            {submit.isError && !exposed && <ErrorBox>{teacherError(submit.error)}</ErrorBox>}
             <button
               type="button"
               disabled={!canSubmit}
-              onClick={() => submit.mutate()}
+              onClick={() => submit.mutate(undefined)}
               className="flex items-center justify-center min-h-[46px] rounded-[10px] bg-blue text-white text-[15px] font-bold mt-1.5 border-none disabled:opacity-60"
             >
               Giao đề
@@ -292,6 +295,7 @@ export default function Assign() {
           </section>
         </aside>
       </div>
+      {exposed && <ExposedDialog reason={exposed} onCancel={() => submit.reset()} onConfirm={() => submit.mutate(true)} />}
     </>
   );
 }
