@@ -82,7 +82,7 @@ export async function pushBundles(paths: string[], o: PushOptions): Promise<Push
     const name = basename(dir);
     let raw: unknown;
     try {
-      raw = JSON.parse(await readFile(join(dir, "exam.json"), "utf8"));
+      raw = JSON.parse((await readFile(join(dir, "exam.json"), "utf8")).replace(/^\uFEFF/, ""));
     } catch (e) {
       const reason = `exam.json không đọc được: ${(e as Error).message}`;
       log(`✗ ${name}: ${reason}`);

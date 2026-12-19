@@ -1,9 +1,9 @@
-import type { QuestionInput } from "@ttc/core";
+import { FLAG_TAG, shortAnswerMatches, type QuestionInput } from "@ttc/core";
 import { answerCellToValue } from "./parse-dapan";
 import type { ParsedQuestion } from "./parse-exam";
 
 /** Câu có đáp án lấy tự động nhưng chưa đáng tin, giáo viên lọc theo nhãn này khi xem trước. */
-export const REVIEW_TAG = "can-kiem-tra";
+export const REVIEW_TAG = FLAG_TAG;
 
 function withTag(q: ParsedQuestion): string[] {
   return [...new Set([...(q.tags ?? []), REVIEW_TAG])];
@@ -18,23 +18,34 @@ export function attachAnswers(
   answers: Map<number, string> | undefined,
   warn: (m: string) => void,
 ): QuestionInput[] {
-  if (!answers) warn("không có bảng đáp án cho đề này: mọi câu dùng đáp án giữ chỗ và được gắn nhãn can-kiem-tra");
+  if (!answers && !qs.every((q) => q.dapso !== undefined)) warn("không có bảng đáp án cho đề này: mọi câu dùng đáp án giữ chỗ và được gắn nhãn can-kiem-tra");
   const out = qs.map((q): QuestionInput => {
     const base = {
       number: q.number,
       groupId: q.groupId ?? null,
       content: q.content,
+      ...(q.solution ? { solution: q.solution } : {}),
     };
     let ok = answers !== undefined;
     const raw = answers?.get(q.number);
     let cell = raw === undefined ? undefined : answerCellToValue(raw);
-    if (answers && raw === undefined) {
+    if (answers && raw === undefined && q.dapso === undefined) {
       warn(`thiếu đáp án câu ${q.number}`);
       ok = false;
     } else if (cell && cell.kind === "value" && cell.value === "") {
-      warn(`câu ${q.number}: ô đáp án trống`);
+      if (q.dapso === undefined) warn(`câu ${q.number}: ô đáp án trống`);
       cell = undefined;
       ok = false;
+    }
+    if (q.dapso !== undefined) {
+      if (cell === undefined) {
+        // bảng đáp án không có câu này: dùng `\dapso` ghi trong đề
+        cell = { kind: "value", value: q.dapso };
+        ok = true;
+      } else if (cell.kind !== "value" || !shortAnswerMatches(q.dapso, cell.value)) {
+        warn(`câu ${q.number}: \\dapso "${q.dapso}" khác bảng đáp án "${(raw ?? "").trim()}", giữ theo bảng`);
+        ok = false;
+      }
     }
     const shown = (raw ?? "").trim();
     let tags = q.tags;

@@ -56,6 +56,13 @@ describe("findBundleDirs", () => {
 });
 
 describe("pushBundles", () => {
+  it("đọc được exam.json lưu UTF-8 có BOM", async () => {
+    const d = await mk("a", bundle("test-a"));
+    await writeFile(join(d, "exam.json"), "\uFEFF" + JSON.stringify(bundle("test-a")));
+    const { f } = fakeFetch(() => ({ status: 201, body: { examId: "e1", status: "draft", questionCount: 1 } }));
+    const r = await pushBundles([root], { apiUrl: "https://x.test", apiKey: "ttc_k", fetch: f });
+    expect(r).toEqual([expect.objectContaining({ ok: true })]);
+  });
   it("uploads images then imports, sending the api key and cli source", async () => {
     await mk("a", bundle("test-a", true), true);
     const { f, calls } = fakeFetch((url) =>

@@ -1,7 +1,8 @@
-import type { Block, TableBlock } from "@ttc/core";
+import { FLAG_TAG, type Block, type TableBlock } from "@ttc/core";
 import { latexToMarkup } from "../tex/inline";
 import { TexError, maskMath, readGroup, readOptional, skipSpaces, stripComments } from "../tex/reader";
 import { findEndTabular, tabularToTable } from "../tex/tabular";
+import { answerCellToValue } from "./parse-dapan";
 
 export type FigureRef =
   | { id: string; kind: "pdfcrop"; page: number; trim: string }
@@ -16,6 +17,9 @@ export type ParsedQuestion = {
   content: Block[];
   choices?: Block[][];
   statements?: Block[][];
+  solution?: Block[];
+  /** Đáp số ghi ngay trong đề (`\dapso`), chỉ có ở câu trả lời ngắn. */
+  dapso?: string;
   tags?: string[];
 };
 
@@ -234,6 +238,52 @@ const RANGE_STRICT = /câu(?:\s+hỏi)?\s+từ\s+(?:câu\s+)?(\d+)\s+đến\s+(?
 const RANGE_LOOSE = /từ\s+(?:câu\s+)?(\d+)\s+đến\s+(?:câu\s+)?(\d+)/i;
 const EMBEDDED_PASSAGE = /^\s*\\(?:emph|textit)\{\s*(?:Dựa vào|Sử dụng)[^{}]*?từ\s+(?:câu\s+)?(\d+)\s+đến\s+(?:câu\s+)?(\d+)[^{}]*\}/i;
 
+/** Dòng mở đầu cho thấy đây là lời giải/đáp án, không bao giờ là đoạn dẫn. */
+const SOLUTION_LINE = /(^|\n)[\s*\-.\d]*(lời giải|hướng dẫn giải|đáp số|đáp án|giải\s*:)/i;
+const PASSAGE_WORDS = /dựa vào|sử dụng|trả lời/i;
+
+type Extras = { rest: string; solutions: string[]; dapso: string[]; problems: string[] };
+
+/** Gỡ `\loigiai{..}`, `\begin{loigiai}..\end{loigiai}` và `\dapso{..}` khỏi một đoạn, để chúng không bao giờ lọt vào đề. */
+function extractExtras(chunk: string): Extras {
+  const out: Extras = { rest: chunk, solutions: [], dapso: [], problems: [] };
+  const re = /\\begin\{loigiai\}|\\(loigiai|dapso)(?![A-Za-z])/;
+  for (;;) {
+    const s = out.rest;
+    const m = re.exec(maskMath(s));
+    if (!m) return out;
+    let p = m.index + m[0].length;
+    let body = "";
+    let end = s.length;
+    try {
+      const opt = readOptional(s, p);
+      if (opt) p = opt.end;
+      if (!m[1]) {
+        const tag = "\\end{loigiai}";
+        const at = s.indexOf(tag, p);
+        if (at < 0) throw new TexError(`thiếu ${tag}`);
+        body = s.slice(p, at);
+        end = at + tag.length;
+      } else {
+        const g = readGroup(s, skipSpaces(s, p));
+        body = g.content;
+        end = g.end;
+      }
+    } catch (e) {
+      if (!(e instanceof TexError)) throw e;
+      out.problems.push(`${m[1] ? `\\${m[1]}` : "\\begin{loigiai}"} viết lỗi (${e.message}); phần còn lại của câu được coi là lời giải`);
+      body = s.slice(p);
+    }
+    let replacement = "\n";
+    if (m[1] === "dapso") {
+      if (body.trim() !== "") out.dapso.push(body.trim());
+      // không có dấu hiệu đáp án nào khác: `\dapso` đứng ở vị trí của `\hsaO`
+      if (out.dapso.length === 1 && !MARKER_RE.test(maskMath(s))) replacement = "\n\\hsaO\n";
+    } else out.solutions.push(body);
+    out.rest = s.slice(0, m.index) + replacement + s.slice(end);
+  }
+}
+
 type PendingGroup = { id: string; range: [number, number] | null; used: boolean };
 
 export function parseDethiExam(tex: string, file: string): ParsedExam {
@@ -321,52 +371,87 @@ export function parseDethiExam(tex: string, file: string): ParsedExam {
     pendings.push({ id, range, used: false });
   };
 
-  /** Xử lý phần chữ nằm giữa dấu hiệu đáp án của câu `after` và `\cau` kế tiếp. */
-  const handlePassage = (items: Item[], after: number) => {
+  const flagQuestion = (q: ParsedQuestion) => {
+    q.tags = [...new Set([...(q.tags ?? []), FLAG_TAG])];
+  };
+  /** Câu kế tiếp cần gắn nhãn vì có chữ lạ đứng ngay trước nó. */
+  let flagNext = false;
+
+  /** Xử lý phần chữ nằm giữa dấu hiệu đáp án của câu `after` (`prev`) và `\cau` kế tiếp. */
+  const handlePassage = (items: Item[], after: number, prev?: ParsedQuestion) => {
     const meaningful = items.some((it) => (it.k === "text" ? !isIgnorableText(it.tex) : true));
     if (!meaningful) return;
     const text = items
       .filter((it): it is { k: "text"; tex: string } => it.k === "text")
       .map((it) => latexToMarkup(it.tex, () => {}))
-      .join("\n\n");
-    let range: [number, number] | null = null;
-    const strict = RANGE_STRICT.exec(text);
-    const loose = RANGE_LOOSE.exec(text);
-    if (strict) {
-      range = [parseInt(strict[1], 10), parseInt(strict[2], 10)];
-      if (range[0] < after + 1 || range[1] < range[0]) {
-        ctx.warn(`đoạn dẫn sau câu ${after}: khoảng "từ ${range[0]} đến ${range[1]}" không hợp lệ, gắn cho câu kế tiếp`);
-        range = null;
-      } else if (range[0] !== after + 1) {
-        ctx.warn(`đoạn dẫn sau câu ${after}: khoảng câu bắt đầu từ ${range[0]} (không phải câu ${after + 1}), kiểm tra lại`);
+      .join("\n\n")
+      .trim();
+    // đoạn dẫn chỉ được nhận khi đoạn đầu tiên nói rõ "từ X đến Y" và không có dòng nào là lời giải
+    const lead = text.split("\n\n")[0];
+    const strict = RANGE_STRICT.exec(lead);
+    const loose = PASSAGE_WORDS.test(lead) ? RANGE_LOOSE.exec(lead) : null;
+    const m = strict ?? (loose && parseInt(loose[1], 10) === after + 1 && parseInt(loose[2], 10) >= after + 1 ? loose : null);
+    if (!m || SOLUTION_LINE.test(text)) {
+      const where = after === 0 ? "trước câu 1" : `sau câu ${after}`;
+      const kept = after === 0 ? "bị bỏ qua" : `được chuyển vào lời giải câu ${after} để không lộ cho học sinh`;
+      ctx.warn(`câu ${after === 0 ? 1 : after}: có nội dung ${where} không phải đoạn dẫn (đoạn dẫn phải mở đầu bằng câu ghi "từ X đến Y"), ${kept}; kiểm tra lại`);
+      if (prev) {
+        prev.solution = [...(prev.solution ?? []), ...materialize(items, { kind: "q", number: after }, ctx)];
+        flagQuestion(prev);
       }
-    } else if (loose && parseInt(loose[1], 10) === after + 1 && parseInt(loose[2], 10) >= after + 1) {
-      range = [parseInt(loose[1], 10), parseInt(loose[2], 10)];
-    } else {
-      ctx.warn(`đoạn dẫn sau câu ${after} không có khoảng "từ X đến Y": gắn cho câu kế tiếp`);
+      flagNext = true;
+      return;
+    }
+    let range: [number, number] | null = [parseInt(m[1], 10), parseInt(m[2], 10)];
+    if (range[0] < after + 1 || range[1] < range[0]) {
+      ctx.warn(`đoạn dẫn sau câu ${after}: khoảng "từ ${range[0]} đến ${range[1]}" không hợp lệ, gắn cho câu kế tiếp`);
+      range = null;
+      flagNext = true;
+    } else if (range[0] !== after + 1) {
+      ctx.warn(`đoạn dẫn sau câu ${after}: khoảng câu bắt đầu từ ${range[0]} (không phải câu ${after + 1}), kiểm tra lại`);
     }
     addGroup(items, range);
   };
 
   const headEnd = cauPositions.length ? cauPositions[0] : s.length;
-  const headItems = scanItems(s.slice(0, headEnd), (m) => ctx.warn(`${file}: ${m}`));
+  const head = extractExtras(s.slice(0, headEnd));
+  if (head.solutions.length || head.dapso.length) {
+    ctx.warn(`${file}: có \\loigiai hoặc \\dapso đứng trước câu đầu tiên, bị bỏ qua`);
+    flagNext = true;
+  }
+  const headItems = scanItems(head.rest, (m) => ctx.warn(`${file}: ${m}`));
   handlePassage(headItems, 0);
 
   cauPositions.forEach((start, idx) => {
     const number_ = idx + 1;
     const end = idx + 1 < cauPositions.length ? cauPositions[idx + 1] : s.length;
-    const afterName = start + "\\cau".length;
+    // gỡ lời giải và đáp số trước khi đọc bất cứ thứ gì khác của câu
+    const extras = extractExtras(s.slice(start, end));
+    const chunk = extras.rest;
+    let flag = flagNext || extras.problems.length > 0;
+    flagNext = false;
+    extras.problems.forEach((p) => ctx.warn(`câu ${number_}: ${p}`));
+    const afterName = "\\cau".length;
     let body: string;
     let rest: string;
     try {
-      const g = readGroup(s, skipSpaces(s, afterName));
+      const g = readGroup(chunk, skipSpaces(chunk, afterName));
       body = g.content;
-      rest = s.slice(Math.min(g.end, end), end);
-      if (g.end > end) ctx.warn(`câu ${number_}: ngoặc của \\cau{..} trùm qua câu kế tiếp, kiểm tra lại`);
+      rest = chunk.slice(g.end);
     } catch (e) {
       if (!(e instanceof TexError)) throw e;
-      ctx.warn(`câu ${number_}: \\cau{..} có ngoặc không cân bằng (${e.message}); lấy toàn bộ phần còn lại làm thân câu`);
-      body = s.slice(afterName, end);
+      // ngoặc trùm qua câu kế tiếp hay không đóng hẳn
+      let spansNext = false;
+      try {
+        readGroup(s, skipSpaces(s, start + afterName));
+        spansNext = true;
+      } catch (e2) {
+        if (!(e2 instanceof TexError)) throw e2;
+      }
+      if (spansNext) ctx.warn(`câu ${number_}: ngoặc của \\cau{..} trùm qua câu kế tiếp, kiểm tra lại`);
+      else ctx.warn(`câu ${number_}: \\cau{..} có ngoặc không cân bằng (${e.message}); lấy toàn bộ phần còn lại làm thân câu`);
+      flag = true;
+      body = chunk.slice(skipSpaces(chunk, afterName) + 1);
       rest = "";
     }
 
@@ -378,6 +463,7 @@ export function parseDethiExam(tex: string, file: string): ParsedExam {
     let tailRaw = "";
     let options: string[] | null = null;
     if (!mk) {
+      flag = true;
       ctx.warn(`câu ${number_}: không xác định loại (không có \\begin{chon}, \\begin{ds}, \\hsaO hay \\KQ)`);
     } else {
       stemRaw = full.slice(0, mk.index);
@@ -407,7 +493,8 @@ export function parseDethiExam(tex: string, file: string): ParsedExam {
         type = envName === "chon" ? "mcq" : "true_false";
         const need = 4;
         if (options.length !== need) {
-          ctx.warn(`câu ${number_}: ${envName} có ${options.length} ${envName === "chon" ? "phương án" : "ý"} (cần ${need})`);
+          flag = true;
+          ctx.warn(`câu ${number_}: ${envName} có ${options.length} ${envName === "chon" ? "phương án" : "ý"} (cần ${need}), kiểm tra lại`);
         }
       } else if (mk[0].startsWith("\\KQ")) {
         const o = readOptional(full, after);
@@ -480,6 +567,26 @@ export function parseDethiExam(tex: string, file: string): ParsedExam {
 
     content.push(...materialize(leadFigs, { kind: "q", number: number_ }, ctx));
 
+    // ---- lời giải và đáp số ----
+    const solutionRaw = [...extras.solutions];
+    extras.dapso.forEach((d, k) => {
+      const cell = answerCellToValue(d);
+      const usable = cell.kind === "value" && cell.value !== "" && !/[\\{}]/.test(cell.value);
+      if (k === 0 && type === "short_answer" && usable) q.dapso = cell.value as string;
+      else solutionRaw.push(`Đáp số: ${d}`);
+      if (k === 1) {
+        flag = true;
+        ctx.warn(`câu ${number_}: có nhiều hơn một \\dapso, kiểm tra lại`);
+      }
+    });
+    const solution = solutionRaw.flatMap((raw) => {
+      // `\dapso` nằm trong lời giải
+      const inner = extractExtras(raw.replace(/\\dapso(?![A-Za-z])/g, "Đáp số: "));
+      return materialize(scanItems(inner.rest, (m) => ctx.warn(`lời giải câu ${number_}: ${m}`)), { kind: "q", number: number_ }, ctx);
+    });
+    if (solution.length) q.solution = solution;
+    if (flag) flagQuestion(q);
+
     // gắn nhóm
     let chosen: PendingGroup | undefined;
     for (const g of pendings) {
@@ -491,7 +598,7 @@ export function parseDethiExam(tex: string, file: string): ParsedExam {
     } else q.groupId = null;
     questions.push(q);
 
-    handlePassage(tailPassage, number_);
+    handlePassage(tailPassage, number_, q);
   });
 
   for (const g of pendings) {

@@ -86,14 +86,18 @@ Mẫu chép được: [`docs/examples/dethi-mau/`](examples/dethi-mau/) (nội d
 | `\hinh{trang}{l b r t}`, `\hinhto{trang}{trim}{0.8\linewidth}`, `\hinhopt{trang}{trim}` | Cắt hình từ `src/book.pdf` (cần poppler, **không** cần XeLaTeX) |
 | `\begin{tikzpicture}...\end{tikzpicture}` | Vẽ thành ảnh bằng XeLaTeX + poppler |
 | `\begin{tabular}` (kể cả `\multicolumn`, `\multirow`) | Bảng; bảng lồng nhau thì dựng thành ảnh |
+| `\loigiai{...}` hoặc `\begin{loigiai}...\end{loigiai}` (trước hoặc sau phương án) | Lời giải của câu đó (`solution`) |
+| `\dapso{5}` | Đáp án câu trả lời ngắn nếu `dapan.tex` không có; câu trắc nghiệm, đúng/sai hoặc đáp số phức tạp thì ghi vào lời giải. Không vào đề bài |
 | `$...$`, `$$...$$`, `\(...\)`, `\[...\]` | Công thức |
 | `\R \N \Z \Q \imp \sqq \st \sd \vect{} \abs{} \heva{} \hoac{} \degree` | Tự đổi sang LaTeX chuẩn |
 | `\textbf`, `\textit`, `\emph`, `\underline`, `\\`, `\par` | Đậm, nghiêng, xuống dòng, đoạn mới |
 | Lệnh dàn trang (`\vspace`, `\noindent`, `\needspace`, cỡ chữ, `center`...) | Bỏ qua |
 
+Đoạn dẫn chỉ được nhận khi **đoạn đầu tiên** của nó ghi rõ khoảng câu ("từ câu X đến câu Y") và không có dòng nào mở đầu bằng "Lời giải", "Đáp án", "Đáp số". Chữ khác nằm giữa hai câu **không** thành đoạn dẫn: nó được chuyển vào lời giải của câu trước (trước câu 1 thì bị bỏ), các câu liên quan bị gắn `can-kiem-tra`.
+
 Hình đứng ngay sau `\end{chon}` hoặc `\hsaO` (trước mọi chữ) thuộc về câu ngay trước nó.
 
-**Đáp án chỉ lấy từ `chapters/dapan.tex`**, không lấy từ trong câu:
+**Đáp án lấy từ `chapters/dapan.tex`** (riêng câu trả lời ngắn thiếu trong bảng thì lấy `\dapso`; hai nơi khác nhau thì giữ theo bảng và gắn nhãn):
 
 ```latex
 \dapansub{Đáp án Đề số 01}          % hoặc {Đáp án Đề minh họa}
@@ -107,18 +111,16 @@ Câu 03 & 5 & Câu 04 & $\dfrac{5}{7}$\\   % giá trị cho trả lời ngắn
 
 | Viết thế này | Hậu quả | Phải làm |
 |---|---|---|
-| ⚠️ `\loigiai{...}` hoặc `\begin{loigiai}` sau câu | **Lời giải thành "đoạn dẫn chung" của câu kế tiếp, học sinh nhìn thấy khi làm bài** | Bỏ khỏi bản `.tex` đem chuyển; thêm lời giải vào `solution` trong `exam.json` |
-| ⚠️ `\dapso{5}` | Đáp số bị chép **vào đề bài** | Xoá, ghi đáp án vào `dapan.tex`, dùng `\hsaO` |
 | Đánh dấu đáp án trong câu (`\True`, `\dung`, gạch chân...) | Không đọc (`\True` báo cảnh báo) | Ghi vào `dapan.tex` |
 | Gói `ex_test` (`\begin{ex}`, `\choice{}{}{}{}`, `\choiceTF`, `\shortans`) | Phương án bị dồn vào đề bài | Đổi sang `\cau` + `chon`/`ds`/`\hsaO` |
-| `chon` có khác 4 `\task` | Thừa bị cắt, thiếu bị thêm phương án **trống**; chỉ có cảnh báo, **không** gắn nhãn | Sửa `.tex` |
+| `chon`, `ds` có khác 4 `\task` | Thừa bị cắt, thiếu bị thêm ô **trống**; có cảnh báo và nhãn `can-kiem-tra` | Sửa `.tex` |
 | `itemize`, `enumerate` | Thành các dòng chữ (cảnh báo) | Kiểm lại ở màn xem trước |
 | Lệnh tự định nghĩa khác | `lệnh TeX chưa hỗ trợ: \x`, chỉ giữ chữ bên trong | Thay bằng LaTeX chuẩn |
 | Macro riêng bên trong công thức ngoài danh sách ở 3.2 | Không cảnh báo, hiện **chữ đỏ** trên web | Thay bằng LaTeX chuẩn |
 | TikZ cần `\usetikzlibrary`, `pgfplots` hoặc macro vẽ riêng | Dựng hình lỗi, thành ảnh giữ chỗ | Tự xuất hình ra PNG rồi dùng `\includegraphics` |
-| Lời giải, video, chuyên đề, mức độ, thời gian | `.tex` không mang theo | Thêm vào `exam.json` (mục 5) hoặc sửa trên web |
+| Video, chuyên đề, mức độ, thời gian | `.tex` không mang theo | Thêm vào `exam.json` (mục 5) hoặc sửa trên web |
 
-Vì vậy **luôn đọc hết cảnh báo**: nhiều lỗi không gắn nhãn `can-kiem-tra`.
+Vì vậy **luôn đọc hết cảnh báo**: không phải cảnh báo nào cũng kèm nhãn `can-kiem-tra`.
 
 ### 3.4. Chuyển cả thư mục
 
@@ -167,7 +169,7 @@ Mỗi đề là một thư mục `bundle-out/<mã>/` gồm `exam.json` và `imag
 
 1. Số đề, số câu khớp bản gốc.
 2. Đọc hết dòng `cảnh báo`. Dòng `[mã] câu N` chỉ đúng câu cần xem.
-3. Tìm câu bị gắn nhãn (đáp án thiếu hoặc lệch loại, đang để đáp án tạm `A`, `S,S,S,S` hoặc `?`):
+3. Tìm câu bị gắn nhãn (đáp án thiếu hoặc lệch, đang để đáp án tạm `A`, `S,S,S,S` hoặc `?`; số phương án khác 4; chữ lạ giữa hai câu):
    ```powershell
    Get-ChildItem bundle-out -Recurse -Filter exam.json | Select-String 'can-kiem-tra'
    ```
@@ -190,7 +192,7 @@ Tham khảo: chuyển thử bộ mẫu thật của thầy (21 đề, 1.050 câu
 | `ngoặc ... không cân bằng`, `thiếu \end{...}` | Lỗi cú pháp `.tex`, sửa đúng câu được nêu |
 | `thiếu đáp án câu N`, `thừa đáp án câu N` | Số câu trong `dapan.tex` lệch, thường do thiếu hoặc thừa một `\cau` |
 
-Cách xử lý: sửa **bản sao** của `.tex` rồi chạy lại `convert` (ưu tiên, vì lần sau vẫn dùng được); chỗ `.tex` không diễn đạt được (lời giải, video, mức độ) thì sửa `exam.json` **sau** khi chuyển (chạy lại `convert` sẽ ghi đè). **Không bao giờ tự nghĩ ra đáp án**: không chắc thì để nhãn `can-kiem-tra`.
+Cách xử lý: sửa **bản sao** của `.tex` rồi chạy lại `convert` (ưu tiên, vì lần sau vẫn dùng được); chỗ `.tex` không diễn đạt được (video, mức độ) thì sửa `exam.json` **sau** khi chuyển (chạy lại `convert` sẽ ghi đè). **Không bao giờ tự nghĩ ra đáp án**: không chắc thì để nhãn `can-kiem-tra`.
 
 ## 4. Đẩy lên web
 
@@ -336,7 +338,7 @@ Các câu thuộc nhóm đặt `"groupId": "g1"`, đánh số liền nhau. Khi t
 
 ### 5.8. Nhãn `can-kiem-tra`
 
-Nhãn đặc biệt trong `tags` của câu, nghĩa là "đáp án hoặc nội dung chưa chắc, thầy phải xem lại". `ttc convert` tự gắn khi đáp án thiếu hoặc lệch loại (và đặt đáp án tạm: `A`, `S,S,S,S` hoặc `?`). **AI phải tự gắn** khi mình không chắc.
+Nhãn đặc biệt trong `tags` của câu, nghĩa là "đáp án hoặc nội dung chưa chắc, thầy phải xem lại". `ttc convert` tự gắn khi đáp án thiếu hoặc lệch loại (và đặt đáp án tạm: `A`, `S,S,S,S` hoặc `?`), khi số phương án khác 4, khi câu không có dấu hiệu đáp án, và khi có nội dung lạ hoặc lỗi ngoặc. **AI phải tự gắn** khi mình không chắc.
 
 Trên web: danh sách đề đếm số câu cần kiểm tra; màn xem trước có nút chỉ xem các câu đó; **Xuất bản** bị chặn khi còn nhãn (có nút **Vẫn xuất bản**). Bấm **Sửa đáp án** → lưu thì nhãn của câu được gỡ. Nhãn này không được tính là chuyên đề.
 
@@ -352,7 +354,6 @@ Trên web, nút **Sửa câu** ở màn xem trước sửa được đề bài, 
 | `✗ <đề>: bundle không hợp lệ` + `questions[2].choices: ...` | Sai định dạng | Sửa đúng đường dẫn được nêu (`questions[2]` là câu thứ **3** trong mảng) |
 | `trùng số câu N` / `nhóm "gX" không tồn tại` / `videoUrl phải là địa chỉ https` | Như thông báo | Sửa `exam.json` |
 | `✗ <đề>: exam.json không đọc được: ...` | JSON hỏng (hay gặp: viết `\` đơn) | Đổi `\` thành `\\`, kiểm dấu phẩy, ngoặc |
-| `exam.json không đọc được: Unexpected token '﻿'...` (có ký tự lạ ở đầu) | File được lưu "UTF-8 with BOM" (Notepad cũ, `Set-Content -Encoding utf8` của PowerShell 5.1) | Lưu lại dạng **UTF-8 không BOM** (VS Code: chọn `UTF-8`, không chọn `UTF-8 with BOM`) |
 | `✗ <đề>: thiếu file ảnh: images/...` | `src` trỏ tới file không có | Thêm file hoặc sửa tên (đúng hoa/thường) |
 | `unsupported_type (HTTP 415)` | Ảnh không đúng loại | Dùng png, jpg, webp, svg |
 | `payload_too_large (HTTP 413)` / `too_large` | `exam.json` > 10 MB hoặc ảnh > 15 MB | Nén ảnh, tách đề |
@@ -373,7 +374,7 @@ Nguồn đề: <ĐƯỜNG_DẪN_ĐỀ>. Địa chỉ web: <https://ĐỊA_CHỈ_
 Nguồn đề chủ yếu là LaTeX gói dethi. Đọc kỹ mục 3 trước khi chạy.
 
 Việc cần làm:
-1. Nguồn là LaTeX: làm việc trên BẢN SAO trong bundle-out/nguon, không sửa file gốc của thầy. Trước khi chuyển, tìm \loigiai, \dapso, \True, \choice trong .tex (xem mục 3.3): lời giải phải bỏ khỏi bản sao và đưa vào "solution" sau khi chuyển.
+1. Nguồn là LaTeX: làm việc trên BẢN SAO trong bundle-out/nguon, không sửa file gốc của thầy. \loigiai và \dapso được chuyển tự động (mục 3.2). Trước khi chuyển, tìm \True, \choice trong .tex (xem mục 3.3).
    node tools/ttc-cli/bin/ttc.mjs convert "<bản sao>" -o bundle-out/de --prefix <tiền-tố>
    (file .tex lẻ: làm theo mục 3.5). Đọc TẤT CẢ dòng "cảnh báo".
 2. Câu không chuyển được: sửa .tex trong bản sao rồi convert lại; chỉ sửa exam.json sau lần convert cuối.

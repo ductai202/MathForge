@@ -156,10 +156,10 @@ describe("parseDethiExam: nội dung", () => {
     expect(e.warnings).toEqual([]);
     expect(textOf(e.questions[1].content as never)).toBe("B");
   });
-  it("đoạn dẫn không có khoảng -> gắn câu kế tiếp + cảnh báo", () => {
+  it("chữ không có khoảng câu thì không phải đoạn dẫn", () => {
     const e = parse("\\cau{A}\\hsaO\n\\textit{Cho đoạn văn sau.}\n\\cau{B}\\hsaO\n\\cau{C}\\hsaO");
-    expect(e.questions.map((q) => q.groupId ?? null)).toEqual([null, "g1", null]);
-    expect(e.warnings.some((w) => w.includes("không có khoảng"))).toBe(true);
+    expect(e.groups).toEqual([]);
+    expect(e.questions.map((q) => q.tags ?? [])).toEqual([["can-kiem-tra"], ["can-kiem-tra"], []]);
   });
   it("khoảng dùng dạng 'từ 2 đến 3' và các câu ngoài khoảng không bị gắn", () => {
     const e = parse("\\cau{A}\\hsaO\n\\noindent\\emph{Dựa vào thông tin dưới đây trả lời các câu từ 2 đến 3.}\n\\cau{B}\\hsaO\n\\cau{C}\\hsaO\n\\cau{D}\\hsaO");
