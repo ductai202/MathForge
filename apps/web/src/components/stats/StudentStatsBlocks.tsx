@@ -78,7 +78,7 @@ export function StudentStatsBlocks({ stats, variant }: { stats: StudentStats; va
         </section>
       )}
 
-      {teacher && (
+      {(teacher || topics.length > 0) && (
         <section className={CARD} aria-labelledby="stats-topics">
           <h2 id="stats-topics" className="m-0 text-sm font-bold text-navy">Theo chuyên đề</h2>
           {topics.length === 0 ? (

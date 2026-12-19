@@ -51,6 +51,17 @@ describe("student history and statistics", () => {
     expect(screen.queryByText(/\bNaN\b/)).toBeNull();
   });
 
+  it("shows the per-topic breakdown for students, with a low-data note", async () => {
+    setup(stats({ topics: [
+      { key: "ham-so", tag: "Hàm số", correct: 40, total: 50, pct: 80 },
+      { key: "xac-suat", tag: "Xác suất", correct: 2, total: 4, pct: 50 },
+    ] }));
+    renderRoute("/history");
+    const sec = within((await screen.findByRole("heading", { name: "Theo chuyên đề" })).closest("section")!);
+    expect(sec.getByRole("row", { name: /Hàm số.*40\/50.*80%/ })).toBeInTheDocument();
+    expect(sec.getByRole("row", { name: /Xác suất.*ít dữ liệu.*2\/4.*50%/ })).toBeInTheDocument();
+  });
+
   it("keeps the weak topics in the API order (lowest first)", async () => {
     setup(stats({ weakTopics: [
       { key: "a", tag: "Hình học không gian", correct: 12, total: 25, pct: 48 },
