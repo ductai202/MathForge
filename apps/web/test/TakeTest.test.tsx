@@ -117,6 +117,18 @@ describe("TakeTest", () => {
     expect(api.to("PUT", "/attempts/at1/answers")[0]!.body).toEqual({ answers: [{ number: 5, flagged: true }] });
   });
 
+  it("shows a flagged but unanswered question as flagged in the question sheet", async () => {
+    setup(view());
+    renderTake();
+    fireEvent.click(await screen.findByRole("button", { name: "Đánh dấu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Danh sách câu hỏi" }));
+    const sheet = screen.getByRole("dialog", { name: "Danh sách câu" });
+    expect(sheet).toHaveTextContent("Đánh dấu 1");
+    expect(sheet).toHaveTextContent("Chưa làm 3");
+    expect(within(sheet).getByRole("button", { name: "Câu 1, đã đánh dấu, chưa làm" })).toHaveClass("bg-warn-chip");
+    expect(within(sheet).getByRole("button", { name: "Câu 2" })).not.toHaveClass("bg-warn-chip");
+  });
+
   it("opens the question sheet, warns about blanks and submits", async () => {
     const api = setup(view());
     const { router } = renderTake();
