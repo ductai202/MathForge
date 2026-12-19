@@ -42,6 +42,8 @@ flowchart LR
 | Dữ liệu | Neon Postgres, Cloudflare R2 |
 | Công cụ | pnpm workspaces, TypeScript, Vitest, GitHub Actions |
 
+Sơ đồ chi tiết (thành phần, dữ liệu, các luồng, deploy): [docs/architecture.md](docs/architecture.md).
+
 **Quyết định thiết kế chính**
 
 - **Một định dạng đề duy nhất** (`ttc-exam/v1`) cho CLI, AI và web; JSON Schema công khai tại `GET /api/v1/format/schema`.
@@ -121,6 +123,7 @@ Hướng dẫn từng bước: [docs/deploy.md](docs/deploy.md).
 
 | Tài liệu | Nội dung |
 |---|---|
+| [Kiến trúc](docs/architecture.md) | Sơ đồ hệ thống, mô hình dữ liệu, luồng chính, bảo mật |
 | [Triển khai và vận hành](docs/deploy.md) | Cloudflare, Neon, tên miền, rollback, sao lưu, chi phí, sự cố |
 | [Hướng dẫn nhập đề](apps/web/src/content/huong-dan-nhap-de.md) | Cho giáo viên và trợ lý AI; cũng hiển thị trên web tại `/teacher/huong-dan`, kèm công cụ tải về |
 | [Runbook](docs/runbook.md) | Chạy thử từng luồng, ghi chú vận hành |
