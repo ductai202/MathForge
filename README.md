@@ -95,7 +95,7 @@ Trích những điểm quan trọng; đầy đủ ở [progress.md](docs/progres
 - Chưa chạy thật trên Neon, R2 và Cloudflare Workers. Chưa đo CPU cho upload PDF 50 MB và xuất bảng điểm lớn; đăng nhập và đổi mật khẩu có thể vượt 10 ms CPU của gói miễn phí.
 - Trên web chưa sửa được đoạn dẫn chung, link video, chưa thêm/bớt câu, phương án hay hình (phải sửa `exam.json` rồi nhập lại khi đề còn nháp).
 - Không có OTP cho khách: ai biết link và SĐT của một khách có thể làm tiếp hoặc xem kết quả của khách đó.
-- `ttc convert` không hiểu `\loigiai` và `\dapso`: lời giải hoặc đáp số có thể lọt vào phần học sinh nhìn thấy. Đọc [hướng dẫn nhập đề](docs/huong-dan-nhap-de-bang-ai.md) mục 3.3 trước khi chuyển.
+- `ttc convert`: đoạn dẫn chung phải ghi rõ "từ câu X đến câu Y"; `\dapso` nằm trong `\loigiai` không được lấy làm đáp án; chưa hiểu cú pháp `ex_test`. Chữ lạ giữa hai câu bị gắn cờ "Cần kiểm tra". Đọc [hướng dẫn nhập đề](docs/huong-dan-nhap-de-bang-ai.md) trước khi chuyển.
 - Dựng hình TikZ bằng XeLaTeX chưa được chạy thật (chỉ test bằng lệnh giả).
-- `ttc` chưa có lệnh `validate` riêng; `push` không đọc được `exam.json` có BOM; trường viết sai tên bị bỏ qua mà không báo.
+- `ttc` chưa có lệnh `validate` riêng; trường viết sai tên trong `exam.json` bị bỏ qua mà không báo.
 - Tải PDF không hỗ trợ `Range`. CSV mở bằng Excel locale Việt Nam bị dồn cột (dùng nút Xuất Excel).
