@@ -146,7 +146,7 @@ describe("wake schedule in R2", () => {
       expect(await readWakeSchedule(s.blobs)).toEqual([]);
     }
     err.mockRestore();
-  });
+  }, 90_000); // dựng 4 DB PGlite liên tiếp, quá hạn mặc định khi máy đang tải nặng
 
   it("opensAt 03:08Z, run at 03:00Z: warm once, close once", async () => {
     const s = await setup();
