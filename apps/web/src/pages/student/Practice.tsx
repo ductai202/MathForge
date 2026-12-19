@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { AttemptView, Reveal1 } from "@ttc/core";
+import type { AttemptView, Reveal1, StudentItem } from "@ttc/core";
 import { RichContent } from "../../components/RichContent";
 import { AnswerInput } from "../../components/student/AnswerInput";
 import { api, ApiError } from "../../lib/api";
@@ -13,9 +13,11 @@ const TYPE_LABEL = { mcq: "Trắc nghiệm", true_false: "Đúng / Sai", short_a
 
 const isClosed = (e: unknown) => e instanceof ApiError && e.status === 409 && e.code === "attempt_closed";
 
-function answerText(a: Reveal1["answer"]): string {
+/** Trắc nghiệm: đổi chữ cái gốc sang chữ cái đang hiện (phương án đã trộn). */
+function answerText(a: Reveal1["answer"], choices?: StudentItem["choices"]): string {
   if (Array.isArray(a)) return a.map((x) => (x ? "Đ" : "S")).join(", ");
-  return String(a);
+  const at = choices?.findIndex((c) => c.key === a) ?? -1;
+  return at >= 0 ? "ABCD"[at]! : String(a);
 }
 
 function Centered({ children }: { children: React.ReactNode }) {
@@ -254,7 +256,7 @@ function PracticeSession({ view }: { view: AttemptView }) {
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden="true">
                 <path d={reveal.correct ? "M5 12l5 5L20 7" : "M6 6l12 12M18 6L6 18"} />
               </svg>
-              {reveal.correct ? "Chính xác!" : "Chưa đúng."} Đáp án: {answerText(reveal.answer)}
+              {reveal.correct ? "Chính xác!" : "Chưa đúng."} Đáp án: {answerText(reveal.answer, item.choices)}
             </span>
             {reveal.solution && reveal.solution.length > 0 && (
               <div className="text-sm leading-[1.65]">
