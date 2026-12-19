@@ -89,6 +89,7 @@ function fsStore(dir: string): BlobStore {
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
   ".png": "image/png", ".webp": "image/webp", ".json": "application/json", ".woff2": "font/woff2", ".ico": "image/x-icon",
+  ".mjs": "text/javascript", ".zip": "application/zip", ".md": "text/markdown; charset=utf-8",
 };
 
 async function serveStatic(pathname: string): Promise<Response | null> {
@@ -99,7 +100,11 @@ async function serveStatic(pathname: string): Promise<Response | null> {
     try {
       if ((await stat(p)).isFile()) {
         return new Response(new Uint8Array(await readFile(p)), {
-          headers: { "content-type": MIME[extname(p)] ?? "application/octet-stream" },
+          headers: {
+            "content-type": MIME[extname(p)] ?? "application/octet-stream",
+            // Giống public/_headers trên Cloudflare: file trong /tai-ve luôn tải về.
+            ...(p.startsWith(join(webDist, "tai-ve")) ? { "content-disposition": "attachment" } : {}),
+          },
         });
       }
     } catch {

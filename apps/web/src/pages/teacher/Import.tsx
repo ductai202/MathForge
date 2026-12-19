@@ -120,6 +120,9 @@ export default function Import() {
         <span className="text-sm text-muted">
           Đề nhập vào luôn là <b>bản nháp</b>. Thầy xem trước, sửa nếu cần rồi mới xuất bản.
         </span>
+        <Link to="/teacher/huong-dan" className="text-[13px] font-semibold min-h-8 flex items-center self-start">
+          Xem hướng dẫn nhập đề ›
+        </Link>
       </div>
 
       <div className="flex gap-5 flex-wrap items-start">
@@ -283,7 +286,7 @@ export default function Import() {
               Chuyển thư mục <code>dethi</code> thành bundle rồi đẩy thẳng lên, không cần nén zip:
             </span>
             <pre className="m-0 bg-code-bg text-code-ink rounded-lg p-3 text-xs leading-relaxed whitespace-pre-wrap">
-              {`ttc convert ./21-de-hsa -o out --prefix hsa21\nttc push out/* --api ${typeof window !== "undefined" ? window.location.origin : ""}`}
+              {`node ttc.mjs convert ./21-de-hsa -o out --prefix hsa21\nnode ttc.mjs push out --api ${typeof window !== "undefined" ? window.location.origin : ""}`}
             </pre>
           </section>
           <section className="bg-white rounded-xl p-4 flex flex-col gap-2.5">

@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import { downloads } from "./downloads";
 import tailwindcss from "@tailwindcss/vite";
 
 /**
@@ -21,7 +22,7 @@ function katexFontSwap(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [katexFontSwap(), react(), tailwindcss()],
+  plugins: [katexFontSwap(), react(), tailwindcss(), downloads()],
   server: { port: 5173, proxy: { "/api": "http://localhost:8787" } },
   build: { outDir: "dist", sourcemap: false },
 });

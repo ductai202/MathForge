@@ -32,6 +32,7 @@ const StudentStats = page(() => import("./pages/teacher/StudentStats"));
 const Scores = page(() => import("./pages/teacher/Scores"));
 const Import = page(() => import("./pages/teacher/Import"));
 const ApiKeys = page(() => import("./pages/teacher/ApiKeys"));
+const Guide = page(() => import("./pages/teacher/Guide"));
 const Settings = page(() => import("./pages/teacher/Settings"));
 const Bank = page(() => import("./pages/teacher/Bank"));
 const Documents = page(() => import("./pages/teacher/Documents"));
@@ -81,6 +82,7 @@ const childRoutes: RouteObject[] = [
       { path: "exams", element: <Exams /> },
       { path: "exams/:id", element: <ExamPreview /> },
       { path: "import", element: <Import /> },
+      { path: "huong-dan", element: <Guide /> },
       { path: "bank", element: <Bank /> },
       { path: "docs", element: <Documents /> },
       { path: "classes", element: <Classes /> },
