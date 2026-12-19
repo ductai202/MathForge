@@ -86,7 +86,9 @@ describe("questionSearchText", () => {
 describe("limits", () => {
   it("exposes the P4 constants", () => {
     expect(MAX_DOC_BYTES).toBe(52_428_800);
-    expect(STORAGE_QUOTA_BYTES).toBe(10 * 1024 ** 3);
+    expect(STORAGE_QUOTA_BYTES).toBe(9 * 1024 ** 3);
+    // mức chặn (95%) phải nằm dưới 10 GB (10^10 byte) miễn phí của R2
+    expect(STORAGE_QUOTA_BYTES * 0.95).toBeLessThan(10_000_000_000);
     expect(ROSTER_MAX_ROWS).toBe(300);
     expect(DOC_CATEGORIES).toEqual(["Lý thuyết", "Đề + đáp án", "Công thức", "Khác"]);
   });

@@ -222,7 +222,7 @@ docker run --rm -v D:\ttc-backup:/b postgres:17 pg_restore --no-owner --no-privi
 | Dịch vụ | Miễn phí | Nên nâng cấp khi | Giá |
 |---|---|---|---|
 | Workers | 100.000 request/ngày (reset 7h sáng giờ VN), 10 ms CPU/request, 5 cron/tài khoản | Đăng nhập/upload/xuất file lỗi vượt CPU (error 1102), hoặc hết request (error 1027) | từ 5 USD/tháng |
-| R2 | 10 GB, 1 triệu thao tác ghi, 10 triệu thao tác đọc/tháng; không tính phí tải ra | Trang **Tài liệu** báo gần 10 GB | 0,015 USD/GB-tháng |
+| R2 | 10 GB, 1 triệu thao tác ghi, 10 triệu thao tác đọc/tháng; không tính phí tải ra | Web tự chặn upload ở ≈ 9,2 GB | 0,015 USD/GB-tháng |
 | Neon | 100 CU-giờ, 1 GB, khôi phục 6 giờ | Hết giờ compute, DB gần 1 GB, hoặc cần khôi phục xa hơn (tới 7 ngày) | gói Launch trả theo dùng: 0,106 USD/CU-giờ, 0,35 USD/GB-tháng |
 | GitHub Actions | Repo public: miễn phí; repo private: khoảng 2.000 phút Linux/tháng | Hiếm khi | — |
 | Tên miền | — | — | trả hằng năm |
@@ -252,6 +252,6 @@ pnpm --filter @ttc/api exec wrangler tail
 | Web mở được, đăng nhập lỗi 500 | Chưa đặt `DB_URL` hoặc sai | Mục 5 |
 | Sai mật khẩu giáo viên | — | Chạy `create-teacher` (mục 6) |
 | "Thử quá nhiều lần" | Khoá đăng nhập tạm | Đợi (tối đa 15–60 phút) hoặc trong Neon SQL Editor: `DELETE FROM auth_throttle;` |
-| Upload báo `storage_full` | R2 quá 95% của 10 GB | Xoá tài liệu cũ |
+| Upload báo `storage_full` | Đã dùng quá 95% của 9 GB (chặn trước mức miễn phí) | Xoá tài liệu cũ |
 | Mở đề đầu giờ bị chậm vài giây | Neon đang ngủ | Bình thường ngoài giờ tối; đề có giờ mở được đánh thức trước |
 | Tên miền không vào được | Zone chưa **Active**, hoặc chưa gắn Custom Domain | Mục 7 |

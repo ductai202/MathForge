@@ -87,7 +87,7 @@ describe("Teacher Documents", () => {
   });
 
   it.each([
-    [507, "storage_full", "Kho lưu trữ sắp đầy (10 GB)"],
+    [507, "storage_full", "Kho lưu trữ sắp đầy (giới hạn 9 GB)"],
     [415, "not_pdf", "File không phải PDF"],
     [413, "too_large", "File lớn hơn 50 MB"],
   ])("maps upload error %i %s to Vietnamese", async (status, code, text) => {

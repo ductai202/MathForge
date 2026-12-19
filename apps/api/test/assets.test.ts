@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
+import { STORAGE_QUOTA_BYTES } from "@ttc/core";
 import { sha256HexOfBuffer } from "../src/auth/tokens";
 import { assets } from "../src/db/schema";
 import { createHarness, fakePng, type Harness } from "./harness";
@@ -150,5 +151,25 @@ describe("GET /format/schema", () => {
     const res = await h.req("GET", "/format/schema");
     expect(res.status).toBe(200);
     expect(JSON.stringify(await j(res))).toContain("ttc-exam/v1");
+  });
+});
+
+describe("giới hạn dung lượng R2 cho ảnh", () => {
+  it("507 storage_full khi vượt mức; ảnh đã có vẫn upload lại được", async () => {
+    const q = await createHarness();
+    const t = await q.login();
+    const png = fakePng(21);
+    expect((await q.upload({ cookie: t.cookie }, png)).res.status).toBe(201);
+    let left = Math.floor((STORAGE_QUOTA_BYTES * 95) / 100) - png.byteLength;
+    for (let i = 0; left > 0; i++) {
+      const bytes = Math.min(left, 2_000_000_000); // cột integer
+      await q.db.insert(assets).values({ sha256: `q-${i}`, r2Key: `assets/q-${i}`, mime: "image/png", bytes, createdBy: t.id });
+      left -= bytes;
+    }
+    const before = q.blobs.size();
+    const full = await q.upload({ cookie: t.cookie }, fakePng(22));
+    expect([full.res.status, full.body]).toEqual([507, { error: "storage_full" }]);
+    expect(q.blobs.size()).toBe(before);
+    expect((await q.upload({ cookie: t.cookie }, png)).res.status).toBe(200);
   });
 });
