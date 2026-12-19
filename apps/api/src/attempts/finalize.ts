@@ -1,5 +1,5 @@
 import { DEFAULT_TF_SCALE, gradeQuestion, type AnswerResponse } from "@ttc/core";
-import { and, eq, isNotNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, isNotNull, sql, type SQL } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { assignments, attemptAnswers, attempts, exams } from "../db/schema";
 import { rowToQuestion } from "../exams/mapping";
@@ -63,11 +63,20 @@ export async function finalizeAttempt(
   });
 }
 
-/** Chốt mọi attempt `in_progress` có `deadlineAt + 30 giây < now`. Trả số attempt đã chốt. */
+/** Mỗi lần gọi chốt tối đa chừng này lượt (theo hạn cũ nhất trước) cho các lệnh quét theo giáo viên / assignment. */
+export const FINALIZE_BATCH = 25;
+
+/**
+ * Chốt các attempt `in_progress` có `deadlineAt + 30 giây < now`, hạn cũ nhất trước. Trả số attempt đã chốt.
+ * Lệnh quét rộng (theo giáo viên hoặc assignment) bị chặn ở `limit` (mặc định 25) để một request đọc của giáo viên
+ * không phải chốt hàng trăm bài một lúc; phần còn lại do các lần gọi sau (hoặc cron) chốt tiếp.
+ * Lọc theo một học sinh / một khách thì không giới hạn (chỉ vài lượt, và người đó cần thấy kết quả ngay).
+ */
 export async function finalizeExpired(
   db: Db,
-  filter: { studentId?: string; assignmentId?: string; teacherId?: string },
+  filter: { studentId?: string; guestId?: string; assignmentId?: string; teacherId?: string },
   now: Date,
+  limit: number | null = filter.studentId || filter.guestId ? null : FINALIZE_BATCH,
 ): Promise<number> {
   const conds: SQL[] = [
     eq(attempts.status, "in_progress"),
@@ -75,11 +84,30 @@ export async function finalizeExpired(
     sql`${attempts.deadlineAt} < ${new Date(now.getTime() - GRACE_MS).toISOString()}::timestamptz`,
   ];
   if (filter.studentId) conds.push(eq(attempts.studentId, filter.studentId));
+  if (filter.guestId) conds.push(eq(attempts.guestId, filter.guestId));
   if (filter.assignmentId) conds.push(eq(attempts.assignmentId, filter.assignmentId));
   if (filter.teacherId) {
     conds.push(sql`${attempts.assignmentId} in (select ${assignments.id} from ${assignments} where ${assignments.teacherId} = ${filter.teacherId})`);
   }
-  const due = await db.select({ id: attempts.id }).from(attempts).where(and(...conds));
+  const q = db.select({ id: attempts.id }).from(attempts).where(and(...conds)).orderBy(asc(attempts.deadlineAt), asc(attempts.id));
+  const due = limit === null ? await q : await q.limit(limit);
   for (const d of due) await finalizeAttempt(db, d.id, now, true);
   return due.length;
+}
+
+/** Trần cứng số lượt chốt trong một lần đọc báo cáo của một assignment. */
+export const FINALIZE_REPORT_MAX = 500;
+
+/**
+ * Cho báo cáo của MỘT assignment (bảng điểm, xuất file, thống kê câu hỏi): chốt hết các lượt quá hạn của assignment đó,
+ * từng đợt 25 lượt cho tới khi hết hoặc chạm trần 500, để file xuất không thiếu điểm. Lệnh quét rộng theo giáo viên vẫn chỉ 25.
+ */
+export async function finalizeAssignmentExpired(db: Db, assignmentId: string, now: Date): Promise<number> {
+  let total = 0;
+  while (total < FINALIZE_REPORT_MAX) {
+    const n = await finalizeExpired(db, { assignmentId }, now, FINALIZE_BATCH);
+    total += n;
+    if (n < FINALIZE_BATCH) break;
+  }
+  return total;
 }

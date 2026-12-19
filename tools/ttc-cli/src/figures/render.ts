@@ -3,7 +3,6 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
-import sharp from "sharp";
 import type { FigureRef } from "../dethi/parse-exam";
 
 export type ExecResult = { code: number; stdout: string; stderr: string };
@@ -21,7 +20,14 @@ export const defaultExec: ExecFn = (cmd, args, opts) =>
     child.on("close", (code) => resolvePromise({ code: code ?? -1, stdout, stderr }));
   });
 
+/** Thư viện ảnh `sharp` là tuỳ chọn: file `ttc.mjs` tải từ web chạy chỉ với Node, khi đó ảnh giữ nguyên định dạng gốc. */
+export type SharpLoader = () => Promise<typeof import("sharp") | null>;
+export const loadSharp: SharpLoader = () => import("sharp").then((m) => m.default as unknown as typeof import("sharp"), () => null);
+
+const withExt = (file: string, ext: string) => file.slice(0, file.length - extname(file).length) + ext;
+
 export type RenderOptions = {
+  loadSharp?: SharpLoader;
   projectDir: string;
   bookPdf: string | null;
   outFile: string;
@@ -37,13 +43,11 @@ export const PLACEHOLDER_PNG = Buffer.from(
 );
 
 /** Ghi ảnh giữ chỗ 1x1 (webp nếu `outFile` kết thúc bằng .webp, ngược lại PNG). */
-export async function writePlaceholder(outFile: string): Promise<void> {
+export async function writePlaceholder(outFile: string, load: SharpLoader = loadSharp): Promise<void> {
   await mkdir(dirname(outFile), { recursive: true });
-  if (outFile.toLowerCase().endsWith(".webp")) {
-    await sharp(PLACEHOLDER_PNG).webp({ quality: 85 }).toFile(outFile);
-  } else {
-    await writeFile(outFile, PLACEHOLDER_PNG);
-  }
+  const sharp = outFile.toLowerCase().endsWith(".webp") ? await load() : null;
+  if (sharp) await sharp(PLACEHOLDER_PNG).webp({ quality: 85 }).toFile(outFile);
+  else await writeFile(withExt(outFile, ".png"), PLACEHOLDER_PNG);
 }
 
 /** Đọc `trim` của LaTeX (`l b r t`, đơn vị bp/pt, mặc định bp) thành số bp. */
@@ -89,9 +93,12 @@ export function parsePdfinfoPageSize(stdout: string): { w: number; h: number } |
 
 class RenderFail extends Error {}
 
-async function toWebp(input: string | Buffer, outFile: string): Promise<void> {
+/** Ghi ảnh thành webp; không có sharp thì chép nguyên bản với đuôi theo định dạng gốc (`ext`). */
+async function toWebp(input: string | Buffer, outFile: string, load: SharpLoader, ext = ".png"): Promise<void> {
   await mkdir(dirname(outFile), { recursive: true });
-  await sharp(input).webp({ quality: 85 }).toFile(outFile);
+  const sharp = await load();
+  if (sharp) await sharp(input).webp({ quality: 85 }).toFile(outFile);
+  else await writeFile(withExt(outFile, ext), typeof input === "string" ? await readFile(input) : input);
 }
 
 async function run(exec: ExecFn, cmd: string, args: string[], cwd?: string): Promise<ExecResult> {
@@ -112,6 +119,7 @@ async function run(exec: ExecFn, cmd: string, args: string[], cwd?: string): Pro
  */
 export async function renderFigure(fig: FigureRef, o: RenderOptions): Promise<string | null> {
   const exec = o.exec ?? defaultExec;
+  const load = o.loadSharp ?? loadSharp;
   const dpi = o.dpi ?? 200;
   let tmp: string | null = null;
   try {
@@ -127,7 +135,7 @@ export async function renderFigure(fig: FigureRef, o: RenderOptions): Promise<st
       if (!size) throw new RenderFail(`không đọc được kích thước trang ${fig.page} từ pdfinfo`);
       const outBase = join(tmp, "crop");
       await run(exec, "pdftocairo", pdftocairoCropArgs(fig.page, trim, size, dpi, o.bookPdf, outBase));
-      await toWebp(`${outBase}.png`, o.outFile);
+      await toWebp(`${outBase}.png`, o.outFile, load);
     } else if (fig.kind === "file") {
       const base = resolve(o.projectDir, fig.path);
       const candidates = extname(base) ? [base] : [".png", ".jpg", ".jpeg", ".webp", ".pdf"].map((e) => base + e);
@@ -136,9 +144,9 @@ export async function renderFigure(fig: FigureRef, o: RenderOptions): Promise<st
       if (extname(found).toLowerCase() === ".pdf") {
         const outBase = join(tmp, "pdfimg");
         await run(exec, "pdftocairo", ["-png", "-r", String(dpi), "-f", "1", "-l", "1", "-singlefile", found, outBase]);
-        await toWebp(`${outBase}.png`, o.outFile);
+        await toWebp(`${outBase}.png`, o.outFile, load);
       } else {
-        await toWebp(await readFile(found), o.outFile);
+        await toWebp(await readFile(found), o.outFile, load, extname(found).toLowerCase());
       }
     } else {
       const src = [
@@ -152,12 +160,12 @@ export async function renderFigure(fig: FigureRef, o: RenderOptions): Promise<st
       await writeFile(join(tmp, "fig.tex"), src, "utf8");
       await run(exec, "xelatex", ["-interaction=nonstopmode", "-halt-on-error", "fig.tex"], tmp);
       await run(exec, "pdftocairo", ["-png", "-r", String(dpi), "-singlefile", "fig.pdf", "fig"], tmp);
-      await toWebp(join(tmp, "fig.png"), o.outFile);
+      await toWebp(join(tmp, "fig.png"), o.outFile, load);
     }
     return null;
   } catch (e) {
     const msg = e instanceof RenderFail ? e.message : `lỗi không rõ: ${(e as Error).message}`;
-    await writePlaceholder(o.outFile);
+    await writePlaceholder(o.outFile, load);
     return `hình ${fig.id}: ${msg}; dùng ảnh giữ chỗ`;
   } finally {
     if (tmp) await rm(tmp, { recursive: true, force: true }).catch(() => {});

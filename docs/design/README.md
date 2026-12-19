@@ -43,26 +43,45 @@
 | `HsNopBai.dc.html` | Danh sách câu & nộp bài | (bottom sheet trong màn làm bài) | P2 |
 | `HsOnTap.dc.html` | Chế độ ôn tập | `/practice/:id` | P2 |
 | `HsKetQua.dc.html` | Kết quả & xem lại | `/attempts/:id/result` (giáo viên: `/teacher/attempts/:id`) | P2 |
-| `HsLichSu.dc.html` | Lịch sử & thống kê | `/history` | P2: danh sách `/history`; thống kê chuyên đề: P4 |
-| `HsTaiLieu.dc.html` | Tài liệu | `/docs` | P4 |
+| `HsLichSu.dc.html` | Lịch sử & thống kê | `/history` (đủ thống kê: 3 ô số, biểu đồ, chuyên đề, "Cần ôn thêm") | P2 + P4 (xong) |
+| `HsTaiLieu.dc.html` | Tài liệu | `/docs` | P4 (xong) |
 | `HsTaiKhoan.dc.html` | Tài khoản | `/me` | P2 |
 | `KhachVao.dc.html` | Khách nhập thông tin | `/k/:code` | P3 |
 | `KhachKetQua.dc.html` | Kết quả khách + kêu gọi tư vấn | `/k/:code/result` | P3 |
 | `KhachLinkDaDung.dc.html` | Link đã dùng / hết hạn | `/k/:code` (trạng thái) | P3 |
+| `HsLamBai.dc.html` (dùng lại) | Khách làm bài | `/k/:code/test` | P3 |
 | `GvSidebar.dc.html` | Thành phần: menu giáo viên | — | P1 |
 | `GvTongQuan.dc.html` | Tổng quan | `/teacher` | P2 |
 | `GvDanhSachDe.dc.html` | Đề thi | `/teacher/exams` | P1 |
 | `GvXemTruoc.dc.html` | Xem trước đề | `/teacher/exams/:id` | P1 |
 | `GvNhapDe.dc.html` | Nhập đề | `/teacher/import` | P1 |
-| `GvNganHang.dc.html` | Ngân hàng câu hỏi | `/teacher/bank` | P4 |
+| `GvNganHang.dc.html` | Ngân hàng câu hỏi | `/teacher/bank` | P4 (xong) |
 | `GvLopHoc.dc.html` | Lớp & học sinh | `/teacher/classes` | P2 |
-| `GvChiTietLop.dc.html` | Chi tiết lớp | `/teacher/classes/:id` | P2 |
+| `GvChiTietLop.dc.html` | Chi tiết lớp | `/teacher/classes/:id` | P2 (nhập/xuất danh sách, tab "Tài liệu của lớp": P4, xong) |
 | `GvGiaoDe.dc.html` | Giao đề | `/teacher/assign` | P2 |
-| `GvBangDiem.dc.html` | Bảng điểm & thống kê | `/teacher/scores` | P2 (thống kê câu: P4) |
+| `GvBangDiem.dc.html` | Bảng điểm & thống kê | `/teacher/scores` | P2 ("Xuất Excel", "Câu sai nhiều nhất": P4, xong) |
 | `GvLinkKhach.dc.html` | Link khách | `/teacher/guest-links` | P3 |
-| `GvDanhSachKhach.dc.html` | Danh sách khách | `/teacher/guests` | P3 |
-| `GvTaiLieu.dc.html` | Tài liệu | `/teacher/docs` | P4 |
+| `GvDanhSachKhach.dc.html` | Danh sách khách | `/teacher/guests` | P3 (nút "Xuất Excel": P4, xong) |
+| `GvTaiLieu.dc.html` | Tài liệu | `/teacher/docs` | P4 (xong) |
+| (dùng lại khối `HsLichSu`) | Giáo viên xem học sinh | `/teacher/students/:id` | P4 (xong) |
 | `GvKhoaApi.dc.html` | Khoá API | `/teacher/api-keys` | P1 |
 | `GvCaiDat.dc.html` | Cài đặt | `/teacher/settings` | P3 |
 
 Ở P1, sidebar chỉ cần các mục đã có màn (Đề thi, Nhập đề, Khoá API, Đăng xuất). Các mục khác ẩn đi cho tới giai đoạn của chúng.
+
+Ghi chú P3:
+- Khách làm bài bằng đúng màn `HsLamBai`/`HsNopBai` của học sinh (route `/k/:code/test`).
+- Xuất Excel danh sách khách: thêm ở P4 (P3 không hiện nút này).
+- **Khác thiết kế ban đầu:** `GvLinkKhach` thêm ô **"Tên link"** ở form tạo link (đã cập nhật trong `GvLinkKhach.dc.html`): mã link công khai sinh từ tên link, và tên link hiện ở danh sách link và cột link của danh sách khách.
+
+## Lệch so với thiết kế ở P4
+
+- **Ngân hàng (`GvNganHang`):** "Tạo đề từ câu đã chọn" tạo một đề **nháp** rồi mở `/teacher/exams/:id`, thay vì đi thẳng tới `GvGiaoDe`. Lý do: spec §8 bắt buộc đề vào nháp, thầy xem rồi mới xuất bản.
+- **Bảng điểm (`GvBangDiem`):**
+  - "Xem thống kê từng câu ›" mở `/teacher/exams/:examId?assignment=<id>`, tức `GvXemTruoc` có thêm dòng thống kê dưới mỗi câu.
+  - Cạnh nút "Xuất Excel" có thêm link nhỏ "CSV".
+- **Màn mới** giáo viên xem một học sinh `/teacher/students/:id`, dùng lại các khối của `HsLichSu` (nhãn "Điểm TB kiểm tra /10").
+- **Chi tiết lớp (`GvChiTietLop`):** thêm nút viền **"Xuất danh sách"** cạnh "Nhập danh sách từ Excel" (đã sửa trong `GvChiTietLop.dc.html`), tải file danh sách lớp `.xlsx`.
+- **Lịch sử (`HsLichSu`):**
+  - "Cần ôn thêm" dẫn tới `/?tag=<nhãn>` (trang chủ lọc theo chuyên đề), không dẫn tới `HsOnTap`, vì chưa có chức năng ôn theo chuyên đề.
+  - Dòng "Câu đã đánh dấu khó" không bấm được (design để `href="#"`).

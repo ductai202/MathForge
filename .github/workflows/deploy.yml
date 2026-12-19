@@ -1,9 +1,13 @@
 name: deploy
+# Chỉ chạy khi bấm nút: GitHub → tab Actions → deploy → Run workflow (chọn nhánh main).
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,6 +24,17 @@ jobs:
         run: pnpm --filter @ttc/api exec drizzle-kit migrate
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      - name: Backfill question search text
+        run: pnpm --filter @ttc/api backfill:search
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      - name: Create the first teacher account (skipped if one exists)
+        run: pnpm --filter @ttc/api ensure-teacher
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          TEACHER_PASSWORD: ${{ secrets.TEACHER_PASSWORD }}
+          TEACHER_USERNAME: ${{ vars.TEACHER_USERNAME }}
+          TEACHER_NAME: ${{ vars.TEACHER_NAME }}
       - name: Deploy Worker + static assets
         run: pnpm --filter @ttc/api exec wrangler deploy
         env:

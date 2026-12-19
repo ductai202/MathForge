@@ -1,13 +1,18 @@
-import { isBlank, type HistoryItem, type StudentAssignment, type StudentAssignmentDetail } from "@ttc/core";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { isBlank, isTopicTag, tagKey, type StudentAssignment, type StudentAssignmentDetail } from "@ttc/core";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
-import { canAccessAssignment, examMaxScores, studentAssignmentIds } from "../assignments/access";
+import { canAccessAssignment, studentAssignmentIds } from "../assignments/access";
 import { finalizeExpired } from "../attempts/finalize";
-import { buildChoiceOrders, buildQuestionOrder } from "../attempts/shuffle";
+import { createAttempt, studentAudience } from "../attempts/ops";
 import { findJoinableClass } from "../classes/access";
+import { toHistoryItem } from "../stats/history";
+import { studentDocumentsWhere } from "../documents/access";
+import { docColumns, toStudentDocument } from "../documents/view";
+import { loadStudentStats } from "../stats/queries";
+import { loadSettings } from "../settings/load";
 import type { Db } from "../db/client";
-import { assignmentTargets, assignments, attemptAnswers, attempts, classMembers, classes, exams, questionGroups, questions, users } from "../db/schema";
+import { assignmentTargets, assignments, attemptAnswers, attempts, classMembers, classes, documents, exams, questions, users } from "../db/schema";
 import { isObject, isUniqueViolation, isUuid, readJson } from "../util";
 
 export const meRoutes = new Hono<AppEnv>();
@@ -53,18 +58,20 @@ meRoutes.post("/classes/join", async (c) => {
     .where(and(eq(classMembers.classId, r.cls.id), eq(classMembers.userId, userId)))
     .limit(1);
   if (m && m.status !== "rejected") return c.json({ error: "already_member" }, 409);
+  const status = (await loadSettings(db, r.cls.teacherId, c.get("config"))).defaults.autoApprove ? "active" : "pending";
+  const decidedAt = status === "active" ? now : null;
   if (m) {
     await db
       .update(classMembers)
-      .set({ status: "pending", requestedAt: now, decidedAt: null })
+      .set({ status, requestedAt: now, decidedAt })
       .where(and(eq(classMembers.classId, r.cls.id), eq(classMembers.userId, userId)));
   } else {
     await db
       .insert(classMembers)
-      .values({ classId: r.cls.id, userId, status: "pending", requestedAt: now })
+      .values({ classId: r.cls.id, userId, status, requestedAt: now, decidedAt })
       .onConflictDoNothing();
   }
-  return c.json({ status: "pending" }, 201);
+  return c.json({ status }, 201);
 });
 
 type AsgRow = typeof assignments.$inferSelect;
@@ -105,7 +112,10 @@ async function buildStudentAssignments(db: Db, studentId: string, rows: AsgRow[]
   for (const q of qs) {
     qCount.set(q.examId, (qCount.get(q.examId) ?? 0) + 1);
     const t = topics.get(q.examId) ?? [];
-    for (const tag of q.tags) if (!t.includes(tag)) t.push(tag);
+    // Chuyên đề cấp câu hỏi: gộp theo tagKey, bỏ nhãn cờ, tối đa 12 (giữ thứ tự gặp đầu tiên).
+    for (const tag of q.tags) {
+      if (t.length < 12 && isTopicTag(tag) && !t.some((x) => tagKey(x) === tagKey(tag))) t.push(tag);
+    }
     topics.set(q.examId, t);
   }
   const className = new Map<string, string>();
@@ -143,6 +153,7 @@ async function buildStudentAssignments(db: Db, studentId: string, rows: AsgRow[]
       maxAttempts: r.maxAttempts,
       attemptsUsed: att.length,
       tags: ex.tags,
+      topics: topics.get(r.examId) ?? [],
       state,
       current: cur
         ? { attemptId: cur.id, answered: answered.get(cur.id) ?? 0, deadlineAt: cur.deadlineAt ? cur.deadlineAt.toISOString() : null }
@@ -163,14 +174,17 @@ async function buildStudentAssignments(db: Db, studentId: string, rows: AsgRow[]
       reveal: r.reveal as StudentAssignmentDetail["reveal"],
       shuffleQuestions: r.shuffleQuestions,
       shuffleChoices: r.shuffleChoices,
-      topics: topics.get(r.examId) ?? [],
     };
     return detail;
   });
 }
 
 const visibleToStudent = (studentId: string, now: Date, db: Db) =>
-  and(sql`${assignments.id} in ${studentAssignmentIds(db, studentId)}`, sql`${assignments.opensAt} <= ${now.toISOString()}::timestamptz`);
+  and(
+    studentAudience,
+    sql`${assignments.id} in ${studentAssignmentIds(db, studentId)}`,
+    sql`${assignments.opensAt} <= ${now.toISOString()}::timestamptz`,
+  );
 
 meRoutes.get("/assignments", async (c) => {
   const db = c.get("db");
@@ -184,7 +198,7 @@ meRoutes.get("/assignments", async (c) => {
   if (!rows.length) return c.json([]);
   const out = await buildStudentAssignments(db, c.get("user").id, rows, now);
   // Danh sách không kèm trường chi tiết.
-  return c.json(out.map(({ description: _d, reveal: _r, shuffleQuestions: _sq, shuffleChoices: _sc, topics: _t, ...a }) => a));
+  return c.json(out.map(({ description: _d, reveal: _r, shuffleQuestions: _sq, shuffleChoices: _sc, ...a }) => a));
 });
 
 meRoutes.get("/assignments/:id", async (c) => {
@@ -218,7 +232,7 @@ meRoutes.post("/assignments/:id/attempts", async (c) => {
   const id = c.req.param("id");
   if (!(await canAccessAssignment(db, id, studentId))) return c.json({ error: "not_found" }, 404);
   await finalizeExpired(db, { studentId, assignmentId: id }, now);
-  const [asg] = await db.select().from(assignments).where(eq(assignments.id, id)).limit(1);
+  const [asg] = await db.select().from(assignments).where(and(eq(assignments.id, id), studentAudience)).limit(1);
   if (!asg) return c.json({ error: "not_found" }, 404);
   const mode = asg.mode as StudentAssignment["mode"];
 
@@ -232,45 +246,9 @@ meRoutes.post("/assignments/:id/attempts", async (c) => {
     .where(and(eq(attempts.assignmentId, id), eq(attempts.studentId, studentId)))) as [{ n: number }];
   if (asg.maxAttempts != null && n >= asg.maxAttempts) return c.json({ error: "max_attempts_reached" }, 409);
 
-  const rand = c.get("rand");
-  const [qs, groups, maxes] = await Promise.all([
-    db.select({ number: questions.number, type: questions.type, groupId: questions.groupId }).from(questions).where(eq(questions.examId, asg.examId)),
-    db.select({ id: questionGroups.id, key: questionGroups.key }).from(questionGroups).where(eq(questionGroups.examId, asg.examId)),
-    examMaxScores(db, [asg.examId]),
-  ]);
-  const groupKey = new Map(groups.map((g) => [g.id, g.key]));
-  const questionOrder = buildQuestionOrder(
-    qs.map((q) => ({ number: q.number, groupKey: q.groupId ? (groupKey.get(q.groupId) ?? null) : null })),
-    asg.shuffleQuestions,
-    rand,
-  );
-  const choiceOrders = buildChoiceOrders(
-    qs.filter((q) => q.type === "mcq").map((q) => q.number).sort((a, b) => a - b),
-    asg.shuffleChoices,
-    rand,
-  );
-  // Test: min(bắt đầu + thời lượng, hạn nộp). Ôn tập: đóng đúng hạn nộp (null nếu không có hạn).
-  let deadlineAt: Date | null = asg.dueAt ?? null;
-  if (mode === "test" && asg.durationMinutes != null) {
-    const byDuration = new Date(now.getTime() + asg.durationMinutes * 60_000);
-    deadlineAt = asg.dueAt && asg.dueAt < byDuration ? asg.dueAt : byDuration;
-  }
   try {
-    const [row] = await db
-      .insert(attempts)
-      .values({
-        assignmentId: id,
-        studentId,
-        attemptNo: n + 1,
-        status: "in_progress",
-        startedAt: now,
-        deadlineAt,
-        questionOrder,
-        choiceOrders,
-        maxScore: maxes.get(asg.examId) ?? 0,
-      })
-      .returning({ id: attempts.id });
-    return c.json({ attemptId: row!.id, mode }, 201);
+    const attemptId = await createAttempt(db, asg, { studentId }, n + 1, now, c.get("rand"));
+    return c.json({ attemptId, mode }, 201);
   } catch (e) {
     // Hai request bắt đầu đồng thời: request thua trả attempt đang mở của request thắng.
     if (!isUniqueViolation(e)) throw e;
@@ -291,19 +269,38 @@ meRoutes.get("/attempts", async (c) => {
       score: attempts.score,
       maxScore: attempts.maxScore,
       submittedAt: attempts.submittedAt,
+      startedAt: attempts.startedAt,
+      scale: exams.scale,
     })
     .from(attempts)
     .innerJoin(assignments, eq(assignments.id, attempts.assignmentId))
     .innerJoin(exams, eq(exams.id, assignments.examId))
     .where(and(eq(attempts.studentId, c.get("user").id), eq(attempts.status, "submitted")))
     .orderBy(sql`${attempts.submittedAt} desc`, sql`${attempts.startedAt} desc`);
-  const out: HistoryItem[] = rows.map((r) => ({
-    attemptId: r.attemptId,
-    examTitle: r.examTitle,
-    mode: r.mode as HistoryItem["mode"],
-    score: r.score ?? 0,
-    maxScore: r.maxScore,
-    submittedAt: (r.submittedAt ?? new Date(0)).toISOString(),
-  }));
+  const out = rows.map(toHistoryItem);
   return c.json(out);
+});
+
+meRoutes.get("/stats", async (c) => {
+  const db = c.get("db");
+  const now = c.get("now")();
+  const studentId = c.get("user").id;
+  await finalizeExpired(db, { studentId }, now);
+  c.header("Cache-Control", "no-store");
+  return c.json(await loadStudentStats(db, studentId, now));
+});
+
+export const STUDENT_DOCUMENTS_LIMIT = 200;
+
+meRoutes.get("/documents", async (c) => {
+  const rows = await c
+    .get("db")
+    .select(docColumns)
+    .from(documents)
+    .leftJoin(classes, eq(classes.id, documents.classId))
+    .where(studentDocumentsWhere(c.get("user").id))
+    .orderBy(desc(documents.createdAt), desc(documents.id))
+    .limit(STUDENT_DOCUMENTS_LIMIT);
+  c.header("Cache-Control", "private, no-store");
+  return c.json(rows.map(toStudentDocument));
 });

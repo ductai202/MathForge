@@ -1,14 +1,15 @@
 import { isBlank, type AnswerResponse, type Block, type ResultQuestion, type ResultView } from "@ttc/core";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { assignments, attemptAnswers, attempts, exams, users } from "../db/schema";
+import { assignments, attemptAnswers, attempts, exams, guests, users } from "../db/schema";
 import { loadExamQuestions, toReveal, toStudentItems } from "./view";
 
-export type Viewer = { role: "teacher" | "student"; id: string };
+export type Viewer = { role: "teacher" | "student"; id: string } | { role: "guest"; guestId: string };
 
 /**
  * Kết quả của một attempt đã nộp, theo quy tắc `reveal`. Trả null nếu attempt không tồn tại
- * hoặc người xem không có quyền (học sinh khác, giáo viên không sở hữu assignment).
+ * hoặc người xem không có quyền (học sinh/khách khác, giáo viên không sở hữu assignment).
+ * Attempt của khách: tên lấy từ `guests`; quy tắc `reveal` của khách giống học sinh.
  * Ném `Error("not_submitted")` nếu chưa nộp.
  */
 export async function buildResult(db: Db, attemptId: string, viewer: Viewer, now: Date): Promise<ResultView | null> {
@@ -21,18 +22,25 @@ export async function buildResult(db: Db, attemptId: string, viewer: Viewer, now
       teacherId: assignments.teacherId,
       examId: assignments.examId,
       examTitle: exams.title,
-      studentName: users.displayName,
+      studentName: sql<string>`coalesce(${users.displayName}, ${guests.name})`,
     })
     .from(attempts)
     .innerJoin(assignments, eq(assignments.id, attempts.assignmentId))
     .innerJoin(exams, eq(exams.id, assignments.examId))
-    .innerJoin(users, eq(users.id, attempts.studentId))
+    .leftJoin(users, eq(users.id, attempts.studentId))
+    .leftJoin(guests, eq(guests.id, attempts.guestId))
     .where(eq(attempts.id, attemptId))
     .limit(1);
   if (!row) return null;
   const a = row.a;
   const isTeacher = viewer.role === "teacher";
-  if (isTeacher ? row.teacherId !== viewer.id : a.studentId !== viewer.id) return null;
+  const allowed =
+    viewer.role === "teacher"
+      ? row.teacherId === viewer.id
+      : viewer.role === "guest"
+        ? a.guestId != null && a.guestId === viewer.guestId
+        : a.studentId != null && a.studentId === viewer.id;
+  if (!allowed) return null;
   if (a.status !== "submitted" || !a.submittedAt) throw new Error("not_submitted");
 
   let reveal: ResultView["reveal"];

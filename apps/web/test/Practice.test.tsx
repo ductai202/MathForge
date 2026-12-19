@@ -90,6 +90,14 @@ describe("Practice", () => {
     expect(screen.queryByText("Lời giải.")).not.toBeInTheDocument();
   });
 
+  it("names the correct mcq option by its shuffled on-screen letter", async () => {
+    const v = view({ checked: [{ number: 8, correct: false, points: 0, answer: "C" }] });
+    v.items = [{ ...v.items[1]!, position: 1, choices: (["D", "C", "A", "B"] as const).map((key) => ({ key, content: t(key) })) }];
+    setup(v);
+    renderPractice();
+    expect(await screen.findByText("Chưa đúng. Đáp án: B")).toBeInTheDocument();
+  });
+
   it("shows an already-checked question as checked on entry", async () => {
     setup(view({
       checked: [{ number: 7, correct: true, points: 1, answer: "-3", solution: t("Lời giải mẫu") }],

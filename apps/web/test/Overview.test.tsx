@@ -14,6 +14,7 @@ const overview = (o: Partial<TeacherOverview> = {}): TeacherOverview => ({
   topClass: { name: "HSA K25", avg10: 7.1 },
   todos: { pendingMembers: 3, pendingClassId: "c1", flaggedExams: 1, flaggedQuestions: 3, resetRequests: 0 },
   openAssignments: [asg(), asg({ id: "a2", examTitle: "Ôn tập Mũ & logarit", mode: "practice", dueAt: null, submitted: 16, avgScore: null })],
+  guests: { new7d: 0, uncontacted: 0 }, openGuestLinks: [],
   ...o,
 });
 
@@ -31,7 +32,6 @@ describe("Teacher Overview", () => {
     expect(screen.getByText("2 lớp đang mở")).toBeInTheDocument();
     expect(screen.getByText("Điểm TB lớp HSA K25")).toBeInTheDocument();
     expect(screen.getByText("7,1")).toBeInTheDocument();
-    expect(screen.queryByText(/Khách mới/)).toBeNull();
   });
 
   it("links pending members to the class and hides zero todos", async () => {
@@ -78,5 +78,29 @@ describe("greeting", () => {
     expect(greeting("thầy Long")).toBe("Chào thầy Long");
     expect(greeting("Nguyễn Văn Long")).toBe("Chào Nguyễn Văn Long");
     expect(greeting(undefined)).toBe("Chào thầy");
+  });
+
+  it("shows guest card, uncontacted todo and open guest links", async () => {
+    setup({
+      guests: { new7d: 24, uncontacted: 9 },
+      openGuestLinks: [{ id: "l1", name: "Test HSA tháng 12", code: "x", kind: "public", examId: "e1", examTitle: "Đề", showAnswers: true,
+        expiresAt: "2026-12-31T00:00:00Z", status: "open", openCount: 112, attemptCount: 58, callbackCount: 12, createdAt: "2026-12-01T00:00:00Z" }],
+    });
+    renderRoute("/teacher");
+    expect(await screen.findByText("Khách mới 7 ngày")).toBeInTheDocument();
+    expect(screen.getByText("24")).toBeInTheDocument();
+    expect(screen.getByText("9 chưa liên hệ")).toBeInTheDocument();
+    expect(screen.getByText("Khách chưa được liên hệ").closest("a")).toHaveAttribute("href", "/teacher/guests");
+    expect(screen.getByText("Link khách: Test HSA tháng 12")).toBeInTheDocument();
+    expect(screen.getByText("công khai")).toBeInTheDocument();
+    expect(screen.getByText("112 lượt mở · 58 khách làm bài · 12 bấm nhận tư vấn")).toBeInTheDocument();
+    expect(screen.getByText("Link khách: Test HSA tháng 12").closest("a")).toHaveAttribute("href", "/teacher/guest-links");
+  });
+
+  it("hides the uncontacted todo when none", async () => {
+    setup({ guests: { new7d: 3, uncontacted: 0 } });
+    renderRoute("/teacher");
+    expect(await screen.findByText("Khách mới 7 ngày")).toBeInTheDocument();
+    expect(screen.queryByText("Khách chưa được liên hệ")).toBeNull();
   });
 });

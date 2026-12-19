@@ -1,0 +1,9 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'
+
+# File tải về cho giáo viên (sinh khi build, xem downloads.ts).
+/tai-ve/*
+  Content-Disposition: attachment

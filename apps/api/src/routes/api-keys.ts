@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
 import { randomToken, sha256Hex } from "../auth/tokens";
 import { apiKeys } from "../db/schema";
-import { isObject, isUuid, readJson } from "../util";
+import { isObject, isUuid, readJson, stripInvisible } from "../util";
 
 export const apiKeyRoutes = new Hono<AppEnv>();
 
@@ -12,7 +12,7 @@ apiKeyRoutes.use("*", requireUser({ roles: ["teacher"] }));
 
 apiKeyRoutes.post("/", async (c) => {
   const body = await readJson(c);
-  const name = isObject(body) && typeof body.name === "string" ? body.name.trim() : "";
+  const name = isObject(body) && typeof body.name === "string" ? stripInvisible(body.name) : "";
   if (!name || name.length > 100) return c.json({ error: "invalid_body" }, 400);
   const key = `ttc_${randomToken(32)}`;
   const [row] = await c

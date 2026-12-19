@@ -4,9 +4,11 @@ import { Hono } from "hono";
 import { summarize } from "../assignments/access";
 import { requireUser, type AppEnv } from "../auth/middleware";
 import { finalizeExpired } from "../attempts/finalize";
+import { studentAudience } from "../attempts/ops";
 import { classStats } from "../classes/stats";
-import { assignments, attempts, classMembers, classes, exams, questions, users } from "../db/schema";
+import { assignments, attempts, classMembers, classes, exams, guests, questions, users } from "../db/schema";
 import { FLAG_TAG } from "../exams/mapping";
+import { linkSummaries } from "../guests/links";
 
 export const teacherRoutes = new Hono<AppEnv>();
 teacherRoutes.use("*", requireUser({ roles: ["teacher"] }));
@@ -21,7 +23,7 @@ teacherRoutes.get("/overview", async (c) => {
   const ts = (d: Date) => sql`${d.toISOString()}::timestamptz`;
 
   const live = and(eq(classes.teacherId, me), sql`${classes.archivedAt} is null`);
-  const [openClasses, students, pending, resets, subs, flagged, open, classRows] = await Promise.all([
+  const [openClasses, students, pending, resets, subs, flagged, open, classRows, guestStats, links] = await Promise.all([
     db.select({ n: sql<number>`count(*)::int` }).from(classes).where(live),
     db
       .select({ n: sql<number>`count(distinct ${classMembers.userId})::int` })
@@ -48,7 +50,7 @@ teacherRoutes.get("/overview", async (c) => {
       })
       .from(attempts)
       .innerJoin(assignments, eq(assignments.id, attempts.assignmentId))
-      .where(and(eq(assignments.teacherId, me), eq(attempts.status, "submitted"))),
+      .where(and(eq(assignments.teacherId, me), studentAudience, eq(attempts.status, "submitted"))),
     db
       .select({
         exams: sql<number>`count(distinct ${exams.id})::int`,
@@ -60,10 +62,18 @@ teacherRoutes.get("/overview", async (c) => {
     db
       .select()
       .from(assignments)
-      .where(and(eq(assignments.teacherId, me), sql`(${assignments.dueAt} is null or ${assignments.dueAt} > ${ts(now)})`))
+      .where(and(eq(assignments.teacherId, me), studentAudience, sql`(${assignments.dueAt} is null or ${assignments.dueAt} > ${ts(now)})`))
       .orderBy(desc(assignments.createdAt), desc(assignments.id))
       .limit(5),
     db.select().from(classes).where(live),
+    db
+      .select({
+        new7d: sql<number>`count(*) filter (where ${guests.createdAt} >= ${ts(new Date(now.getTime() - 7 * DAY))} and ${guests.createdAt} < ${ts(now)})::int`,
+        uncontacted: sql<number>`count(*) filter (where ${guests.status} in ('new','wants_callback'))::int`,
+      })
+      .from(guests)
+      .where(eq(guests.teacherId, me)),
+    linkSummaries(db, me, now),
   ]);
 
   // Lớp đông học sinh nhất; điểm TB chỉ có khi lớp có bài nộp.
@@ -87,6 +97,8 @@ teacherRoutes.get("/overview", async (c) => {
       resetRequests: resets[0]!.n,
     },
     openAssignments,
+    guests: { new7d: guestStats[0]!.new7d, uncontacted: guestStats[0]!.uncontacted },
+    openGuestLinks: links.filter((l) => l.status === "open").slice(0, 2),
   };
   return c.json(out);
 });

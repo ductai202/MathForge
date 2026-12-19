@@ -10,7 +10,7 @@ const classes = [
   { id: "c1", name: "Lớp HSA K25", code: "HSA-K25", selfRegister: true, archivedAt: null, studentCount: 38, pendingCount: 0, openAssignments: 0, avg10: null },
 ];
 
-function setup() {
+function setup(extra: Parameters<typeof mockApi>[0] = {}) {
   return mockApi({
     "GET /auth/me": { json: { user: teacher } },
     "GET /exams": { json: { items: exams } },
@@ -22,6 +22,7 @@ function setup() {
         : { json: [{ userId: "s8", name: "Hà Trong Lớp", username: "TTC-0008", classNames: ["Lớp HSA K25"] }] },
     "POST /assignments": { status: 201, json: { id: "a1" } },
     "GET /assignments": { json: [] },
+    ...extra,
   });
 }
 
@@ -35,6 +36,42 @@ async function addStudent() {
 }
 
 describe("Teacher Assign", () => {
+  it("applies saved defaults (no shuffle, reveal after due)", async () => {
+    setup({
+      "GET /teacher/settings": {
+        json: { displayName: "T", username: "t", logoUrl: null, cta: { title: "", body: "", zaloUrl: null, facebookUrl: null }, defaults: { shuffle: false, revealAfterDue: true, autoApprove: false } },
+      },
+    });
+    renderRoute("/teacher/assign?exam=e1");
+    await waitFor(() => expect(screen.getByLabelText("Trộn thứ tự câu")).not.toBeChecked());
+    expect(screen.getByLabelText("Trộn phương án A–D")).not.toBeChecked();
+    fireEvent.change(screen.getByLabelText("Hạn nộp"), { target: { value: "2030-01-01T10:00" } });
+    expect(screen.getByLabelText(/Sau hạn nộp/)).toBeChecked();
+  });
+
+  it("a touched shuffle checkbox survives a late settings load", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    setup({
+      "GET /teacher/settings": async () => {
+        await gate;
+        return {
+          json: { displayName: "T", username: "t", logoUrl: null, cta: { title: "", body: "", zaloUrl: null, facebookUrl: null }, defaults: { shuffle: true, revealAfterDue: true, autoApprove: false } },
+        };
+      },
+    });
+    renderRoute("/teacher/assign?exam=e1");
+    const questions = await screen.findByLabelText("Trộn thứ tự câu");
+    expect(questions).toBeChecked(); // mặc định tạm khi chưa có cài đặt
+    fireEvent.click(questions);
+    expect(questions).not.toBeChecked();
+    release();
+    await waitFor(() => expect(screen.getByLabelText("Hạn nộp")).toBeInTheDocument());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByLabelText("Trộn thứ tự câu")).not.toBeChecked();
+    expect(screen.getByLabelText("Trộn phương án A–D")).toBeChecked();
+  });
+
   it("lists only published exams and preselects ?exam", async () => {
     setup();
     renderRoute("/teacher/assign?exam=e1");
@@ -86,6 +123,41 @@ describe("Teacher Assign", () => {
     fireEvent.click(screen.getByRole("button", { name: "Giao đề" }));
     await waitFor(() => expect(api.to("POST", "/assignments")).toHaveLength(1));
     expect(api.to("POST", "/assignments")[0]!.body).toMatchObject({ mode: "practice", reveal: "after_submit" });
+  });
+
+  it("409 exam_answers_exposed: dialog by reason; cancel does nothing; confirm resends the same body with force", async () => {
+    const api = setup();
+    let n = 0;
+    api.set("POST /assignments", () =>
+      n++ < 2 ? { status: 409, json: { error: "exam_answers_exposed", reason: "guest_link" } } : { status: 201, json: { id: "a1" } },
+    );
+    renderRoute("/teacher/assign?exam=e1");
+    await addClass();
+    fireEvent.click(screen.getByRole("button", { name: "Giao đề" }));
+    const dlg = await screen.findByRole("dialog");
+    expect(within(dlg).getByText(/link khách hiển thị đáp án/)).toBeInTheDocument();
+    expect(screen.queryByText(/exam_answers_exposed/)).toBeNull();
+    expect(within(dlg).getByRole("button", { name: "Huỷ" })).toHaveFocus();
+    fireEvent.click(within(dlg).getByRole("button", { name: "Huỷ" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.to("POST", "/assignments")).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Giao đề" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Vẫn tiếp tục" }));
+    await waitFor(() => expect(api.to("POST", "/assignments")).toHaveLength(3));
+    const calls = api.to("POST", "/assignments");
+    expect(calls[1]!.body).not.toHaveProperty("force");
+    expect(calls[2]!.body).toMatchObject({ ...(calls[1]!.body as object), force: true });
+  });
+
+  it("other errors keep the inline message and no dialog", async () => {
+    const api = setup();
+    api.set("POST /assignments", { status: 409, json: { error: "exam_not_published" } });
+    renderRoute("/teacher/assign?exam=e1");
+    await addClass();
+    fireEvent.click(screen.getByRole("button", { name: "Giao đề" }));
+    expect(await screen.findByText("Đề này chưa xuất bản nên chưa giao được.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("disables 'Sau hạn nộp' until a due date is set", async () => {

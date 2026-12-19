@@ -1,4 +1,4 @@
-import { ApiError } from "./api";
+import { ApiError, tooManyMessage } from "./api";
 
 const MESSAGES: Record<string, string> = {
   past_due: "Đã hết hạn nộp",
@@ -15,7 +15,7 @@ const MESSAGES: Record<string, string> = {
 /** Thông báo tiếng Việt cho lỗi API của học sinh; không bao giờ lộ mã lỗi thô. */
 export function studentError(e: unknown): string {
   if (e instanceof ApiError) {
-    const m = MESSAGES[e.code];
+    const m = tooManyMessage(e) ?? MESSAGES[e.code];
     if (m) return m;
     return e.status >= 500 ? "Máy chủ đang gặp sự cố. Thử lại sau ít phút." : "Có lỗi xảy ra. Thử lại sau.";
   }

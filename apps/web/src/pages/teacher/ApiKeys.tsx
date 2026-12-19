@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router";
 import { api } from "../../lib/api";
 import { formatDate } from "../../lib/format";
 import type { ApiKeyItem } from "../../lib/types";
@@ -33,7 +34,7 @@ function CreatedKey({ value }: { value: string }) {
         </button>
       </div>
       {failed && <span className="text-xs text-bad">Không sao chép tự động được, hãy chọn và sao chép khoá ở trên.</span>}
-      <code className={`text-[13px] ${MONO} text-ink-2`}>{`ttc push bundle-out/ --key ${value.slice(0, 8)}…`}</code>
+      <code className={`text-[13px] ${MONO} text-ink-2`}>{`$env:TTC_API_KEY = "${value.slice(0, 8)}…"`}</code>
     </div>
   );
 }
@@ -70,7 +71,8 @@ export default function ApiKeys() {
       <div className="flex flex-col gap-1">
         <h1 className="m-0 text-[26px] text-navy">Khoá API</h1>
         <span className="text-sm text-muted">
-          Cho công cụ <code>ttc push</code> trên máy thầy hoặc AI đẩy đề lên. Đề đẩy lên luôn vào nháp.
+          Cho công cụ <code>ttc push</code> trên máy thầy hoặc AI đẩy đề lên. Đề đẩy lên luôn vào nháp.{" "}
+          <Link to="/teacher/huong-dan">Cách dùng ›</Link>
         </span>
       </div>
 

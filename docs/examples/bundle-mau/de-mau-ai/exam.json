@@ -1,0 +1,97 @@
+{
+  "format": "ttc-exam/v1",
+  "exam": {
+    "title": "Đề ví dụ do AI soạn",
+    "code": "vidu-ai-de01",
+    "durationMinutes": 15,
+    "tags": ["vi-du"],
+    "description": "Đề bịa để minh hoạ định dạng.",
+    "scale": 10,
+    "tfScale": [0.1, 0.25, 0.5, 1]
+  },
+  "groups": [
+    {
+      "id": "g1",
+      "content": [
+        { "type": "text", "text": "Dựa vào bảng giá sau để trả lời câu 4 và câu 5." },
+        {
+          "type": "table",
+          "headerRows": 1,
+          "rows": [
+            [{ "text": "Loại bút" }, { "text": "Xanh" }, { "text": "Đỏ" }],
+            [{ "text": "Giá (nghìn đồng)" }, { "text": "$5$" }, { "text": "$7$" }]
+          ]
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "number": 1,
+      "type": "mcq",
+      "content": [{ "type": "text", "text": "Tập nghiệm của phương trình $x^{2}-5x+6=0$ là" }],
+      "choices": [
+        [{ "type": "text", "text": "$\\{1;6\\}$" }],
+        [{ "type": "text", "text": "$\\{2;3\\}$" }],
+        [{ "type": "text", "text": "$\\{-2;-3\\}$" }],
+        [{ "type": "text", "text": "$\\varnothing$" }]
+      ],
+      "answer": "B",
+      "solution": [{ "type": "text", "text": "Ta có $x^{2}-5x+6=(x-2)(x-3)$ nên chọn **B**." }],
+      "tags": ["Phương trình"],
+      "level": "NB"
+    },
+    {
+      "number": 2,
+      "type": "true_false",
+      "content": [{ "type": "text", "text": "Cho hàm số $y=\\dfrac{1}{x}$. Xét tính đúng sai:" }],
+      "statements": [
+        [{ "type": "text", "text": "Tập xác định là $\\mathbb{R}\\setminus\\{0\\}$." }],
+        [{ "type": "text", "text": "Đồ thị đi qua điểm $(1;1)$." }],
+        [{ "type": "text", "text": "Hàm số đồng biến trên $(0;+\\infty)$." }],
+        [{ "type": "text", "text": "Đồ thị nhận trục tung làm tiệm cận đứng." }]
+      ],
+      "answer": [true, true, false, true],
+      "tags": ["Hàm số"],
+      "level": "TH"
+    },
+    {
+      "number": 3,
+      "type": "short_answer",
+      "content": [
+        { "type": "text", "text": "Tam giác vuông trong hình có hai cạnh góc vuông bằng $3$ và $4$. Tính độ dài cạnh huyền." },
+        { "type": "image", "src": "images/tam-giac.png", "alt": "Tam giác vuông cạnh 3 và 4", "widthPct": 45 }
+      ],
+      "answer": "5",
+      "accept": ["5,0", "5 đơn vị"],
+      "solution": [{ "type": "text", "text": "Theo định lí Pythagore: $\\sqrt{3^{2}+4^{2}}=5$." }],
+      "tags": ["Hình học"],
+      "level": "TH"
+    },
+    {
+      "number": 4,
+      "type": "mcq",
+      "groupId": "g1",
+      "content": [{ "type": "text", "text": "Mua $2$ bút xanh và $1$ bút đỏ hết bao nhiêu nghìn đồng?" }],
+      "choices": [
+        [{ "type": "text", "text": "$12$" }],
+        [{ "type": "text", "text": "$17$" }],
+        [{ "type": "text", "text": "$19$" }],
+        [{ "type": "text", "text": "$24$" }]
+      ],
+      "answer": "B",
+      "tags": ["Số học"],
+      "level": "NB"
+    },
+    {
+      "number": 5,
+      "type": "short_answer",
+      "groupId": "g1",
+      "content": [{ "type": "text", "text": "Giá bút xanh bằng bao nhiêu phần giá bút đỏ? Viết dưới dạng phân số." }],
+      "answer": "5/7",
+      "points": 2,
+      "tags": ["Số học"],
+      "level": "VD"
+    }
+  ]
+}

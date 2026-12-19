@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
+import { tagKey } from "@ttc/core";
 import { useQuery } from "@tanstack/react-query";
 import type { StudentAssignment } from "@ttc/core";
 import { api } from "../../lib/api";
 import { useMe } from "../../lib/auth";
-import { formatDayMonth, formatDayMonthTime, formatScore } from "../../lib/format";
+import { classLabel, formatDayMonth, formatDayMonthTime, formatScore } from "../../lib/format";
 import { studentError } from "../../lib/student-errors";
 
 type Filter = "all" | "todo" | "done";
@@ -20,8 +21,11 @@ export function initials(name: string): string {
   return (w.length === 1 ? w[0]!.slice(0, 2) : w[0]![0]! + w[w.length - 1]![0]!).toUpperCase();
 }
 
+/** Đã nộp ít nhất một lượt, không còn lượt đang làm: API vẫn để `not_started` khi còn lượt làm lại. */
+const retakeable = (a: StudentAssignment) => a.state === "not_started" && !!a.best;
+
 function metaLine(a: StudentAssignment): string {
-  if (a.state === "done" && a.best) return `Nộp ${formatDayMonth(a.best.submittedAt)} · ${a.best.durationMinutes} phút`;
+  if ((a.state === "done" || retakeable(a)) && a.best) return `Nộp ${formatDayMonth(a.best.submittedAt)} · ${a.best.durationMinutes} phút`;
   const parts = [`${a.questionCount} câu`];
   if (a.mode === "practice" || a.durationMinutes == null) parts.push("không giới hạn giờ");
   else parts.push(`${a.durationMinutes} phút`);
@@ -31,6 +35,8 @@ function metaLine(a: StudentAssignment): string {
 
 function statusLine(a: StudentAssignment): { text: string; cls: string } {
   if (a.state === "done" && a.best) return { text: `Đã xong · ${formatScore(a.best.score)}/${formatScore(a.best.maxScore)} điểm · Xem lại ›`, cls: "text-ok" };
+  if (retakeable(a) && a.best)
+    return { text: `Đã làm ${a.attemptsUsed} lượt · tốt nhất ${formatScore(a.best.score)}/${formatScore(a.best.maxScore)} · Làm lại ›`, cls: "text-ok" };
   if (a.state === "in_progress") {
     const n = a.current?.answered ?? 0;
     return { text: `${n}/${a.questionCount} câu · ${a.mode === "practice" ? "Ôn tiếp" : "Làm tiếp"} ›`, cls: "text-blue" };
@@ -64,17 +70,26 @@ export default function Home() {
   const me = useMe();
   const q = useQuery({ queryKey: ["me", "assignments"], queryFn: () => api<StudentAssignment[]>("/me/assignments") });
   const [filter, setFilter] = useState<Filter>("all");
-  const [tag, setTag] = useState("");
+  const [params] = useSearchParams();
+  const [tagChoice, setTag] = useState<string | null>(null);
 
   const name = me.data?.user.displayName ?? "";
   const all = q.data ?? [];
   const resume = all.find((a) => a.mode === "test" && a.state === "in_progress" && a.current);
-  const tags = [...new Set(all.flatMap((a) => a.tags))].sort((x, y) => x.localeCompare(y, "vi"));
+  // Chuyên đề lọc được: nhãn của đề và của từng câu, gộp theo tagKey (giữ nhãn gặp đầu tiên).
+  const tagsOf = (a: StudentAssignment) => [...a.tags, ...a.topics];
+  const byKey = new Map<string, string>();
+  for (const t of all.flatMap(tagsOf)) if (!byKey.has(tagKey(t))) byKey.set(tagKey(t), t);
+  const tags = [...byKey.values()].sort((x, y) => x.localeCompare(y, "vi"));
+  // `?tag=` đặt sẵn bộ lọc Chuyên đề; nhãn không có trong danh sách thì bỏ qua.
+  const wanted = params.get("tag") ?? "";
+  const fromUrl = wanted ? (byKey.get(tagKey(wanted)) ?? "") : "";
+  const tag = tagChoice ?? fromUrl;
   const classNames = [...new Set(all.map((a) => a.className).filter((c): c is string => !!c))];
   const shown = all.filter(
     (a) =>
-      (filter === "all" || (filter === "done" ? a.state === "done" : a.state === "not_started" || a.state === "in_progress")) &&
-      (!tag || a.tags.includes(tag)),
+      (filter === "all" || (filter === "done" ? a.state === "done" || retakeable(a) : a.state === "in_progress" || (a.state === "not_started" && !a.best))) &&
+      (!tag || tagsOf(a).some((t) => tagKey(t) === tagKey(tag))),
   );
 
   let banner = null;
@@ -113,7 +128,7 @@ export default function Home() {
         <div className="flex flex-col gap-2.5">
           <div className="flex items-baseline justify-between">
             <h1 className="m-0 text-[17px] text-navy">Đề được giao</h1>
-            {classNames.length === 1 && <span className="text-xs text-muted">Lớp {classNames[0]}</span>}
+            {classNames.length === 1 && <span className="text-xs text-muted">{classLabel(classNames[0]!)}</span>}
           </div>
           <div className="flex gap-2 flex-wrap">
             <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")} className={pill(filter === "all")}>Tất cả</button>

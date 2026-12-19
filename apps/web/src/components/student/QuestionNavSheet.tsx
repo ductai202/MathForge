@@ -32,8 +32,9 @@ export function QuestionNavSheet({ title, cells, current, remainingMs, clock, su
   }, []);
 
   const blank = cells.filter((c) => !c.answered);
-  const flagged = cells.filter((c) => c.answered && c.flagged);
-  const done = cells.length - blank.length - flagged.length;
+  // Đánh dấu độc lập với đã làm/chưa làm: câu chưa chọn đáp án mà đã đánh dấu vẫn tô vàng và được đếm.
+  const flagged = cells.filter((c) => c.flagged);
+  const done = cells.filter((c) => c.answered && !c.flagged).length;
   const low = remainingMs !== null && remainingMs <= 5 * 60_000;
 
   return (
@@ -73,16 +74,16 @@ export function QuestionNavSheet({ title, cells, current, remainingMs, clock, su
           </div>
           <div className="grid grid-cols-8 gap-1.5">
             {cells.map((c) => {
-              const cls = !c.answered
-                ? "bg-white text-muted border-[1.5px] border-border"
-                : c.flagged
-                  ? "bg-warn-chip text-warn-ink border border-warn-border"
-                  : "bg-blue text-white border-none";
+              const cls = c.flagged
+                ? "bg-warn-chip text-warn-ink border border-warn-border"
+                : c.answered
+                  ? "bg-blue text-white border-none"
+                  : "bg-white text-muted border-[1.5px] border-border";
               return (
                 <button
                   key={c.position}
                   type="button"
-                  aria-label={`Câu ${c.position}`}
+                  aria-label={`Câu ${c.position}${c.flagged ? `, đã đánh dấu${c.answered ? "" : ", chưa làm"}` : ""}`}
                   aria-current={c.position === current ? "true" : undefined}
                   onClick={() => onPick(c.position)}
                   className={`h-[38px] rounded-lg text-[13px] font-semibold box-border ${cls} ${

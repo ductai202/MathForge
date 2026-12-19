@@ -131,11 +131,56 @@ function Review({ q, full }: { q: ResultQuestion; full: boolean }) {
   );
 }
 
-function ResultBody({ r, backTo, teacher }: { r: ResultView; backTo: string; teacher: boolean }) {
-  const { attempt: a, summary: s, questions } = r;
+/** Mục "Xem lại từng câu" (lưới số câu và chi tiết câu); dùng chung cho học sinh và khách. */
+export function ReviewSection({ r }: { r: ResultView }) {
+  const { questions } = r;
   const first = questions.find((q) => statusOf(q) === "wrong") ?? questions[0];
   const [sel, setSel] = useState<number | null>(first ? first.number : null);
   const cur = questions.find((q) => q.number === sel);
+  return r.reveal === "score_only" ? (
+    <section className="bg-white rounded-xl p-3.5 text-[13px] text-muted">Thầy chỉ cho xem điểm ở bài này</section>
+  ) : (
+    <section className="bg-white rounded-xl p-3.5 flex flex-col gap-2.5">
+      <div className="flex justify-between items-baseline">
+        <h2 className="m-0 text-sm text-navy">Xem lại từng câu</h2>
+        <span className="text-[11px] text-muted"><span className="text-ok">■</span> đúng <span className="text-bad">■</span> sai □ trống</span>
+      </div>
+      <div aria-label="Lưới câu" className="grid grid-cols-10 gap-1 text-[11px] font-semibold text-center">
+        {questions.map((q) => {
+          const st = statusOf(q);
+          const cls = `rounded ${CELL[st]}`;
+          return r.reveal === "full" ? (
+            <button
+              key={q.number}
+              type="button"
+              aria-label={`Câu ${q.position}`}
+              aria-pressed={sel === q.number}
+              onClick={() => setSel(q.number)}
+              className={`${cls} border-0 font-semibold text-[11px] ${st === "blank" ? "!border !border-border" : ""} ${
+                sel === q.number ? "outline-2 outline-navy" : ""
+              }`}
+            >
+              {q.position}
+            </button>
+          ) : (
+            <span key={q.number} className={cls} aria-label={`Câu ${q.position}: ${STATUS_LABEL[st]}`}>
+              {q.position}
+            </span>
+          );
+        })}
+      </div>
+      {r.reveal === "pending" && (
+        <p className="m-0 text-[13px] text-warn-ink bg-warn-bg rounded-lg px-3 py-2">
+          Đáp án và lời giải mở sau {formatDayMonthTime(r.revealAt)}
+        </p>
+      )}
+      {r.reveal === "full" && cur && <Review key={cur.number} q={cur} full />}
+    </section>
+  );
+}
+
+function ResultBody({ r, backTo, teacher }: { r: ResultView; backTo: string; teacher: boolean }) {
+  const { attempt: a, summary: s } = r;
   const minutes = Math.max(1, Math.round(a.durationSeconds / 60));
   return (
     <div className="flex-1 flex flex-col bg-bg min-h-0">
@@ -204,46 +249,7 @@ function ResultBody({ r, backTo, teacher }: { r: ResultView; backTo: string; tea
           </section>
         )}
 
-        {r.reveal === "score_only" ? (
-          <section className="bg-white rounded-xl p-3.5 text-[13px] text-muted">Thầy chỉ cho xem điểm ở bài này</section>
-        ) : (
-          <section className="bg-white rounded-xl p-3.5 flex flex-col gap-2.5">
-            <div className="flex justify-between items-baseline">
-              <h2 className="m-0 text-sm text-navy">Xem lại từng câu</h2>
-              <span className="text-[11px] text-muted">■ đúng ■ sai □ trống</span>
-            </div>
-            <div aria-label="Lưới câu" className="grid grid-cols-10 gap-1 text-[11px] font-semibold text-center">
-              {questions.map((q) => {
-                const st = statusOf(q);
-                const cls = `rounded ${CELL[st]}`;
-                return r.reveal === "full" ? (
-                  <button
-                    key={q.number}
-                    type="button"
-                    aria-label={`Câu ${q.position}`}
-                    aria-pressed={sel === q.number}
-                    onClick={() => setSel(q.number)}
-                    className={`${cls} border-0 font-semibold text-[11px] ${st === "blank" ? "!border !border-border" : ""} ${
-                      sel === q.number ? "outline-2 outline-navy" : ""
-                    }`}
-                  >
-                    {q.position}
-                  </button>
-                ) : (
-                  <span key={q.number} className={cls} aria-label={`Câu ${q.position}: ${STATUS_LABEL[st]}`}>
-                    {q.position}
-                  </span>
-                );
-              })}
-            </div>
-            {r.reveal === "pending" && (
-              <p className="m-0 text-[13px] text-warn-ink bg-warn-bg rounded-lg px-3 py-2">
-                Đáp án và lời giải mở sau {formatDayMonthTime(r.revealAt)}
-              </p>
-            )}
-            {r.reveal === "full" && cur && <Review key={cur.number} q={cur} full />}
-          </section>
-        )}
+        <ReviewSection r={r} />
       </main>
     </div>
   );

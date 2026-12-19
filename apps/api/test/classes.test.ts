@@ -136,7 +136,7 @@ describe("self registration & approval", () => {
     const t = await h.login();
     const c = await j(await mk(t.cookie, "REG-3"));
     for (const p of ["0944000001", "0944000002", "0944000003"]) {
-      await h.req("POST", "/auth/register", { body: { classCode: "REG-3", name: p, phone: p, password: "matkhau123" } });
+      await h.req("POST", "/auth/register", { body: { classCode: "REG-3", name: p, phone: p, password: "matkhau123" }, headers: { "cf-connecting-ip": "10.0.0.3" } });
     }
     const r = await h.req("POST", `/classes/${c.id}/approve-all`, { cookie: t.cookie });
     expect(await j(r)).toEqual({ approved: 3 });

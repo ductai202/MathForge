@@ -21,6 +21,8 @@ function setup() {
     "GET /auth/me": { json: { user: teacher } },
     "GET /assignments": { json: [asg("a2", "Đề số 02"), asg("a1", "Đề số 01")] },
     "GET /assignments/a2/scores": { json: view },
+    "GET /assignments/a2/question-stats": { json: { assignment: asg("a2", "Đề số 02"), counted: 0, questions: [], mostMissed: [] } },
+    "GET /assignments/a1/question-stats": { json: { assignment: asg("a1", "Đề số 01"), counted: 0, questions: [], mostMissed: [] } },
     "GET /assignments/a1/scores": { json: { ...view, assignment: asg("a1", "Đề số 01") } },
   });
 }
@@ -33,7 +35,6 @@ describe("Teacher Scores", () => {
     expect(screen.getByText("2 / 3")).toBeInTheDocument();
     expect(screen.getAllByText("44").length).toBeGreaterThan(0);
     expect(screen.getByText("63 phút")).toBeInTheDocument();
-    expect(screen.queryByText("Xuất Excel")).toBeNull();
   });
 
   it("shows Chưa làm, auto-submitted marker and links rows to the attempt", async () => {

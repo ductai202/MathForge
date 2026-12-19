@@ -33,6 +33,18 @@ function setup() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Teacher ClassDetail", () => {
+  it("has an Xuất danh sách link to the roster export", async () => {
+    setup();
+    renderRoute("/teacher/classes/c1");
+    expect(await screen.findByRole("link", { name: "Xuất danh sách" })).toHaveAttribute("href", "/api/v1/classes/c1/export?format=xlsx");
+  });
+
+  it("links each student name to the student statistics page", async () => {
+    setup();
+    renderRoute("/teacher/classes/c1");
+    expect(await screen.findByRole("link", { name: "Nguyễn Minh Anh" })).toHaveAttribute("href", "/teacher/students/u-anh");
+  });
+
   it("shows the header, pending block and student table", async () => {
     setup();
     renderRoute("/teacher/classes/c1");
@@ -41,7 +53,7 @@ describe("Teacher ClassDetail", () => {
     expect(screen.getByText(/3 học sinh · tự đăng ký: bật/)).toBeInTheDocument();
     expect(screen.getByText("2 học sinh xin vào lớp")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Duyệt tất cả 2 ›" })).toBeInTheDocument();
-    expect(screen.queryByText("Nhập danh sách từ Excel")).toBeNull();
+    expect(screen.getByRole("button", { name: "Nhập danh sách từ Excel" })).toBeInTheDocument();
     const table = screen.getByRole("table");
     for (const h of ["Học sinh", "Đăng nhập", "Bài đã nộp", "Điểm TB", "Hoạt động", "Thao tác"]) {
       expect(within(table).getByRole("columnheader", { name: h })).toBeInTheDocument();

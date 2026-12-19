@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
-import { api, ApiError, errorMessage } from "../../lib/api";
+import { api, ApiError, errorMessage, tooManyMessage } from "../../lib/api";
 import { BackLink, FIELD, MobileFrame, PRIMARY } from "../../components/student/Frame";
 
 type ClassInfo = { name: string; teacherName: string };
@@ -45,7 +45,10 @@ export default function Register() {
           password,
         },
       }),
-    onSuccess: () => navigate("/pending", { replace: true, state: { className: lookup.state === "ok" ? lookup.info.name : undefined } }),
+    onSuccess: (r) =>
+      r.status === "active"
+        ? navigate("/login", { replace: true, state: { notice: "Đã vào lớp. Đăng nhập để bắt đầu." } })
+        : navigate("/pending", { replace: true, state: { className: lookup.state === "ok" ? lookup.info.name : undefined } }),
   });
 
   const submit = (e: FormEvent) => {
@@ -60,7 +63,9 @@ export default function Register() {
   const e = register.error;
   const apiErr = !e
     ? null
-    : e instanceof ApiError && e.code === "phone_exists"
+    : tooManyMessage(e)
+      ? tooManyMessage(e)
+      : e instanceof ApiError && e.code === "phone_exists"
       ? "Số điện thoại đã có tài khoản. Hãy đăng nhập rồi tham gia lớp bằng mã trong mục Tài khoản."
       : e instanceof ApiError && e.code === "class_not_found"
         ? "Không tìm thấy lớp với mã này"

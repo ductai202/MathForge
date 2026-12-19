@@ -1,6 +1,7 @@
 import { Link, useLocation } from "react-router";
 import { MobileFrame, PRIMARY, SECONDARY } from "../../components/student/Frame";
 import { useZaloUrl } from "../../lib/auth";
+import { classLabel } from "../../lib/format";
 
 export default function Pending() {
   const state = useLocation().state as { className?: string } | null;
@@ -19,7 +20,7 @@ export default function Pending() {
         <span className="text-[15px] text-ink-2 leading-[1.55]">
           {className ? (
             <>
-              Thầy Long sẽ duyệt bạn vào lớp <b>{className}</b>.
+              Thầy Long sẽ duyệt bạn vào {classLabel(className) === className ? "" : "lớp "}<b>{className}</b>.
             </>
           ) : (
             <>Thầy Long sẽ duyệt bạn vào lớp.</>

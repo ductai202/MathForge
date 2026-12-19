@@ -23,12 +23,13 @@ export type ResultView = { attempt: { id: string; mode: AssignmentMode; startedA
   reveal: "full" | "pending" | "score_only"; revealAt: string | null; questions: ResultQuestion[] };
 export type StudentAssignment = { id: string; examTitle: string; mode: AssignmentMode; className: string | null;
   questionCount: number; durationMinutes: number | null; opensAt: string; dueAt: string | null; maxAttempts: number | null;
-  attemptsUsed: number; tags: string[]; state: "not_started" | "in_progress" | "done" | "closed";
+  attemptsUsed: number; tags: string[]; topics: string[]; state: "not_started" | "in_progress" | "done" | "closed";
   current: { attemptId: string; answered: number; deadlineAt: string | null } | null;
   best: { attemptId: string; score: number; maxScore: number; submittedAt: string; durationMinutes: number } | null };
 export type StudentAssignmentDetail = StudentAssignment & { description: string | null; reveal: Reveal;
-  shuffleQuestions: boolean; shuffleChoices: boolean; topics: string[] };
-export type HistoryItem = { attemptId: string; examTitle: string; mode: AssignmentMode; score: number; maxScore: number; submittedAt: string };
+  shuffleQuestions: boolean; shuffleChoices: boolean };
+export type HistoryItem = { attemptId: string; examTitle: string; mode: AssignmentMode; score: number; maxScore: number; submittedAt: string;
+  durationMinutes: number; scale: number | null };
 export type ClassSummary = { id: string; name: string; code: string; selfRegister: boolean; archivedAt: string | null;
   studentCount: number; pendingCount: number; openAssignments: number; avg10: number | null };
 export type ClassMember = { userId: string; name: string; username: string; phone: string | null; school: string | null;
@@ -44,4 +45,72 @@ export type ScoresView = { assignment: AssignmentSummary; stats: { submitted: nu
 export type TeacherOverview = { students: number; openClasses: number; submissions7d: number; submissionsPrev7d: number;
   topClass: { name: string; avg10: number } | null;
   todos: { pendingMembers: number; pendingClassId: string | null; flaggedExams: number; flaggedQuestions: number; resetRequests: number };
-  openAssignments: AssignmentSummary[] };
+  openAssignments: AssignmentSummary[];
+  guests: { new7d: number; uncontacted: number }; openGuestLinks: GuestLinkSummary[] };
+
+export type GuestLinkKind = "invite" | "public";
+export type GuestLinkStatus = "open" | "used" | "expired" | "locked";
+export type GuestStatus = "new" | "wants_callback" | "called_enrolled" | "called_pending";
+export type GuestLevel = "Giỏi" | "Khá" | "Trung bình" | "Cần cố gắng";
+export type GuestCta = { title: string; body: string; zaloUrl: string | null; facebookUrl: string | null };
+export type GuestLinkSummary = { id: string; name: string; code: string; kind: GuestLinkKind; examId: string; examTitle: string;
+  showAnswers: boolean; expiresAt: string; status: GuestLinkStatus; openCount: number; attemptCount: number;
+  callbackCount: number; createdAt: string };
+export type GuestLinkCreate = { examId: string; name: string; kind: GuestLinkKind; expiresAt: string; showAnswers: boolean };
+export type GuestMine =
+  | { state: "in_progress"; attemptId: string; deadlineAt: string }
+  | { state: "submitted"; attemptId: string; maskedPhone: string; submittedAt: string };
+export type GuestLinkState = {
+  link: { code: string; kind: GuestLinkKind; status: GuestLinkStatus; examTitle: string; questionCount: number;
+    durationMinutes: number; teacherName: string; logoUrl: string | null; consentText: string; cta: GuestCta };
+  mine: GuestMine | null };
+export type GuestStartBody = { name: string; phone: string; grade?: string; school?: string; src?: string };
+export type GuestStartResult = { attemptId: string; resumed: boolean };
+/** Thân 409 của `POST /public/k/:code/start`. Không kèm giờ nộp: SĐT lạ không đọc được thời điểm người khác nộp bài. */
+export type GuestAlreadySubmitted = { error: "already_submitted"; maskedPhone: string; submittedAt?: undefined };
+export type GuestTagVerdict = { tag: string; verdict: "good" | "improve"; correct: number; total: number };
+export type GuestResultView = { result: ResultView; guestName: string; level: GuestLevel; strengths: GuestTagVerdict[];
+  showAnswers: boolean; cta: GuestCta; teacherName: string; callbackRequested: boolean };
+export type GuestRow = { id: string; name: string; phone: string; school: string | null; grade: string | null;
+  linkId: string; linkName: string; src: string | null; attemptId: string | null; score: number | null;
+  maxScore: number | null; startedAt: string; submittedAt: string | null; status: GuestStatus; callbackRequestedAt: string | null };
+export type GuestListView = { total: number; counts: { all: number; wants_callback: number; new: number };
+  page: number; pageSize: number; rows: GuestRow[] };
+export type TeacherDefaults = { shuffle: boolean; revealAfterDue: boolean; autoApprove: boolean };
+export type TeacherSettings = { displayName: string; username: string; logoUrl: string | null; cta: GuestCta; defaults: TeacherDefaults };
+export type TeacherSettingsInput = { displayName: string; logoAssetId?: string | null; cta: GuestCta; defaults: TeacherDefaults };
+
+export type QuestionType = "mcq" | "true_false" | "short_answer";
+export type CommonWrong = { kind: "choice"; letter: Letter; count: number; majority: boolean }
+  | { kind: "statement"; index: number; count: number } | { kind: "text"; text: string; count: number };
+export type QuestionStat = { number: number; type: QuestionType; tags: string[]; level: string | null;
+  counted: number; correct: number; blank: number; pctCorrect: number | null;
+  choices?: Record<Letter, number>; statementsWrong?: [number, number, number, number];
+  topWrongTexts?: { text: string; count: number }[]; commonWrong: CommonWrong | null };
+export type QuestionStatsView = { assignment: AssignmentSummary; counted: number; questions: QuestionStat[]; mostMissed: number[] };
+export type TopicStat = { key: string; tag: string; correct: number; total: number; pct: number };
+export type StudentStats = { avg10: number | null; doneCount: number; delta30d: number | null;
+  recentTests: { attemptId: string; examTitle: string; score10: number; submittedAt: string }[];
+  topics: TopicStat[]; weakTopics: TopicStat[]; flaggedCount: number };
+export type TeacherStudentStats = StudentStats & { student: { id: string; name: string; username: string;
+  phone: string | null; classNames: string[] }; history: HistoryItem[] };
+export type DocKind = "pdf" | "video";
+export type DocVisibility = "class" | "students" | "public";
+export type TeacherDocument = { id: string; title: string; category: string; kind: DocKind; bytes: number | null;
+  pageCount: number | null; videoUrl: string | null; videoMinutes: number | null; visibility: DocVisibility;
+  classId: string | null; className: string | null; downloads: number; createdAt: string; updatedAt: string };
+export type TeacherDocumentList = { items: TeacherDocument[]; usedBytes: number; quotaBytes: number };
+export type StudentDocument = { id: string; title: string; category: string; kind: DocKind; bytes: number | null;
+  pageCount: number | null; videoUrl: string | null; videoMinutes: number | null; audience: string;
+  fileUrl: string | null; createdAt: string };
+export type BankQuestion = { id: string; examId: string; examTitle: string; number: number; type: QuestionType;
+  tags: string[]; level: string | null; content: Block[]; groupRange: [number, number] | null; flagged: boolean;
+  counted: number; pctCorrect: number | null };
+export type BankPage = { total: number; items: BankQuestion[]; nextOffset: number | null };
+export type BankFacets = { totalQuestions: number; totalExams: number;
+  tags: { key: string; label: string; count: number; variants: string[] }[]; levels: { level: string; count: number }[] };
+export type BankQuestionDetail = { examId: string; examTitle: string; question: QuestionInput; group: Block[] | null };
+export type RosterRow = { name: string; phone?: string; school?: string; grade?: string };
+export type RosterCheck = { index: number; status: "ok" | "error" | "already_member"; phone: string | null;
+  error?: "missing_name" | "name_too_long" | "invalid_phone" | "duplicate_in_file" | "phone_exists";
+  dupOf?: number; username?: string };

@@ -1,17 +1,17 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router";
-import type { QuestionInput } from "@ttc/core";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import type { Block, QuestionInput, QuestionStat, QuestionStatsView } from "@ttc/core";
 import { QuestionView, isFlagged } from "../../components/QuestionView";
 import { RichContent } from "../../components/RichContent";
+import { AnswerFields, CHOICES, STATEMENTS, answerDraft, answerPatch } from "../../components/teacher/AnswerFields";
+import { QuestionEditor } from "../../components/teacher/QuestionEditor";
 import { api, ApiError, errorMessage } from "../../lib/api";
+import { questionSaveError } from "../../lib/question-errors";
 import { teacherError } from "../../lib/teacher-errors";
 import { FLAG_TAG, formatDateTime, SOURCE_LABEL } from "../../lib/format";
 import type { ExamDetail } from "../../lib/types";
 import { StatusChip } from "./Exams";
-
-const CHOICES = ["A", "B", "C", "D"] as const;
-const STATEMENTS = ["a", "b", "c", "d"] as const;
 
 const isAssigned = (e: unknown) => e instanceof ApiError && e.status === 409 && e.code === "exam_assigned";
 
@@ -30,21 +30,12 @@ function QuickEdit({
   saving: boolean;
   error: string | null;
 }) {
-  const [mcq, setMcq] = useState<string>(q.type === "mcq" ? q.answer : "A");
-  const [tf, setTf] = useState<boolean[]>(q.type === "true_false" ? q.answer : [false, false, false, false]);
-  const [text, setText] = useState(q.type === "short_answer" ? q.answer : "");
-  const [accept, setAccept] = useState(q.type === "short_answer" ? (q.accept ?? []).join("; ") : "");
+  const [draft, setDraft] = useState(() => answerDraft(q));
   const id = `q${q.number}`;
-  const emptyShort = q.type === "short_answer" && text.trim() === "";
+  const emptyShort = q.type === "short_answer" && draft.text.trim() === "";
 
   const submit = () => {
-    const patch: Patch = {};
-    if (q.type === "mcq") patch.answer = mcq;
-    if (q.type === "true_false") patch.answer = tf;
-    if (q.type === "short_answer") {
-      patch.answer = text.trim();
-      patch.accept = accept.split(";").map((s) => s.trim()).filter(Boolean);
-    }
+    const patch: Patch = answerPatch(q.type, draft);
     if (flagged) patch.tags = (q.tags ?? []).filter((t) => t !== FLAG_TAG);
     onSave(patch);
   };
@@ -58,69 +49,7 @@ function QuickEdit({
       }}
       className="flex items-end gap-2.5 flex-wrap bg-bg rounded-[10px] p-3"
     >
-      {q.type === "mcq" && (
-        <fieldset className="border-none p-0 m-0 flex flex-col gap-1">
-          <legend className="text-xs font-semibold p-0 mb-1">Đáp án</legend>
-          <div className="flex gap-2">
-            {CHOICES.map((c) => (
-              <label
-                key={c}
-                className={`min-w-11 min-h-11 flex items-center justify-center rounded-lg border text-sm font-semibold cursor-pointer ${
-                  mcq === c ? "border-2 border-blue bg-white text-navy" : "border-border bg-white"
-                }`}
-              >
-                <input type="radio" name={`${id}-mcq`} value={c} checked={mcq === c} onChange={() => setMcq(c)} className="sr-only" />
-                {c}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      )}
-      {q.type === "true_false" && (
-        <fieldset className="border-none p-0 m-0 flex flex-col gap-1">
-          <legend className="text-xs font-semibold p-0 mb-1">Đáp án từng ý (chọn = Đúng)</legend>
-          <div className="flex gap-2 flex-wrap">
-            {STATEMENTS.map((s, i) => (
-              <label
-                key={s}
-                className={`min-h-11 px-3 flex items-center gap-2 rounded-lg border text-sm cursor-pointer ${
-                  tf[i] ? "border-2 border-ok bg-ok-soft" : "border-border bg-white"
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={tf[i]}
-                  onChange={(e) => setTf((cur) => cur.map((v, k) => (k === i ? e.target.checked : v)))}
-                  className="w-[18px] h-[18px]"
-                />
-                {`Ý ${s} đúng`}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      )}
-      {q.type === "short_answer" && (
-        <>
-          <div className="flex flex-col gap-1">
-            <label htmlFor={`${id}-ans`} className="text-xs font-semibold">Đáp án</label>
-            <input
-              id={`${id}-ans`}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              className="h-11 w-[160px] border-2 border-blue rounded-lg px-2.5 text-sm box-border"
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor={`${id}-acc`} className="text-xs font-semibold">Chấp nhận thêm (cách nhau bằng dấu ;)</label>
-            <input
-              id={`${id}-acc`}
-              value={accept}
-              onChange={(e) => setAccept(e.target.value)}
-              className="h-11 w-[200px] border border-border rounded-lg px-2.5 text-sm box-border"
-            />
-          </div>
-        </>
-      )}
+      <AnswerFields id={id} type={q.type} value={draft} onChange={setDraft} />
       <button
         type="submit"
         disabled={saving || emptyShort}
@@ -137,10 +66,68 @@ function QuickEdit({
   );
 }
 
-function EditableQuestion({ examId, q }: { examId: string; q: QuestionInput }) {
+/** Dòng thống kê dưới mỗi câu khi mở xem trước từ bảng điểm (`?assignment=`). */
+function QuestionStatLine({ q, stat }: { q: QuestionInput; stat: QuestionStat }) {
+  const head =
+    stat.pctCorrect == null ? "Chưa có bài nộp" : `${stat.pctCorrect}% đúng · bỏ trống ${stat.blank}`;
+  const wrongTexts = stat.topWrongTexts ?? [];
+  const max = Math.max(1, ...CHOICES.map((l) => stat.choices?.[l] ?? 0));
+  return (
+    <div data-testid={`qstat-${q.number}`} className="bg-bg rounded-[10px] px-3 py-2.5 text-[13px] text-muted flex flex-col gap-1.5">
+      <span>
+        {head}
+        {stat.counted > 0 && stat.type === "mcq" && stat.choices && (
+          <>
+            {" · "}
+            {CHOICES.map((l, i) => (
+              <span key={l}>
+                {i > 0 && " · "}
+                {q.type === "mcq" && q.answer === l ? <b className="text-ink">{`${l} ${stat.choices![l] ?? 0}`}</b> : `${l} ${stat.choices![l] ?? 0}`}
+              </span>
+            ))}
+          </>
+        )}
+        {stat.counted > 0 && stat.type === "true_false" && stat.statementsWrong && (
+          <>{` · Sai theo ý: ${stat.statementsWrong.map((n, i) => `${STATEMENTS[i]} ${n}`).join(" · ")}`}</>
+        )}
+        {stat.counted > 0 && stat.type === "short_answer" && wrongTexts.length > 0 && (
+          <>{` · Hay ghi sai: ${wrongTexts.map((w) => `${w.text} (${w.count})`).join(", ")}`}</>
+        )}
+      </span>
+      {stat.counted > 0 && stat.type === "mcq" && stat.choices && (
+        <div aria-hidden="true" className="flex gap-1 items-end h-6">
+          {CHOICES.map((l) => {
+            const n = stat.choices![l] ?? 0;
+            const right = q.type === "mcq" && q.answer === l;
+            return (
+              <div key={l} className="flex-1 flex flex-col justify-end h-full bg-[#EEF3F6] rounded-sm overflow-hidden">
+                <div className={right ? "bg-ok" : "bg-[#C0392B]/60"} style={{ height: `${(n / max) * 100}%` }} />
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EditableQuestion({
+  examId,
+  q,
+  stat,
+  group,
+  published,
+}: {
+  examId: string;
+  q: QuestionInput;
+  stat?: QuestionStat;
+  group?: Block[];
+  published: boolean;
+}) {
   const qc = useQueryClient();
   const flagged = isFlagged(q);
   const [open, setOpen] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
   const save = useMutation({
     mutationFn: (p: Patch) => api<unknown>(`/exams/${examId}/questions/${q.number}`, { method: "PATCH", json: p }),
     onSuccess: async () => {
@@ -150,32 +137,51 @@ function EditableQuestion({ examId, q }: { examId: string; q: QuestionInput }) {
   });
   const editing = flagged || open;
   return (
-    <QuestionView
-      q={q}
-      showAnswer
-      footer={
-        editing ? (
-          <QuickEdit
-            q={q}
-            flagged={flagged}
-            saving={save.isPending}
-            error={save.isError ? `Không lưu được. ${errorMessage(save.error)}` : null}
-            onSave={(p) => save.mutate(p)}
-          />
-        ) : (
-          <div>
-            <button
-              type="button"
-              onClick={() => setOpen(true)}
-              className="min-h-11 px-3 rounded-lg border border-border bg-white text-[13px] font-semibold text-navy"
-              aria-label={`Sửa đáp án câu ${q.number}`}
-            >
-              Sửa đáp án
-            </button>
-          </div>
-        )
-      }
-    />
+    <>
+      <QuestionView
+        q={q}
+        showAnswer
+        footer={
+          <>
+            {stat && <QuestionStatLine q={q} stat={stat} />}
+            {editing && (
+              // key: đáp án đổi từ hộp "Sửa câu" thì form nhanh nạp lại, không giữ giá trị cũ.
+              <QuickEdit
+                key={JSON.stringify(answerDraft(q))}
+                q={q}
+                flagged={flagged}
+                saving={save.isPending}
+                error={save.isError ? `Không lưu được. ${questionSaveError(save.error)}` : null}
+                onSave={(p) => save.mutate(p)}
+              />
+            )}
+            <div className="flex gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setEditorOpen(true)}
+                className="min-h-11 px-3 rounded-lg border border-border bg-white text-[13px] font-semibold text-navy"
+                aria-label={`Sửa câu ${q.number}`}
+              >
+                Sửa câu
+              </button>
+              {!editing && (
+                <button
+                  type="button"
+                  onClick={() => setOpen(true)}
+                  className="min-h-11 px-3 rounded-lg border border-border bg-white text-[13px] font-semibold text-navy"
+                  aria-label={`Sửa đáp án câu ${q.number}`}
+                >
+                  Sửa đáp án
+                </button>
+              )}
+            </div>
+          </>
+        }
+      />
+      {editorOpen && (
+        <QuestionEditor examId={examId} q={q} group={group} published={published} onClose={() => setEditorOpen(false)} />
+      )}
+    </>
   );
 }
 
@@ -190,6 +196,16 @@ export default function ExamPreview() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [duration, setDuration] = useState<string | null>(null);
+
+  const [params] = useSearchParams();
+  const assignmentId = params.get("assignment") ?? "";
+  const qstats = useQuery({
+    queryKey: ["question-stats", assignmentId],
+    enabled: !!assignmentId,
+    retry: false,
+    queryFn: () => api<QuestionStatsView>(`/assignments/${assignmentId}/question-stats`),
+  });
+  const statBy = useMemo(() => new Map((qstats.data?.questions ?? []).map((s) => [s.number, s])), [qstats.data]);
 
   const detail = useQuery({ queryKey: ["exam", id], queryFn: () => api<ExamDetail>(`/exams/${id}`) });
 
@@ -354,6 +370,12 @@ export default function ExamPreview() {
         </div>
       </div>
 
+      {assignmentId && qstats.data && (
+        <div role="status" className="bg-white border-l-4 border-blue rounded-[10px] px-4 py-2.5 text-sm text-navy font-semibold">
+          {`Thống kê theo bài giao · ${qstats.data.assignment.targetsLabel} · ${qstats.data.counted} bài`}
+        </div>
+      )}
+
       {actionError && (
         <div role="alert" className="bg-bad-bg text-bad rounded-lg px-3 py-2.5 text-[13px]">
           {actionError}
@@ -411,7 +433,13 @@ export default function ExamPreview() {
                     <RichContent blocks={groups.get(g!) ?? []} />
                   </section>
                 )}
-                <EditableQuestion examId={id} q={q} />
+                <EditableQuestion
+                  examId={id}
+                  q={q}
+                  stat={statBy.get(q.number)}
+                  group={g ? groups.get(g) : undefined}
+                  published={status === "published"}
+                />
               </div>
             );
           })}

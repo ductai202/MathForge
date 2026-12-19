@@ -67,6 +67,7 @@ export async function memberStats(db: Db, classId: string, userIds: string[]): P
     .innerJoin(attempts, eq(attempts.assignmentId, assignmentTargets.assignmentId))
     .where(and(eq(assignmentTargets.classId, classId), inArray(attempts.studentId, userIds), submittedScored))
     .groupBy(attempts.studentId);
-  for (const r of rows) out.set(r.userId, { submittedCount: r.n, avg10: round1(r.avg) });
+  // `inArray(attempts.studentId, userIds)` loại attempt của khách, nhưng kiểu cột vẫn là `string | null`.
+  for (const r of rows) if (r.userId != null) out.set(r.userId, { submittedCount: r.n, avg10: round1(r.avg) });
   return out;
 }

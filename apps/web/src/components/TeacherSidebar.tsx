@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 
-export type SidebarKey = "tongquan" | "de" | "nhap" | "lop" | "giao" | "diem" | "api" | "";
+export type SidebarKey = "tongquan" | "de" | "nhap" | "huongdan" | "nganhang" | "tailieu" | "lop" | "giao" | "diem" | "api" | "link" | "khach" | "caidat" | "";
 
 const GROUPS: { label: string; items: { key: SidebarKey; label: string; to: string }[] }[] = [
   { label: "CHUNG", items: [{ key: "tongquan", label: "Tổng quan", to: "/teacher" }] },
@@ -9,6 +9,9 @@ const GROUPS: { label: string; items: { key: SidebarKey; label: string; to: stri
     items: [
       { key: "de", label: "Đề thi", to: "/teacher/exams" },
       { key: "nhap", label: "Nhập đề", to: "/teacher/import" },
+      { key: "huongdan", label: "Hướng dẫn nhập đề", to: "/teacher/huong-dan" },
+      { key: "nganhang", label: "Ngân hàng câu hỏi", to: "/teacher/bank" },
+      { key: "tailieu", label: "Tài liệu", to: "/teacher/docs" },
     ],
   },
   {
@@ -19,19 +22,34 @@ const GROUPS: { label: string; items: { key: SidebarKey; label: string; to: stri
       { key: "diem", label: "Bảng điểm", to: "/teacher/scores" },
     ],
   },
-  { label: "HỆ THỐNG", items: [{ key: "api", label: "Khoá API", to: "/teacher/api-keys" }] },
+  {
+    label: "KHÁCH",
+    items: [
+      { key: "link", label: "Link khách", to: "/teacher/guest-links" },
+      { key: "khach", label: "Danh sách khách", to: "/teacher/guests" },
+    ],
+  },
+  {
+    label: "HỆ THỐNG",
+    items: [
+      { key: "api", label: "Khoá API", to: "/teacher/api-keys" },
+      { key: "caidat", label: "Cài đặt", to: "/teacher/settings" },
+    ],
+  },
 ];
 
 const ITEM = "block no-underline rounded-lg px-3 py-[9px] text-sm min-h-11 box-border flex items-center";
 
-/** Menu trái của giáo viên (GvSidebar.dc.html). Chỉ hiện các mục của P1-P2; mục của P3 và P4 ẩn tới giai đoạn của chúng. */
+/** Menu trái của giáo viên (GvSidebar.dc.html). */
 export function TeacherSidebar({
   active,
   userName,
+  logoUrl,
   onLogout,
 }: {
   active: SidebarKey;
   userName?: string;
+  logoUrl?: string | null;
   onLogout: () => void;
 }) {
   return (
@@ -40,7 +58,7 @@ export function TeacherSidebar({
       className="w-full min-h-[600px] box-border bg-navy text-white px-3.5 py-5 flex flex-col gap-0.5"
     >
       <Link to="/teacher" className="flex items-center gap-2.5 px-2 pb-[18px] no-underline text-white hover:text-white">
-        <img src="/logo-ttc.png" alt="" className="w-9 h-9 object-contain bg-white rounded-lg" />
+        <img src={logoUrl || "/logo-ttc.png"} alt="" className="w-9 h-9 object-contain bg-white rounded-lg" />
         <span className="flex flex-col">
           <span className="text-sm font-bold">Toán Thực Chiến</span>
           <span className="text-[11px] text-side-sub">{userName ? `${userName} · Giáo viên` : "Giáo viên"}</span>

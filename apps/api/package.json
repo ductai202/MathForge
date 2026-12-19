@@ -8,6 +8,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "dev": "tsx scripts/dev-server.ts",
     "create-teacher": "tsx scripts/create-teacher.ts",
+    "ensure-teacher": "tsx scripts/ensure-teacher.ts",
+    "backfill:search": "tsx scripts/backfill-search.ts",
     "db:generate": "drizzle-kit generate",
     "dev:worker": "wrangler dev"
   },
@@ -20,10 +22,11 @@
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250101.0",
     "@electric-sql/pglite": "^0.3.0",
+    "@types/ws": "^8.5.0",
     "drizzle-kit": "^0.31.0",
+    "fflate": "^0.8.4",
     "tsx": "^4.19.0",
     "wrangler": "^4.0.0",
-    "ws": "^8.18.0",
-    "@types/ws": "^8.5.0"
+    "ws": "^8.18.0"
   }
 }

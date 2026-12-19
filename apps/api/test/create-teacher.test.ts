@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { verifyPassword } from "../src/auth/password";
-import { upsertTeacher } from "../src/auth/teacher";
+import { ensureTeacher, upsertTeacher } from "../src/auth/teacher";
 import type { Db } from "../src/db/client";
 import { users } from "../src/db/schema";
 import { createTestDb, seedUser } from "./helpers";
@@ -39,5 +39,24 @@ describe("upsertTeacher (create-teacher script logic)", () => {
     await expect(upsertTeacher(db, { username: s.username, displayName: "x", password: "longenough1" })).rejects.toThrow(/not a teacher/);
     await expect(upsertTeacher(db, { username: "short", displayName: "x", password: "1234" })).rejects.toThrow(/password/);
     await expect(upsertTeacher(db, { username: "  ", displayName: "x", password: "longenough1" })).rejects.toThrow(/username/);
+  });
+});
+
+describe("ensureTeacher (bước deploy tạo tài khoản đầu tiên)", () => {
+  const input = { username: "thaylong", displayName: "Thầy Long", password: "mat-khau-dau-tien" };
+
+  it("creates the teacher once and never overwrites an existing teacher's password", async () => {
+    const fresh = await createTestDb();
+    expect(await ensureTeacher(fresh, input)).toBe("created");
+    expect(await ensureTeacher(fresh, { ...input, password: "mat-khau-khac-99" })).toBe("exists");
+    expect(await ensureTeacher(fresh, { ...input, username: "nguoi-khac", password: undefined })).toBe("exists");
+    const rows = await fresh.select().from(users);
+    expect(rows).toHaveLength(1);
+    expect(await verifyPassword("mat-khau-dau-tien", rows[0]!.passwordHash)).toBe(true);
+  });
+
+  it("fails loudly when there is no teacher and no password", async () => {
+    const fresh = await createTestDb();
+    await expect(ensureTeacher(fresh, { ...input, password: undefined })).rejects.toThrow(/TEACHER_PASSWORD/);
   });
 });

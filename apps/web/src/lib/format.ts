@@ -1,3 +1,5 @@
+import type { CommonWrong } from "@ttc/core";
+
 const TZ = "Asia/Ho_Chi_Minh";
 
 /** 16/12/2026 */
@@ -60,8 +62,60 @@ export function formatLongDate(d: Date = new Date()): string {
   return `${wd.charAt(0).toUpperCase()}${wd.slice(1)}, ${formatDate(d.toISOString())}`;
 }
 
+/** 21:05, 14/12 (giờ Việt Nam) */
+export function formatHmDayMonth(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "—" : `${hm(d)}, ${dm(d)}`;
+}
+
 /** 20/12 22:00 */
 export function formatDayMonthHm(iso: string | null | undefined): string {
   const d = iso ? new Date(iso) : null;
   return d && !Number.isNaN(d.getTime()) ? `${dm(d)} ${hm(d)}` : "—";
 }
+
+/** Chỉ cho http(s) làm href (phòng thủ nhiều lớp; máy chủ đã kiểm). Khác thì null. */
+export function safeHttpUrl(u: string | null | undefined): string | null {
+  return u && /^https?:\/\/\S+$/i.test(u) ? u : null;
+}
+
+/** 1_258_291 -> "1,2 MB"; 327_155_712 -> "312 MB"; 10 GiB -> "10 GB". */
+export function formatBytes(n: number): string {
+  if (!Number.isFinite(n) || n < 1024) return `${Math.max(0, Math.round(n || 0))} B`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let v = n / 1024;
+  let i = 0;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  return `${v.toLocaleString("vi-VN", { maximumFractionDigits: v >= 100 ? 0 : 1 })} ${units[i]}`;
+}
+
+/** Làm tròn 1 chữ số thập phân. */
+export function round1(n: number): number {
+  return Math.round(n * 10) / 10;
+}
+
+/** Chênh lệch có dấu: 0.8 -> "+0,8", -0.3 -> "−0,3" (U+2212), 0 -> "0", null/không hữu hạn -> "—". */
+export function formatSigned(n: number | null | undefined): string {
+  if (n == null || !Number.isFinite(n)) return "—";
+  const r = round1(n);
+  if (r === 0) return "0";
+  const body = Math.abs(r).toLocaleString("vi-VN", { maximumFractionDigits: 1 });
+  return `${r > 0 ? "+" : "−"}${body}`;
+}
+
+/** Điểm một dòng lịch sử: có `scale` thì quy về thang đó ("7,2"), không thì "38/50". */
+export function formatHistoryScore(score: number, maxScore: number, scale: number | null): string {
+  if (scale != null && maxScore > 0) return formatScore(round1((score / maxScore) * scale));
+  return `${formatScore(score)}/${formatScore(maxScore)}`;
+}
+
+/** Câu chữ "sai nhiều" của thống kê từng câu (CommonWrong). Chữ cái của ý là "abcd"[index]. */
+export function commonWrongText(c: CommonWrong): string {
+  if (c.kind === "choice") return `${c.majority ? "đa số chọn" : "nhiều em chọn"} ${c.letter}`;
+  if (c.kind === "statement") return `ý ${"abcd"[c.index] ?? c.index + 1} sai nhiều`;
+  return `nhiều em ghi ${c.text}`;
+}
+export { classLabel } from "@ttc/core";

@@ -27,3 +27,18 @@ export async function upsertTeacher(
     .returning({ id: users.id });
   return { id: row!.id, created: true };
 }
+
+/**
+ * Dùng khi deploy: chỉ tạo tài khoản giáo viên đầu tiên. Đã có giáo viên bất kỳ thì không đụng tới
+ * (không bao giờ ghi đè mật khẩu thầy đã đổi).
+ */
+export async function ensureTeacher(
+  db: Db,
+  input: { username: string; displayName: string; password: string | undefined },
+): Promise<"created" | "exists"> {
+  const [teacher] = await db.select({ id: users.id }).from(users).where(eq(users.role, "teacher")).limit(1);
+  if (teacher) return "exists";
+  if (!input.password) throw new Error("Chưa có giáo viên nào: hãy đặt GitHub secret TEACHER_PASSWORD (ít nhất 8 ký tự)");
+  await upsertTeacher(db, { ...input, password: input.password });
+  return "created";
+}

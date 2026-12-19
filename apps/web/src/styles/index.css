@@ -16,3 +16,21 @@
   button:disabled { cursor: not-allowed; opacity: 0.6; }
   :focus-visible { outline: 2px solid var(--color-blue); outline-offset: 2px; }
 }
+
+/* Trang Hướng dẫn nhập đề: nội dung sinh từ markdown. */
+@layer components {
+  .huong-dan { font-size: 15px; line-height: 1.65; overflow-wrap: break-word; }
+  .huong-dan h2 { margin: 20px 0 0; font-size: 20px; color: var(--color-navy); border-top: 1px solid var(--color-line-soft); padding-top: 18px; }
+  .huong-dan h2:first-child { margin-top: 0; border-top: none; padding-top: 0; }
+  .huong-dan h3 { margin: 10px 0 0; font-size: 16px; color: var(--color-navy-2); }
+  .huong-dan p, .huong-dan ul, .huong-dan ol { margin: 0; }
+  .huong-dan ul, .huong-dan ol { padding-left: 22px; }
+  .huong-dan ul { list-style: disc; }
+  .huong-dan ol { list-style: decimal; }
+  .huong-dan a { text-decoration: underline; }
+  .huong-dan :not(pre) > code { font-family: var(--font-mono); font-size: 0.9em; background: var(--color-chip); border-radius: 4px; padding: 1px 5px; }
+  .huong-dan .bang { overflow-x: auto; }
+  .huong-dan table { width: 100%; min-width: 420px; border-collapse: collapse; font-size: 14px; }
+  .huong-dan th, .huong-dan td { border: 1px solid var(--color-line); padding: 8px 10px; text-align: left; vertical-align: top; }
+  .huong-dan th { background: var(--color-tab); }
+}

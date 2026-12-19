@@ -224,6 +224,31 @@ describe("regrade on answer edit", () => {
   });
 });
 
+describe("content edit on an exam with attempts", () => {
+  it("keeps scores, shows the new text to students with finished and running attempts", async () => {
+    const sB = await student();
+    const sC = await student();
+    const cls = await seedClass(h.db, T.id, { code: `CE-${++n}`, members: [sB, sC].map((s) => ({ userId: s.id, status: "active" as const })) });
+    const examId = await publish();
+    const aid = await assign(examId, [cls.id]);
+    const done = await take(aid, sB, { 1: { choice: "B" } });
+    const { attemptId: running } = await j(await h.req("POST", `/me/assignments/${aid}/attempts`, { cookie: sC.cookie }));
+
+    const content = [{ type: "text", text: "Đề bài đã sửa lỗi chính tả" }];
+    const solution = [{ type: "text", text: "Lời giải mới" }];
+    const r = await h.req("PATCH", `/exams/${examId}/questions/1`, { cookie: T.cookie, body: { content, solution } });
+    expect(r.status).toBe(200);
+    expect((await j(r)).regraded).toBe(0);
+
+    const res = await j(await h.req("GET", `/attempts/${done}/result`, { cookie: sB.cookie }));
+    expect(res.attempt.score).toBe(1);
+    expect(res.questions.find((q: any) => q.number === 1)).toMatchObject({ content, solution, correct: true, points: 1 });
+    const view = await j(await h.req("GET", `/attempts/${running}`, { cookie: sC.cookie }));
+    expect(view.items.find((i: any) => i.number === 1).content).toEqual(content);
+    expect(JSON.stringify(view)).not.toContain("Lời giải mới");
+  });
+});
+
 describe("assignment lists finalize expired attempts first", () => {
   it("GET /assignments and /classes/:id/assignments count an expired in-progress attempt as submitted", async () => {
     const s = await student();

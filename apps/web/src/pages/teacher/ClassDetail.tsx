@@ -2,7 +2,9 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import type { AssignmentSummary, ClassDetail as ClassDetailData, ClassMember } from "@ttc/core";
+import { DownloadLink } from "../../components/teacher/DownloadLink";
 import { ErrorBox } from "../../components/teacher/ErrorBox";
+import { ImportStudentsDialog } from "../../components/teacher/ImportStudentsDialog";
 import { TempPasswordDialog } from "../../components/teacher/TempPasswordDialog";
 import { api } from "../../lib/api";
 import { formatDayMonth, formatScore } from "../../lib/format";
@@ -164,7 +166,9 @@ function StudentTable({ members, onReset, busyId }: { members: ClassMember[]; on
             const label = m.resetRequested ? "Xin đặt lại MK" : m.lastLoginAt ? "Đặt lại mật khẩu" : "Cấp lại mật khẩu tạm";
             return (
               <tr key={m.userId}>
-                <th scope="row" className={`${TD} font-semibold text-left`}>{m.name}</th>
+                <th scope="row" className={`${TD} font-semibold text-left`}>
+                  <Link to={`/teacher/students/${m.userId}`}>{m.name}</Link>
+                </th>
                 <td className={`${TD} text-muted`}>{m.phone ? formatPhone(m.phone) : m.username}</td>
                 <td className={`${TD} text-right`}>{m.submittedCount}</td>
                 <td className={`${TD} text-right font-bold ${low ? "text-bad" : m.avg10 == null ? "text-muted font-normal" : ""}`}>
@@ -221,12 +225,14 @@ function AssignedTab({ classId }: { classId: string }) {
   );
 }
 
-/** Chi tiết lớp (GvChiTietLop.dc.html). Nhập Excel và tab Tài liệu làm ở P4. */
+/** Chi tiết lớp (GvChiTietLop.dc.html). */
 export default function ClassDetail() {
   const { id = "" } = useParams();
   const qc = useQueryClient();
   const [tab, setTab] = useState<"students" | "assigned">("students");
   const [issuing, setIssuing] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [issued, setIssued] = useState<Issued | null>(null);
   const [confirming, setConfirming] = useState<ClassMember | null>(null);
 
@@ -265,14 +271,33 @@ export default function ClassDetail() {
             {` · ${c.studentCount} học sinh · tự đăng ký: ${c.selfRegister ? "bật" : "tắt"}`}
           </span>
         </div>
-        <button
-          type="button"
-          onClick={() => setIssuing(true)}
-          className="min-h-[42px] px-4 rounded-[10px] border-none bg-blue text-white text-sm font-semibold"
-        >
-          + Cấp tài khoản
-        </button>
+        <div className="flex gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setImporting(true)}
+            className="min-h-[42px] px-4 rounded-[10px] border border-border bg-white text-navy text-sm font-semibold"
+          >
+            Nhập danh sách từ Excel
+          </button>
+          <DownloadLink
+            path={`/classes/${id}/export?format=xlsx`}
+            fallbackName="danh-sach-lop.xlsx"
+            onError={setExportError}
+            className="inline-flex items-center min-h-[42px] px-4 rounded-[10px] border border-border bg-white text-navy hover:text-navy text-sm font-semibold"
+          >
+            Xuất danh sách
+          </DownloadLink>
+          <button
+            type="button"
+            onClick={() => setIssuing(true)}
+            className="min-h-[42px] px-4 rounded-[10px] border-none bg-blue text-white text-sm font-semibold"
+          >
+            + Cấp tài khoản
+          </button>
+        </div>
       </div>
+
+      {exportError && <ErrorBox>{exportError}</ErrorBox>}
 
       {issuing && (
         <IssueForm
@@ -290,13 +315,21 @@ export default function ClassDetail() {
 
       {pending.length > 0 && <PendingBlock classId={c.id} pending={pending} />}
 
-      <div className="flex gap-1 border-b border-line" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === "students"} className={tabCls(tab === "students")} onClick={() => setTab("students")}>
-          Học sinh
-        </button>
-        <button type="button" role="tab" aria-selected={tab === "assigned"} className={tabCls(tab === "assigned")} onClick={() => setTab("assigned")}>
-          Bài đã giao
-        </button>
+      <div className="flex gap-1 border-b border-line">
+        <div className="flex gap-1" role="tablist">
+          <button type="button" role="tab" aria-selected={tab === "students"} className={tabCls(tab === "students")} onClick={() => setTab("students")}>
+            Học sinh
+          </button>
+          <button type="button" role="tab" aria-selected={tab === "assigned"} className={tabCls(tab === "assigned")} onClick={() => setTab("assigned")}>
+            Bài đã giao
+          </button>
+        </div>
+        <Link
+          to={`/teacher/docs?class=${c.id}`}
+          className="px-3.5 py-2.5 text-sm text-muted min-h-11 box-border flex items-center border-b-[3px] border-transparent hover:text-navy-2"
+        >
+          Tài liệu của lớp
+        </Link>
       </div>
 
       {reset.isError && <ErrorBox>{teacherError(reset.error)}</ErrorBox>}
@@ -334,6 +367,19 @@ export default function ClassDetail() {
             </div>
           </section>
         </div>
+      )}
+
+      {importing && (
+        <ImportStudentsDialog
+          classId={c.id}
+          classCode={c.code}
+          onDone={() => {
+            setImporting(false);
+            qc.invalidateQueries({ queryKey: ["class", id] });
+            qc.invalidateQueries({ queryKey: ["classes"] });
+            qc.invalidateQueries({ queryKey: ["teacher-overview"] });
+          }}
+        />
       )}
 
       {issued && (

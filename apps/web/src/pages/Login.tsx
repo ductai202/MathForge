@@ -1,17 +1,27 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router";
-import { api, ApiError, errorMessage } from "../lib/api";
+import { Link, useLocation, useNavigate } from "react-router";
+import { api, ApiError, errorMessage, tooManyMessage } from "../lib/api";
 import { ME_KEY, type AuthUser } from "../lib/auth";
 
 const INPUT = "h-12 rounded-[10px] border border-border px-3.5 text-[15px] text-ink bg-white box-border";
 
 export default function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
+  // Giữ thông báo trong state của component rồi xoá khỏi history, để tải lại/quay lại không hiện lại.
+  const [notice] = useState(() => (location.state as { notice?: unknown } | null)?.notice);
+  useEffect(() => {
+    if ((location.state as { notice?: unknown } | null)?.notice !== undefined) {
+      navigate(location.pathname + location.search, { replace: true, state: null });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const qc = useQueryClient();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
+  const [missing, setMissing] = useState(false);
 
   const login = useMutation({
     mutationFn: () => api<{ user: AuthUser }>("/auth/login", { method: "POST", json: { username: username.trim(), password } }),
@@ -30,16 +40,20 @@ export default function Login() {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (login.isPending) return;
+    if (!username.trim() || !password) return setMissing(true);
+    setMissing(false);
     login.mutate();
   };
 
   const err = login.error;
-  const errText =
-    err instanceof ApiError && (err.status === 401 || err.code === "invalid_credentials")
+  const errText = missing
+    ? "Nhập số điện thoại (hoặc mã học sinh) và mật khẩu"
+    : tooManyMessage(err) ??
+    (err instanceof ApiError && (err.status === 401 || err.code === "invalid_credentials")
       ? "Sai tên đăng nhập hoặc mật khẩu"
       : err
         ? `Không đăng nhập được. ${errorMessage(err)}`
-        : null;
+        : null);
 
   return (
     <div className="min-h-dvh bg-bg sm:flex sm:items-center sm:justify-center sm:p-6">
@@ -49,6 +63,12 @@ export default function Login() {
           <h1 className="m-0 text-2xl font-extrabold text-navy">Đăng nhập</h1>
           <span className="text-sm text-muted text-center">Dành cho học sinh và giáo viên Toán Thực Chiến</span>
         </div>
+
+        {typeof notice === "string" && (
+          <div role="status" className="bg-ok-bg text-ok rounded-lg px-3 py-2.5 text-[13px] text-center">
+            {notice}
+          </div>
+        )}
 
         <form onSubmit={submit} className="flex flex-col gap-3.5" noValidate>
           <div className="flex flex-col gap-1.5">

@@ -1,10 +1,10 @@
-import type { Block, ExamBundle, Issue, QuestionInput } from "@ttc/core";
+import { FLAG_TAG, questionSearchText, type Block, type ExamBundle, type Issue, type QuestionInput } from "@ttc/core";
 import { inArray } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { assets, questionGroups, questions } from "../db/schema";
 import { isUuid } from "../util";
 
-export const FLAG_TAG = "can-kiem-tra";
+export { FLAG_TAG };
 const ASSET_RE = /^asset:([0-9a-f-]{36})$/i;
 
 export type ImageRef = { path: string; src: string };
@@ -95,6 +95,7 @@ export function questionToRow(q: QuestionInput, examId: string, groupId: string 
     tags: q.tags ?? [],
     level: q.level ?? null,
     points: q.points ?? 1,
+    searchText: questionSearchText(q),
   };
 }
 

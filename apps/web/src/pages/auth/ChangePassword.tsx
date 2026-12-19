@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useNavigate } from "react-router";
-import { api, ApiError, errorMessage } from "../../lib/api";
+import { api, ApiError, errorMessage, tooManyMessage } from "../../lib/api";
 import { ME_KEY, useMe } from "../../lib/auth";
 import { MobileFrame, PRIMARY } from "../../components/student/Frame";
 
@@ -62,13 +62,14 @@ export default function ChangePassword() {
 
   const s = strength(pw1);
   const apiErr =
-    save.error instanceof ApiError && save.error.code === "invalid_credentials"
+    tooManyMessage(save.error) ??
+    (save.error instanceof ApiError && save.error.code === "invalid_credentials"
       ? "Mật khẩu hiện tại không đúng"
       : save.error instanceof ApiError && save.error.code === "weak_password"
         ? "Mật khẩu cần từ 8 đến 128 ký tự."
         : save.error
         ? `Không đổi được mật khẩu. ${errorMessage(save.error)}`
-        : null;
+        : null);
   const err = localErr ?? apiErr;
 
   return (

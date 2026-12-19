@@ -22,6 +22,34 @@
       "when": 1797432938798,
       "tag": "0002_icy_hawkeye",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797557053891,
+      "tag": "0003_chief_midnight",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797558378647,
+      "tag": "0004_common_centennial",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797587117657,
+      "tag": "0005_p4_documents_bank",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797652667570,
+      "tag": "0006_guest_prev_token",
+      "breakpoints": true
     }
   ]
 }
