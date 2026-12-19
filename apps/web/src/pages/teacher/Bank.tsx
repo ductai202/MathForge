@@ -65,7 +65,7 @@ function Card({
             if ((e.target as HTMLElement).closest("a, button, input, summary")) return;
             setOpen(true);
           }}
-          className="text-sm leading-[1.55] cursor-pointer min-w-0 overflow-x-auto"
+          className="text-sm leading-[1.55] cursor-pointer min-w-0 overflow-x-auto overflow-y-hidden py-1 -my-1"
         >
           {open ? <Detail id={q.id} fallback={content} /> : content}
         </div>
