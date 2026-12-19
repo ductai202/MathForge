@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { StudentAssignment } from "@ttc/core";
 import { api } from "../../lib/api";
 import { useMe } from "../../lib/auth";
-import { formatDayMonth, formatDayMonthTime, formatScore } from "../../lib/format";
+import { classLabel, formatDayMonth, formatDayMonthTime, formatScore } from "../../lib/format";
 import { studentError } from "../../lib/student-errors";
 
 type Filter = "all" | "todo" | "done";
@@ -128,7 +128,7 @@ export default function Home() {
         <div className="flex flex-col gap-2.5">
           <div className="flex items-baseline justify-between">
             <h1 className="m-0 text-[17px] text-navy">Đề được giao</h1>
-            {classNames.length === 1 && <span className="text-xs text-muted">Lớp {classNames[0]}</span>}
+            {classNames.length === 1 && <span className="text-xs text-muted">{classLabel(classNames[0]!)}</span>}
           </div>
           <div className="flex gap-2 flex-wrap">
             <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")} className={pill(filter === "all")}>Tất cả</button>

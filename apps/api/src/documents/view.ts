@@ -1,4 +1,4 @@
-import type { DocKind, DocVisibility, StudentDocument, TeacherDocument } from "@ttc/core";
+import { classLabel, type DocKind, type DocVisibility, type StudentDocument, type TeacherDocument } from "@ttc/core";
 import { classes, documents } from "../db/schema";
 import { asciiFileName } from "../export/respond";
 
@@ -62,7 +62,7 @@ export function toTeacherDocument(r: DocRow): TeacherDocument {
 }
 
 export function audienceLabel(visibility: string, className: string | null): string {
-  if (visibility === "class") return `Lớp ${className ?? ""}`.trim();
+  if (visibility === "class") return className ? classLabel(className) : "Lớp";
   return visibility === "students" ? "Mọi học sinh" : "Công khai";
 }
 

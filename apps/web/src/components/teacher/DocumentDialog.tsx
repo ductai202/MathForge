@@ -6,6 +6,7 @@ import { checkPdfFile } from "../../lib/pdf";
 import { useDialogFocus } from "../../lib/useDialogFocus";
 import { teacherError } from "../../lib/teacher-errors";
 import { ErrorBox } from "./ErrorBox";
+import { classLabel } from "../../lib/format";
 
 export type DocDialogMode =
   | { kind: "pdf-new"; file: File; pageCount: number | null }
@@ -177,7 +178,7 @@ export function DocumentDialog({
           <select value={audience} onChange={(e) => setAudience(e.target.value)} className={FIELD}>
             {options.map((c) => (
               <option key={c.id} value={`class:${c.id}`}>
-                {`Lớp ${c.name}`}
+                {classLabel(c.name)}
               </option>
             ))}
             <option value="students">Mọi học sinh</option>

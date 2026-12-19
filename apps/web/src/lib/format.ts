@@ -118,3 +118,4 @@ export function commonWrongText(c: CommonWrong): string {
   if (c.kind === "statement") return `ý ${"abcd"[c.index] ?? c.index + 1} sai nhiều`;
   return `nhiều em ghi ${c.text}`;
 }
+export { classLabel } from "@ttc/core";

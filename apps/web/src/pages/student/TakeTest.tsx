@@ -19,6 +19,7 @@ import {
 import { hasAnswer, initialAnswers, readPending, type Local } from "../../lib/attempt-state";
 import { formatClock, remainingMs, serverOffsetMs } from "../../lib/clock";
 import { studentError } from "../../lib/student-errors";
+import { classLabel } from "../../lib/format";
 
 const TYPE_LABEL = { mcq: "Trắc nghiệm", true_false: "Đúng / Sai", short_answer: "Trả lời ngắn" } as const;
 const RETRY_SUBMIT_MS = 5000;
@@ -292,7 +293,7 @@ export function TestSession({ view, endpoints }: { view: AttemptView; endpoints:
       <header className="sticky top-0 z-10 bg-navy text-white px-4 pt-3.5 pb-3 flex flex-col gap-2.5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex flex-col gap-0.5 min-w-0">
-            <span className="text-xs text-side-sub">Kiểm tra{view.attempt.className ? ` · Lớp ${view.attempt.className}` : ""}</span>
+            <span className="text-xs text-side-sub">Kiểm tra{view.attempt.className ? ` · ${classLabel(view.attempt.className)}` : ""}</span>
             <span className="text-[15px] font-semibold truncate">{view.attempt.examTitle}</span>
           </div>
           {left !== null && <Timer ms={left} />}

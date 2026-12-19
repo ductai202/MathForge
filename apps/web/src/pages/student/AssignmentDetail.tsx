@@ -2,7 +2,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { StudentAssignmentDetail } from "@ttc/core";
 import { api } from "../../lib/api";
-import { formatDayMonth, formatDayMonthTime, formatScore } from "../../lib/format";
+import { classLabel, formatDayMonth, formatDayMonthTime, formatScore } from "../../lib/format";
 import { studentError } from "../../lib/student-errors";
 
 const TILE = "bg-white rounded-xl p-3 flex flex-col gap-0.5";
@@ -86,7 +86,7 @@ export default function AssignmentDetail() {
           </svg>
         </Link>
         <span className="self-start text-[11px] font-bold bg-navy-2 rounded-md px-2 py-1">
-          {test ? "KIỂM TRA" : "ÔN TẬP"}{a.className ? ` · LỚP ${a.className.toUpperCase()}` : ""}
+          {test ? "KIỂM TRA" : "ÔN TẬP"}{a.className ? ` · ${classLabel(a.className).toUpperCase()}` : ""}
         </span>
         <h1 className="m-0 text-[22px] font-extrabold">{a.examTitle}</h1>
         <span className="text-[13px] text-side-sub">

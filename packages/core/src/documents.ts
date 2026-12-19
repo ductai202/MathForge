@@ -17,3 +17,8 @@ export function isYoutubeUrl(u: string): boolean {
   }
   return url.protocol === "https:" && YOUTUBE_HOSTS.has(url.hostname) && !url.username && !url.password && url.port === "";
 }
+
+/** "Lớp 12A1"; tên lớp đã bắt đầu bằng "Lớp" thì giữ nguyên (tránh "Lớp Lớp …"). */
+export function classLabel(name: string): string {
+  return /^lớp(\s|$)/i.test(name.normalize("NFC")) ? name : `Lớp ${name}`;
+}

@@ -5,7 +5,7 @@ import type { ClassSummary, TeacherDocument, TeacherDocumentList } from "@ttc/co
 import { DocumentDialog, type DocDialogMode } from "../../components/teacher/DocumentDialog";
 import { ErrorBox } from "../../components/teacher/ErrorBox";
 import { api } from "../../lib/api";
-import { formatBytes, formatDayMonth } from "../../lib/format";
+import { classLabel, formatBytes, formatDayMonth } from "../../lib/format";
 import { checkPdfFile } from "../../lib/pdf";
 import { useDialogFocus } from "../../lib/useDialogFocus";
 import { teacherError } from "../../lib/teacher-errors";
@@ -15,7 +15,7 @@ const TD = "px-3.5 py-3 border-b border-line-soft";
 const LINK = "bg-transparent border-none p-0 min-h-11 text-[13px] font-semibold";
 
 export function audienceText(d: TeacherDocument): string {
-  if (d.visibility === "class") return `Lớp ${d.className ?? ""}`.trim();
+  if (d.visibility === "class") return d.className ? classLabel(d.className) : "Lớp";
   return d.visibility === "students" ? "Mọi học sinh" : "Công khai (cả khách)";
 }
 
@@ -174,7 +174,7 @@ export default function Documents() {
       {classId && (
         <div className="flex">
           <span className="inline-flex items-center gap-1.5 bg-chip rounded-full pl-3 text-[13px] text-navy font-semibold">
-            {`Lớp ${className}`}
+            {classLabel(className)}
             <button
               type="button"
               aria-label="Bỏ lọc lớp"
