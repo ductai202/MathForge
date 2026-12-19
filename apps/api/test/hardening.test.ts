@@ -62,6 +62,48 @@ describe("M2: CSRF (Origin / Sec-Fetch-Site / Content-Type)", () => {
     expect(r.status).toBe(401);
     expect((await h.req("POST", "/auth/logout")).status).toBe(204);
   });
+  it("C1: body-less POST sent like a real client (content-length: 0, empty body) is NOT 415", async () => {
+    const id = "00000000-0000-4000-8000-000000000001";
+    const paths = [
+      `/me/assignments/${id}/attempts`,
+      `/attempts/${id}/submit`,
+      `/exams/${id}/publish`,
+      `/exams/${id}/unpublish`,
+      `/guest-links/${id}/lock`,
+      `/classes/${id}/approve-all`,
+      `/classes/${id}/members/${id}/approve`,
+      `/students/${id}/reset-password`,
+      "/public/k/ABCDEFGH/submit",
+    ];
+    for (const path of paths) {
+      const r = await h.app.request(`http://localhost/api/v1${path}`, {
+        method: "POST",
+        headers: { origin: "http://localhost", host: "localhost", "content-length": "0", cookie: teacher.cookie, ...fresh() },
+        body: "",
+      });
+      expect([path, r.status === 415]).toEqual([path, false]);
+    }
+    const logout = await h.app.request("http://localhost/api/v1/auth/logout", {
+      method: "POST",
+      headers: { origin: "http://localhost", host: "localhost", "content-length": "0" },
+      body: "",
+    });
+    expect(logout.status).toBe(204);
+  });
+  it("C1: a non-empty text/plain body is still 415, and cross-origin is still 403", async () => {
+    const r = await h.app.request("http://localhost/api/v1/auth/logout", {
+      method: "POST",
+      headers: { origin: "http://localhost", host: "localhost", "content-type": "text/plain", "content-length": "2" },
+      body: "{}",
+    });
+    expect(r.status).toBe(415);
+    const x = await h.app.request("http://localhost/api/v1/auth/logout", {
+      method: "POST",
+      headers: { origin: "https://evil.example", host: "localhost", "content-length": "0" },
+      body: "",
+    });
+    expect(x.status).toBe(403);
+  });
   it("binary upload routes keep their own content types", async () => {
     const up = await h.upload({ cookie: teacher.cookie }, new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 77]));
     expect(up.res.status).toBe(201);

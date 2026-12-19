@@ -63,7 +63,9 @@ export const requestGuard: MiddlewareHandler<AppEnv> = async (c, next) => {
 
   const path = c.req.path;
   if (isBinaryUpload(method, path)) return next();
-  if (c.req.raw.body !== null && !jsonType(c.req.header("content-type"))) {
+  // Trình duyệt gửi POST không body kèm `Content-Length: 0` (workerd vẫn cho `body` khác null): coi là không có body.
+  const hasBody = c.req.raw.body !== null && c.req.header("content-length") !== "0";
+  if (hasBody && !jsonType(c.req.header("content-type"))) {
     return c.json({ error: "unsupported_media_type" }, 415);
   }
   return bodyLimit({

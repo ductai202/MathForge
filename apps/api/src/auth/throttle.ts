@@ -13,7 +13,7 @@ export const LIMITS = {
   /** Đăng nhập SAI theo cặp (định danh, IP): người lạ khoá được IP của chính họ nhưng không khoá được chủ tài khoản ở IP khác. */
   loginId: { prefix: "login:id", max: 5, windowMs: 15 * MIN },
   /** Trần chung theo định danh, mọi IP: cao để người lạ không khoá được giáo viên, vẫn chặn dò mật khẩu phân tán. */
-  loginIdGlobal: { prefix: "login:id", max: 100, windowMs: 15 * MIN },
+  loginIdGlobal: { prefix: "login:idg", max: 100, windowMs: 15 * MIN },
   /** Đăng nhập SAI theo IP. */
   loginIp: { prefix: "login:ip", max: 30, windowMs: 15 * MIN },
   register: { prefix: "register:ip", max: 10, windowMs: 60 * MIN },

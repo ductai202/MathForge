@@ -448,7 +448,7 @@ createServer(async (req, res) => {
     const request = new Request(url, {
       method: req.method,
       headers: req.headers as Record<string, string>,
-      body: hasBody ? Buffer.concat(chunks) : undefined,
+      body: hasBody && chunks.length ? Buffer.concat(chunks) : undefined,
     });
     const response = url.pathname.startsWith("/api/")
       ? await app.fetch(request)

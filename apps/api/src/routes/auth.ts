@@ -46,6 +46,9 @@ authRoutes.post("/login", async (c) => {
   const username = isObject(body) && typeof body.username === "string" ? body.username.trim() : "";
   const password = isObject(body) && typeof body.password === "string" ? body.password : "";
   if (!username || !password) return c.json({ error: "invalid_body" }, 400);
+  // Ký tự điều khiển (\n...) không bao giờ nằm trong tên đăng nhập hợp lệ; chặn sớm để không dựng được khoá throttle giả.
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001f\u007f]/.test(username)) return c.json({ error: "invalid_body" }, 400);
 
   const db = c.get("db");
   const at = c.get("now")();

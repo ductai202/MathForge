@@ -25,6 +25,21 @@ describe("migration", () => {
   });
 });
 
+describe("I1: global login key does not collide with the (identifier, IP) key", () => {
+  it("usernames with control characters are rejected before any throttle/DB work", async () => {
+    const before = await h.db.select().from(authThrottle);
+    const r = await login("teacher\n1.2.3.4", "x", ip("7.7.7.7"));
+    expect(r.status).toBe(400);
+    expect(await h.db.select().from(authThrottle)).toHaveLength(before.length);
+  });
+  it("6 attempts on 'name\\n<ip>' from another IP do not lock the real user at that IP", async () => {
+    const u = await seedUser(h.db, { role: "teacher", username: "thayKhoa", password: "right-password" });
+    for (let i = 0; i < 6; i++) await login(`${u.username}\n5.5.5.5`, "x", ip(`7.7.${i}.1`));
+    expect(LIMITS.loginIdGlobal.prefix).not.toBe(LIMITS.loginId.prefix);
+    expect((await login(u.username, "right-password", ip("5.5.5.5"))).status).toBe(200);
+  });
+});
+
 describe("login throttle", () => {
   it("blocks the 6th attempt for one (identifier, IP) with 429 + Retry-After, even with the right password", async () => {
     const u = await seedUser(h.db, { role: "teacher", username: "thayLong", password: "right-password" });
@@ -129,7 +144,7 @@ describe("login throttle", () => {
     const rows = await h.db.select().from(authThrottle);
     expect(rows.length).toBeGreaterThanOrEqual(4);
     for (const r of rows) {
-      expect(r.key).toMatch(/^(login|forgot|register|chpw):(id|ip|user):[0-9a-f]{64}$/);
+      expect(r.key).toMatch(/^(login|forgot|register|chpw):(idg|id|ip|user):[0-9a-f]{64}$/);
       expect(r.key).not.toContain("0912345678");
       expect(r.key).not.toContain("203.0.113.9");
       expect(r.key.toLowerCase()).not.toContain("someuser");
