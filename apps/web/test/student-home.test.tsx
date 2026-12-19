@@ -178,6 +178,17 @@ describe("assignment detail", () => {
     expect(screen.getByRole("link", { name: /Kết quả tốt nhất/ })).toHaveAttribute("href", "/attempts/at3/result");
   });
 
+  it("M4: past due date with attempts left (state done): the retake button is disabled with the closed explanation", async () => {
+    const past = new Date(Date.now() - 3_600_000).toISOString();
+    mockApi({
+      "GET /auth/me": { json: { user: student } },
+      "GET /me/assignments/a6": { json: detail({ ...retake, maxAttempts: null, dueAt: past }) },
+    });
+    renderRoute("/assignments/a6");
+    expect(await screen.findByRole("button", { name: "Làm lại" })).toBeDisabled();
+    expect(screen.getByText("Đã hết hạn nộp")).toBeInTheDocument();
+  });
+
   it("not yet open: disabled start with explanation", async () => {
     const opens = new Date(Date.now() + 86_400_000).toISOString();
     mockApi({ "GET /auth/me": { json: { user: student } }, "GET /me/assignments/a1": { json: detail({ opensAt: opens }) } });

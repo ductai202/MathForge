@@ -7,6 +7,7 @@ import Register from "./pages/auth/Register";
 import Pending from "./pages/auth/Pending";
 import Forgot from "./pages/auth/Forgot";
 import ChangePassword from "./pages/auth/ChangePassword";
+import RootError from "./components/RootError";
 
 /** Trang tải theo route (tách chunk): học sinh không phải tải trang giáo viên. */
 function page(load: () => Promise<{ default: ComponentType }>) {
@@ -47,7 +48,7 @@ const GuestEntry = page(() => import("./pages/guest/Entry"));
 const GuestTest = page(() => import("./pages/guest/GuestTest"));
 const GuestResult = page(() => import("./pages/guest/GuestResult"));
 
-export const routes: RouteObject[] = [
+const childRoutes: RouteObject[] = [
   { path: "/login", element: <Login /> },
   { path: "/register", element: <Register /> },
   { path: "/pending", element: <Pending /> },
@@ -96,6 +97,9 @@ export const routes: RouteObject[] = [
   },
   { path: "*", element: <Navigate to="/" replace /> },
 ];
+
+/** Một route gốc không đường dẫn: lỗi ở bất kỳ trang nào (kể cả chunk tải lỗi sau khi triển khai) rơi vào RootError. */
+export const routes: RouteObject[] = [{ errorElement: <RootError />, children: childRoutes }];
 
 export const createAppRouter = () => createBrowserRouter(routes);
 export const createTestRouter = (path: string) => createMemoryRouter(routes, { initialEntries: [path] });

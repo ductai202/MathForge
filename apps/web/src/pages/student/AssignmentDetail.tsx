@@ -59,7 +59,8 @@ export default function AssignmentDetail() {
   const notOpen = new Date(a.opensAt).getTime() > Date.now();
   let block: string | null = null;
   let label = a.attemptsUsed > 0 ? "Làm lại" : "Bắt đầu làm bài";
-  if (a.state === "closed") block = "Đã hết hạn nộp";
+  const pastDue = a.dueAt != null && Date.parse(a.dueAt) <= Date.now();
+  if (a.state === "closed" || (pastDue && a.state !== "in_progress")) block = "Đã hết hạn nộp";
   else if (exhausted) {
     block = "Bạn đã dùng hết lượt làm bài này.";
     label = "Đã hết lượt";
