@@ -157,3 +157,23 @@ P4, đã chạy thử trên server local bằng trình duyệt (2026-12-18, DB P
   - Lịch đánh thức: ghi đè theo kiểu "người ghi sau thắng"; ngay sau lần deploy đầu, R2 chưa có lịch cho tới lượt cron buổi tối hoặc lần tạo bài giao đầu tiên.
   - Bước `backfill:search` trong `deploy.yml` lỗi thì chặn deploy (chạy lại được, idempotent).
   - Trang chủ học sinh lọc `?tag=` (từ "Cần ôn thêm") đã theo chuyên đề cấp câu; danh sách "Chuyên đề" ở trang chủ vẫn lẫn nhãn cấp đề (ví dụ `demo`).
+
+## Rà soát toàn hệ thống (P2–P4) và việc còn lại
+
+Sau khi xong P4, ba nhóm reviewer độc lập (bảo mật, tính đúng đắn kèm chạy thật trên Postgres 16 bằng Docker, giao diện/luồng) đã rà cả nhánh, rồi hai đợt sửa và một lượt rà lại. Báo cáo gốc nằm ở `.superpowers/sdd/` (không commit). Đã sửa:
+
+- Bảo mật: chặn CSRF (kiểm tra `Sec-Fetch-Site`/`Origin`, bắt buộc `application/json`), giới hạn kích thước body, tiêu đề chống nhúng khung (`apps/web/public/_headers`), khoá đăng nhập theo cặp (định danh, IP) cộng trần toàn cục, giới hạn tra mã lớp và `start` theo (link, SĐT), kiểm tra `videoUrl` https, làm sạch tên (ký tự điều khiển, bidi), 409 `exam_answers_exposed` khi cùng một đề vừa là bài kiểm tra vừa có link khách/luyện tập (có hộp thoại xác nhận, gửi lại với `force`).
+- Đúng đắn: giữ chỗ trước khi băm (hết lỗ hổng gửi song song vượt hạn mức), token khách không bị xoay mất khi bấm đúp, `finalizeExpired` có trần theo lượt (báo cáo của một bài giao vẫn chốt hết), lỗi dữ liệu Postgres (NUL, số/ngày ngoài khoảng) trả 400 thay vì 500, migration `0006_guest_prev_token`.
+- Giao diện: bài giao không giới hạn lượt hiện kết quả tốt nhất và nút làm lại, trang chi tiết bài giao tôn trọng trạng thái, tách mã theo route (gói chính 1008 kB → 500 kB, gzip 299 → 155 kB), font KaTeX không còn trắng khi tải, thống kê chuyên đề cho học sinh, màn lỗi khi tải lại sau lần triển khai mới.
+
+### Chưa làm / giới hạn đã biết
+
+- **Giáo viên chưa sửa được nội dung câu hỏi** (đề bài, lời giải, nhãn, mức độ): chỉ sửa được đáp án (spec §8 yêu cầu nhiều hơn). Cần plan riêng.
+- Chưa đo CPU Worker thật cho tải PDF 50 MB và xuất bảng điểm lớn (đã tối ưu theo lý thuyết, xem runbook).
+- Chưa thử migration trên Neon thật; đã áp 0000–0006 sạch trên Postgres 16 và khớp `schema.ts`.
+- Chưa có OTP cho link khách: ai biết số điện thoại và link thì tiếp quản được lượt làm (quyết định thiết kế, xem phần khách).
+- Link khách dùng một lần đã dùng vẫn có thể kích hoạt hộp thoại cảnh báo lộ đáp án (cần join đếm bài nộp).
+- Cờ tải lại khi lỗi gói trang chỉ chạy một lần mỗi phiên trình duyệt.
+- Các lỗi nhỏ còn lại ghi trong các báo cáo rà soát (header bảo mật nâng cao/CSP script, giữ/xoá dữ liệu khách, mật khẩu demo của dev-server khi mở ra LAN, v.v.).
+- Cấu hình cloud (secrets, R2, Neon, domain) và việc merge vào `main` (tự động deploy + migrate production) để lại cho buổi làm cùng nhau.
+- Khi chạy dev: tuyệt đối không mở cùng một `.local/pgdata` từ hai tiến trình (PGlite sẽ hỏng dữ liệu); dùng `TTC_LOCAL_DIR` riêng cho mỗi lần thử.
