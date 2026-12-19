@@ -43,6 +43,13 @@
       "when": 1797587117657,
       "tag": "0005_p4_documents_bank",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797652667570,
+      "tag": "0006_guest_prev_token",
+      "breakpoints": true
     }
   ]
 }

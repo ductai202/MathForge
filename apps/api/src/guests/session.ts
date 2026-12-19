@@ -2,7 +2,7 @@
  * Nhận diện khách của link công khai: tra mã link và cookie `ttc_guest`.
  * Cookie chứa token ngẫu nhiên 32 byte; DB chỉ lưu SHA-256 (`guests.resume_token_hash`).
  */
-import { and, count, eq } from "drizzle-orm";
+import { and, count, eq, or } from "drizzle-orm";
 import type { Context } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
 import type { AppEnv } from "../auth/middleware";
@@ -38,18 +38,49 @@ export function setGuestCookie(c: Context<AppEnv>, code: string, token: string):
   });
 }
 
-/** Khách của `linkId` ứng với cookie, hoặc null (không có cookie, token sai, hoặc cookie của link khác). */
-export async function guestFromCookie(c: Context<AppEnv>, linkId: string): Promise<GuestRow | null> {
+/** Token trước lần xoay gần nhất còn dùng được trong chừng này (hai lần start gần như đồng thời). */
+export const PREV_TOKEN_GRACE_MS = 60_000;
+
+/** Token trong cookie `ttc_guest` (đã giới hạn độ dài), hoặc null. */
+export function guestCookieToken(c: Context<AppEnv>): string | null {
   const token = getCookie(c, GUEST_COOKIE);
-  if (!token || token.length > 128) return null;
+  return token && token.length <= 128 ? token : null;
+}
+
+/** Token `hash` có còn là token trước (chưa quá 60 giây kể từ lần xoay) của khách này không? */
+export function prevTokenValid(g: GuestRow, hash: string, now: Date): boolean {
+  return (
+    g.prevResumeTokenHash === hash &&
+    g.prevResumeRotatedAt != null &&
+    now.getTime() - g.prevResumeRotatedAt.getTime() <= PREV_TOKEN_GRACE_MS
+  );
+}
+
+/**
+ * Khách của `linkId` ứng với cookie, hoặc null (không có cookie, token sai, hoặc cookie của link khác).
+ * Token hiện hành luôn hợp lệ; token trước lần xoay gần nhất hợp lệ thêm 60 giây và được nâng lên thành
+ * token hiện hành khi được dùng (token kia thành "token trước"), nên phản hồi nào tới trình duyệt sau cùng cũng không bị khoá.
+ */
+export async function guestFromCookie(c: Context<AppEnv>, linkId: string): Promise<GuestRow | null> {
+  const token = guestCookieToken(c);
+  if (!token) return null;
   const hash = await sha256Hex(token);
-  const [g] = await c
-    .get("db")
+  const db = c.get("db");
+  const [g] = await db
     .select()
     .from(guests)
-    .where(and(eq(guests.resumeTokenHash, hash), eq(guests.linkId, linkId)))
+    .where(and(eq(guests.linkId, linkId), or(eq(guests.resumeTokenHash, hash), eq(guests.prevResumeTokenHash, hash))))
     .limit(1);
-  return g ?? null;
+  if (!g) return null;
+  if (g.resumeTokenHash === hash) return g;
+  const now = c.get("now")();
+  if (!prevTokenValid(g, hash, now)) return null;
+  const swap = { resumeTokenHash: hash, prevResumeTokenHash: g.resumeTokenHash, prevResumeRotatedAt: now };
+  await db
+    .update(guests)
+    .set(swap)
+    .where(and(eq(guests.id, g.id), eq(guests.resumeTokenHash, g.resumeTokenHash)));
+  return { ...g, ...swap };
 }
 
 export async function findLink(db: Db, code: string): Promise<LinkContext | null> {

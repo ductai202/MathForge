@@ -339,6 +339,9 @@ export const guests = pgTable(
     callbackRequestedAt: ts("callback_requested_at"),
     contactedAt: ts("contacted_at"),
     resumeTokenHash: text("resume_token_hash").notNull().unique(),
+    /** Token trước lần xoay gần nhất: còn dùng được 60 giây sau `prev_resume_rotated_at` (hai lần start gần như đồng thời). */
+    prevResumeTokenHash: text("prev_resume_token_hash"),
+    prevResumeRotatedAt: ts("prev_resume_rotated_at"),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [

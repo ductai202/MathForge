@@ -166,6 +166,8 @@ describe("POST /public/k/:code/start", () => {
       const after = await attemptRow(first.attemptId);
       expect(after.deadlineAt!.getTime()).toBe(before.deadlineAt!.getTime());
       expect(after.startedAt.getTime()).toBe(before.startedAt.getTime());
+      // Cookie cũ còn dùng được 60 giây sau lần xoay (hai lần start đồng thời), rồi mới hết (xem guest-token.test.ts).
+      h.clock.now = new Date(h.clock.now.getTime() + 61_000);
       expect((await j(await state(l.code, guestCookie(r1)))).mine).toBeNull();
       const s = await j(await state(l.code, guestCookie(r2)));
       expect(s.mine).toMatchObject({ state: "in_progress", attemptId: first.attemptId });

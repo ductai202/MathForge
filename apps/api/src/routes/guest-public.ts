@@ -24,7 +24,7 @@ import type { Db } from "../db/client";
 import { assignments, attempts, guestLinks, guests } from "../db/schema";
 import { linkStatus } from "../guests/links";
 import { buildGuestResult } from "../guests/result";
-import { findLink, guestFromCookie, setGuestCookie, type GuestRow, type LinkContext } from "../guests/session";
+import { findLink, guestCookieToken, guestFromCookie, prevTokenValid, setGuestCookie, type GuestRow, type LinkContext } from "../guests/session";
 import { loadSettings } from "../settings/load";
 import { INVISIBLE_RE, isObject, isUniqueViolation, readJson } from "../util";
 
@@ -150,15 +150,31 @@ type StartOutcome =
   | { kind: "submitted"; body: GuestAlreadySubmitted }
   | { kind: "gone"; error: "link_locked" | "link_expired" | "link_used" };
 
-/** Khách `(link, phone)` đã tồn tại: lượt đang làm thì cấp token mới (cookie cũ hết dùng), đã nộp thì 409. */
-async function existingOutcome(db: Db, g: GuestRow, assignmentId: string): Promise<StartOutcome | null> {
+/**
+ * Khách `(link, phone)` đã tồn tại: đã nộp thì 409; đang làm thì vào lại.
+ * Request đã mang cookie hợp lệ của chính khách này (`presented`) thì giữ nguyên token; ngược lại xoay token mới và giữ token cũ
+ * dùng được thêm 60 giây (hai lần start gần như đồng thời đều có cookie dùng được).
+ */
+async function existingOutcome(
+  db: Db,
+  g: GuestRow,
+  assignmentId: string,
+  presented: { token: string; hash: string } | null,
+  now: Date,
+): Promise<StartOutcome | null> {
   const a = await guestAttempt(db, g.id, assignmentId);
   if (!a) return null;
   if (a.status === "submitted") {
     return { kind: "submitted", body: { error: "already_submitted", maskedPhone: maskPhone(g.phone) } };
   }
+  if (presented && (presented.hash === g.resumeTokenHash || prevTokenValid(g, presented.hash, now))) {
+    return { kind: "resumed", attemptId: a.id, token: presented.token };
+  }
   const token = randomToken(32);
-  await db.update(guests).set({ resumeTokenHash: await sha256Hex(token) }).where(eq(guests.id, g.id));
+  await db
+    .update(guests)
+    .set({ resumeTokenHash: await sha256Hex(token), prevResumeTokenHash: g.resumeTokenHash, prevResumeRotatedAt: now })
+    .where(eq(guests.id, g.id));
   return { kind: "resumed", attemptId: a.id, token };
 }
 
@@ -186,6 +202,8 @@ guestPublicRoutes.post("/:code/start", async (c) => {
   );
   if (phoneWait !== null) return tooMany(c, phoneWait);
 
+  const cookieToken = guestCookieToken(c);
+  const presented = cookieToken ? { token: cookieToken, hash: await sha256Hex(cookieToken) } : null;
   let outcome: StartOutcome;
   try {
     outcome = await db.transaction(async (txRaw) => {
@@ -198,7 +216,7 @@ guestPublicRoutes.post("/:code/start", async (c) => {
         .where(and(eq(guests.linkId, link.id), eq(guests.phone, input.phone)))
         .limit(1);
       if (g) {
-        const o = await existingOutcome(tx, g, link.assignmentId);
+        const o = await existingOutcome(tx, g, link.assignmentId, presented, now);
         if (o) return o;
       }
 
@@ -245,7 +263,7 @@ guestPublicRoutes.post("/:code/start", async (c) => {
       .from(guests)
       .where(and(eq(guests.linkId, link.id), eq(guests.phone, input.phone)))
       .limit(1);
-    const o = g ? await existingOutcome(db, g, link.assignmentId) : null;
+    const o = g ? await existingOutcome(db, g, link.assignmentId, presented, now) : null;
     if (!o) throw e;
     outcome = o;
   }
