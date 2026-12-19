@@ -87,6 +87,7 @@ Repo trên GitHub → **Settings** → **Secrets and variables** → **Actions**
 | `CLOUDFLARE_API_TOKEN` | token ở mục 1.4 |
 | `CLOUDFLARE_ACCOUNT_ID` | Account ID ở mục 1.3 |
 | `DATABASE_URL` | chuỗi kết nối Neon **direct** |
+| `TEACHER_PASSWORD` | mật khẩu đầu tiên của thầy (xem mục 6) |
 
 [Tài liệu](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets).
 
@@ -122,21 +123,25 @@ pnpm --filter @ttc/api exec wrangler secret put ZALO_URL
 
 **Để không bị mất ở lần deploy sau:** phải chọn loại **Secret**. Biến thường (Text) đặt trên web **bị `wrangler deploy` ghi đè/xoá** vì file cấu hình là nguồn chuẩn; secret thì được giữ nguyên ([tài liệu](https://developers.cloudflare.com/workers/wrangler/configuration/)). Cách dễ hơn cho Zalo: thầy nhập link ngay trên web ở **Cài đặt**, không cần `ZALO_URL`.
 
-## 6. Tài khoản giáo viên đầu tiên
+## 6. Tài khoản giáo viên (tự tạo khi deploy)
 
-Chạy trên máy mình, trỏ thẳng vào Neon (script `apps/api/scripts/create-teacher.ts`):
+Trước lần deploy đầu, thêm GitHub secret **`TEACHER_PASSWORD`** (cùng chỗ với mục 3): mật khẩu mạnh, ít nhất 8 ký tự, không dùng mật khẩu demo `ttc-demo-123`.
+
+- Workflow deploy tự tạo tài khoản `thaylong` ("Thầy Long"). Muốn tên khác thì thêm GitHub **variables** `TEACHER_USERNAME`, `TEACHER_NAME`.
+- Chỉ tạo khi web **chưa có giáo viên nào**. Các lần deploy sau bỏ qua, không bao giờ ghi đè mật khẩu thầy đã đổi.
+- Đưa thầy tên đăng nhập và mật khẩu qua kênh riêng. Thầy đăng nhập, vào **Cài đặt** → đổi mật khẩu, rồi tự tạo tài khoản học sinh ở **Lớp & học sinh**.
+- Chưa đặt secret mà web chưa có giáo viên thì workflow dừng ở bước này với thông báo rõ.
+
+**Quên mật khẩu giáo viên** (chạy trên máy bạn, ghi đè mật khẩu):
 
 ```powershell
 $env:DATABASE_URL = "postgresql://... (chuỗi Neon)"
-$env:TTC_PASSWORD = "mật-khẩu-mạnh-ít-nhất-8-ký-tự"
+$env:TTC_PASSWORD = "mật-khẩu-mới"
 pnpm --filter @ttc/api create-teacher --username thaylong --name "Thầy Long"
 Remove-Item Env:DATABASE_URL, Env:TTC_PASSWORD
 ```
 
-- In `Created teacher "thaylong" (...)` là được.
-- Chạy lại với cùng `--username` sẽ **đặt lại mật khẩu** và tên (dùng khi quên mật khẩu), in `Updated`.
-- **Không** dùng mật khẩu demo `ttc-demo-123` cho web thật.
-- Lệnh chỉ lưu trong cửa sổ đang mở, nhưng PowerShell ghi lịch sử lệnh ra file: đóng cửa sổ sau khi xong và xoá các dòng chứa mật khẩu bằng `notepad (Get-PSReadLineOption).HistorySavePath`.
+PowerShell ghi lịch sử lệnh ra file: sau khi xong, xoá các dòng chứa mật khẩu bằng `notepad (Get-PSReadLineOption).HistorySavePath`.
 
 ## 7. Tên miền
 
@@ -245,7 +250,7 @@ pnpm --filter @ttc/api exec wrangler tail
 | Lỗi về bucket `ttc-assets` | Chưa bật R2 / chưa tạo bucket / sai tên | Mục 1.2 |
 | Lỗi về `workers.dev` subdomain | Chưa đặt tên miền phụ | Mục 1.1 |
 | Web mở được, đăng nhập lỗi 500 | Chưa đặt `DB_URL` hoặc sai | Mục 5 |
-| Sai mật khẩu giáo viên | — | Chạy lại `create-teacher` (mục 6) |
+| Sai mật khẩu giáo viên | — | Chạy `create-teacher` (mục 6) |
 | "Thử quá nhiều lần" | Khoá đăng nhập tạm | Đợi (tối đa 15–60 phút) hoặc trong Neon SQL Editor: `DELETE FROM auth_throttle;` |
 | Upload báo `storage_full` | R2 quá 95% của 10 GB | Xoá tài liệu cũ |
 | Mở đề đầu giờ bị chậm vài giây | Neon đang ngủ | Bình thường ngoài giờ tối; đề có giờ mở được đánh thức trước |

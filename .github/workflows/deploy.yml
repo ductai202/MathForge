@@ -28,6 +28,13 @@ jobs:
         run: pnpm --filter @ttc/api backfill:search
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      - name: Create the first teacher account (skipped if one exists)
+        run: pnpm --filter @ttc/api ensure-teacher
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          TEACHER_PASSWORD: ${{ secrets.TEACHER_PASSWORD }}
+          TEACHER_USERNAME: ${{ vars.TEACHER_USERNAME }}
+          TEACHER_NAME: ${{ vars.TEACHER_NAME }}
       - name: Deploy Worker + static assets
         run: pnpm --filter @ttc/api exec wrangler deploy
         env:
