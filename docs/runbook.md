@@ -80,6 +80,8 @@ Không có OTP: đừng dùng SĐT thật của người khác khi thử, và nh
 
 ## B. Quy trình nhập đề
 
+Hướng dẫn đầy đủ (kể cả cho AI chạy trên máy): [huong-dan-nhap-de-bang-ai.md](huong-dan-nhap-de-bang-ai.md).
+
 1. **Chuyển LaTeX sang bundle** (trên máy giáo viên, cần XeLaTeX và poppler để cắt/vẽ hình):
 
    ```powershell
@@ -101,28 +103,9 @@ Không có OTP: đừng dùng SĐT thật của người khác khi thử, và nh
 
 AI cục bộ cũng đẩy đề theo cách này: đọc JSON Schema ở `GET /api/v1/format/schema`, sinh bundle `ttc-exam/v1`, gọi `ttc push`.
 
-## C. Triển khai 0đ (Cloudflare + Neon)
+## C. Triển khai và vận hành
 
-Làm một lần:
-
-1. Tạo tài khoản [Cloudflare](https://dash.cloudflare.com) và [Neon](https://neon.tech).
-2. Neon: tạo project ở vùng Singapore. Trong cài đặt compute, đặt autoscaling tối thiểu và tối đa đều **0,25 CU**. Lấy chuỗi kết nối (dạng `postgresql://...`).
-3. Cloudflare: tạo bucket ảnh.
-   ```powershell
-   pnpm --filter @ttc/api exec wrangler r2 bucket create ttc-assets
-   ```
-4. Đặt secret cho Worker.
-   ```powershell
-   pnpm --filter @ttc/api exec wrangler secret put DB_URL
-   ```
-5. Thêm GitHub secrets cho repo: `CLOUDFLARE_API_TOKEN` (quyền Workers và R2), `CLOUDFLARE_ACCOUNT_ID`, `DATABASE_URL`.
-6. Push lên `main`: workflow `deploy.yml` sẽ test, build web, chạy migration rồi `wrangler deploy`.
-7. Tạo tài khoản giáo viên đầu tiên:
-   ```powershell
-   $env:DATABASE_URL = "postgresql://..."; $env:TTC_PASSWORD = "<mật khẩu>"
-   pnpm --filter @ttc/api create-teacher --username thaylong --name "Thầy Long"
-   ```
-8. Gắn tên miền riêng trong Cloudflare (Workers → Settings → Domains).
+Các bước tạo tài khoản, đặt secrets, bấm nút deploy, tên miền, rollback và sao lưu nằm ở **[deploy.md](deploy.md)**. Deploy chỉ chạy khi bấm **Actions → deploy → Run workflow** (nhánh `main`). Phần dưới là ghi chú vận hành.
 
 Cron `*/4 * * * *` (UTC) chạy khoảng 360 lượt/ngày. Mỗi lượt chỉ đọc 1 object R2 `system/wake-schedule.json` (thao tác lớp B, khoảng 11 nghìn lượt/tháng trên hạn mức 10 triệu), không đọc DB, nên bản thân cron không đánh thức Neon.
 - DB chỉ được ping (`select 1`) trong giờ tối 11–15 UTC (18h–23h giờ Việt Nam), hoặc khi có `opensAt` thoả `opensAt − 10 phút ≤ now ≤ opensAt + 2 phút`.

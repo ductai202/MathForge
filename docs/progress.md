@@ -1,6 +1,6 @@
 # Tiến độ
 
-Cập nhật: 2026-12-18
+Cập nhật: 2026-12-19
 
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
@@ -30,7 +30,7 @@ Cập nhật: 2026-12-18
 **Hạ tầng**
 - API Hono trên Cloudflare Worker, DB Neon (Drizzle), ảnh trên R2, SPA là static assets của cùng Worker.
 - Cron đánh thức DB 18h–23h giờ Việt Nam.
-- CI (typecheck và test) và workflow deploy.
+- CI (typecheck, test, build web) và workflow deploy **chạy tay** (`workflow_dispatch`, chỉ từ `main`); push hoặc merge không tự deploy.
 
 ## P2: chức năng đã có
 
@@ -168,12 +168,14 @@ Sau khi xong P4, ba nhóm reviewer độc lập (bảo mật, tính đúng đắ
 
 ### Chưa làm / giới hạn đã biết
 
-- **Giáo viên chưa sửa được nội dung câu hỏi** (đề bài, lời giải, nhãn, mức độ): chỉ sửa được đáp án (spec §8 yêu cầu nhiều hơn). Cần plan riêng.
+- Giáo viên sửa được trên web (nút **Sửa câu** ở màn xem trước): đề bài, phương án, ý, ô bảng trong câu, lời giải, nhãn, mức độ, đáp án. **Chưa sửa được:** đoạn dẫn chung, link video, thêm/bớt câu hoặc phương án, thêm/xoá hình.
 - Chưa đo CPU Worker thật cho tải PDF 50 MB và xuất bảng điểm lớn (đã tối ưu theo lý thuyết, xem runbook).
 - Chưa thử migration trên Neon thật; đã áp 0000–0006 sạch trên Postgres 16 và khớp `schema.ts`.
 - Chưa có OTP cho link khách: ai biết số điện thoại và link thì tiếp quản được lượt làm (quyết định thiết kế, xem phần khách).
 - Link khách dùng một lần đã dùng vẫn có thể kích hoạt hộp thoại cảnh báo lộ đáp án (cần join đếm bài nộp).
 - Cờ tải lại khi lỗi gói trang chỉ chạy một lần mỗi phiên trình duyệt.
 - Các lỗi nhỏ còn lại ghi trong các báo cáo rà soát (header bảo mật nâng cao/CSP script, giữ/xoá dữ liệu khách, mật khẩu demo của dev-server khi mở ra LAN, v.v.).
-- Cấu hình cloud (secrets, R2, Neon, domain) và việc merge vào `main` (tự động deploy + migrate production) để lại cho buổi làm cùng nhau.
+- Cấu hình cloud (secrets, R2, Neon, domain) và lần deploy đầu (bấm **Actions → deploy → Run workflow**; merge vào `main` không tự deploy hay migrate) để lại cho buổi làm cùng nhau. Hướng dẫn: [deploy.md](deploy.md).
+- `ttc convert` không hiểu `\loigiai` (lời giải đứng sau câu bị chuyển thành đoạn dẫn của câu kế tiếp, **lộ cho học sinh**) và `\dapso` (đáp số bị chép vào đề bài); câu trắc nghiệm thiếu phương án bị thêm ô trống mà không gắn nhãn; TikZ không dùng được `\usetikzlibrary`/`pgfplots`; chưa chuyển thẳng được một file `.tex` lẻ. Xem [hướng dẫn nhập đề](huong-dan-nhap-de-bang-ai.md) mục 3.
+- `ttc` chưa có lệnh `validate` riêng (chỉ kiểm khi `push`); `push` không đọc được `exam.json` có BOM; trường viết sai tên trong bundle bị bỏ qua mà không báo.
 - Khi chạy dev: tuyệt đối không mở cùng một `.local/pgdata` từ hai tiến trình (PGlite sẽ hỏng dữ liệu); dùng `TTC_LOCAL_DIR` riêng cho mỗi lần thử.

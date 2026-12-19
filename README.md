@@ -1,38 +1,49 @@
 # MathForge: Toán Thực Chiến (TTC)
 
-Hệ thống luyện đề và kiểm tra môn Toán của **Toán Thực Chiến**. Giáo viên dùng nó để đăng đề và tài liệu, học sinh dùng để ôn tập và thi thử. Khách có thể làm đề test hoặc đề quảng cáo để được tư vấn học.
+Hệ thống luyện đề và kiểm tra môn Toán của **Toán Thực Chiến**. Giáo viên đăng đề và tài liệu, giao bài và xem thống kê; học sinh ôn tập và thi thử trên điện thoại; khách làm đề test để được tư vấn học.
 
-> **Trạng thái:** giai đoạn 1 (nền tảng và nhập đề), giai đoạn 2 (học sinh và làm bài: lớp, giao đề, làm bài trên điện thoại, chấm, bảng điểm) giai đoạn 3 (khách và phễu: link mời/công khai, khách làm bài không cần tài khoản, kết quả kèm kêu gọi tư vấn, danh sách khách, cài đặt) và giai đoạn 4 (thống kê từng câu và theo chuyên đề, xuất Excel/CSV, nhập danh sách học sinh từ Excel, tài liệu PDF/video, ngân hàng câu hỏi, đánh thức DB theo lịch mở đề) đã xong code và test (P4 chờ rà soát cuối và chạy thật trên Worker), xem [tiến độ](docs/progress.md); cách chạy thử ở [runbook](docs/runbook.md). Xem [tài liệu thiết kế](docs/superpowers/specs/2026-12-16-toan-thuc-chien-design.md), [plan giai đoạn 1](docs/superpowers/plans/2026-12-16-ttc-p1-nen-tang-va-nhap-de.md) và [thiết kế giao diện](docs/design/README.md) (33 màn; code frontend phải làm theo).
+> **Trạng thái:** bốn giai đoạn (nhập đề; học sinh và làm bài; khách và phễu tư vấn; thống kê, xuất file, tài liệu, ngân hàng câu hỏi) đã xong code và test, đã chạy thử trên máy. **Chưa deploy thật** lên Cloudflare và Neon. Chi tiết ở [tiến độ](docs/progress.md).
 
-## Tính năng chính
+## Tính năng theo vai trò
 
 | Vai trò | Làm được gì |
 |---|---|
-| **Giáo viên** | Nhập đề từ LaTeX (gói `dethi`) hoặc JSON. Xem trước rồi xuất bản. Quản lý lớp và học sinh. Giao đề. Tạo link cho khách. Xem thống kê, xuất Excel. Đăng tài liệu PDF. Cấp khoá API cho AI. |
-| **Học sinh** | Ôn tập: kiểm tra đáp án ngay, xem lời giải. Kiểm tra: tính giờ, tự nộp khi hết giờ. Xem lịch sử điểm, thống kê theo chuyên đề và xem lại bài. Tải tài liệu. |
-| **Khách** | Mở link, nhập tên và SĐT, làm đề, xem điểm, rồi đăng ký tư vấn. Mỗi khách chỉ làm 1 lần: theo mã mời dùng một lần, hoặc theo SĐT. |
+| **Giáo viên** | Nhập đề từ LaTeX (gói `dethi`) hoặc JSON, xem trước, sửa câu hỏi và đáp án, xuất bản. Ngân hàng câu hỏi và ghép đề. Quản lý lớp, nhập danh sách học sinh từ Excel, duyệt đăng ký, đặt lại mật khẩu. Giao đề (kiểm tra hoặc ôn tập, trộn câu và phương án, giờ mở, hạn nộp). Bảng điểm, thống kê từng câu, xuất Excel/CSV. Tài liệu PDF và video. Link và mã QR cho khách, danh sách khách. Khoá API cho công cụ và AI. |
+| **Học sinh** | Đăng ký bằng mã lớp. Làm bài kiểm tra có đồng hồ, tự lưu, tự nộp khi hết giờ. Ôn tập: kiểm đáp án ngay, xem lời giải. Xem lại bài, lịch sử, thống kê theo chuyên đề. Xem tài liệu. |
+| **Khách** | Mở link, nhập tên và SĐT, làm đề không cần tài khoản, xem điểm và nhận xét, yêu cầu gọi tư vấn. Link mời dành cho một người; link công khai mỗi SĐT một lượt. |
 
-Hệ thống hỗ trợ 3 loại câu hỏi và chấm tự động cả 3:
-- trắc nghiệm A–D;
-- đúng/sai 4 ý, chấm theo thang của Bộ;
-- trả lời ngắn/điền số, so khớp theo giá trị (ví dụ `4/3` khớp `8/6`, `1,5` khớp `1.5`).
+Ba loại câu hỏi, đều chấm tự động: trắc nghiệm A–D; đúng/sai 4 ý (chấm theo thang của Bộ); trả lời ngắn so theo giá trị (`4/3` khớp `8/6`, `1,5` khớp `1.5`).
 
-## Kiến trúc
+## Công nghệ và kiến trúc
+
+TypeScript, pnpm workspaces, zod, Vitest · Hono, Drizzle ORM · Cloudflare Workers và R2, Neon Postgres · React, Vite, KaTeX.
 
 ```
 Máy giáo viên: ttc CLI (dethi .tex → exam.json + ảnh)  ─┐
-AI local: tự sinh exam.json theo JSON Schema            ─┤ push qua API
+AI trên máy: tự soạn exam.json (ttc-exam/v1)           ─┤ ttc push (khoá API)
 Trình duyệt: React SPA ──────────────► Cloudflare Worker (Hono)
-                                         ├─ Neon Postgres (Drizzle)
-                                         └─ Cloudflare R2 (ảnh, PDF)
+                                         ├─ Neon Postgres
+                                         └─ Cloudflare R2 (ảnh, PDF, lịch đánh thức DB)
 ```
 
-- **Chạy miễn phí ở quy mô hiện tại** (khoảng 15–20 người làm bài cùng lúc), dùng gói Free của Cloudflare Workers, Neon và R2.
-- **Định dạng đề chuẩn `ttc-exam/v1`** là hợp đồng chung cho CLI, AI và web. JSON Schema được công bố tại `GET /api/v1/format/schema`.
-- **Việc chuyển LaTeX chạy trên máy giáo viên**, nên máy chủ không cần cài XeLaTeX.
-- **Web không giữ trạng thái**, nên khi học sinh tăng chỉ cần đổi gói hoặc chuyển hạ tầng, không phải viết lại code.
+- Thiết kế để chạy trong gói miễn phí ở quy mô khoảng 15–20 người làm bài cùng lúc.
+- `ttc-exam/v1` là định dạng chung cho CLI, AI và web; JSON Schema ở `GET /api/v1/format/schema`.
+- LaTeX được chuyển trên máy giáo viên, máy chủ không cần XeLaTeX.
 
-## Chạy thử nhanh
+## Cấu trúc thư mục
+
+```
+packages/core     định dạng đề, chấm điểm, markup, upload, ghi xlsx (dùng chung)
+tools/ttc-cli     lệnh `ttc convert` (dethi → bundle) và `ttc push`
+apps/api          Cloudflare Worker: Hono + Drizzle + R2, migration ở apps/api/drizzle
+apps/web          React SPA (Vite): giao diện giáo viên, học sinh, khách
+docs/             hướng dẫn, thiết kế, plan; docs/examples là đề mẫu tự soạn
+.github/          CI và workflow deploy
+```
+
+## Chạy thử trên máy
+
+Cần Node ≥ 22 và pnpm (`npm install -g pnpm@11.20.0`). Không cần tài khoản cloud.
 
 ```powershell
 pnpm install
@@ -40,28 +51,51 @@ pnpm --filter @ttc/web build
 pnpm --filter @ttc/api dev
 ```
 
-Mở http://localhost:8787, đăng nhập `thaylong` / `ttc-demo-123`. Chi tiết (nhập đề, triển khai 0đ) trong [runbook](docs/runbook.md).
+Mở http://localhost:8787. Tài khoản demo (chỉ tạo khi DB trống): giáo viên `thaylong` / `ttc-demo-123`; học sinh `0900000001` / `ttc-demo-123`.
 
-## Cấu trúc
+- Sửa giao diện có hot reload: `pnpm dev`, rồi mở http://localhost:5173.
+- Dữ liệu ở `.local/`. **Không mở cùng một `.local/pgdata` từ hai tiến trình** (DB sẽ hỏng). Chạy thêm server thì đặt `TTC_LOCAL_DIR` và `PORT` khác.
+- Cách thử từng luồng và thử trên điện thoại: [runbook](docs/runbook.md).
 
+Đẩy đề mẫu (tạo khoá ở menu **Khoá API** trước):
+
+```powershell
+$env:TTC_API_KEY = "ttc_..."
+node tools/ttc-cli/bin/ttc.mjs convert docs/examples/dethi-mau -o bundle-out --prefix vidu
+node tools/ttc-cli/bin/ttc.mjs push bundle-out --api http://localhost:8787
 ```
-packages/core     định dạng đề, chấm điểm, markup, upload bundle (dùng chung)
-tools/ttc-cli     lệnh `ttc convert` (dethi → bundle) và `ttc push`
-apps/api          Cloudflare Worker: Hono + Drizzle + R2
-apps/web          React SPA (Vite): giao diện giáo viên, học sinh, khách
-docs/             thiết kế, plan, runbook triển khai
+
+## Kiểm thử
+
+```powershell
+pnpm typecheck
+pnpm test
 ```
 
-## Lộ trình
+Test dùng PGlite và kho file trong bộ nhớ, không cần mạng. CI chạy typecheck, test và build web ở mỗi push và pull request.
 
-| Giai đoạn | Nội dung |
+## Deploy
+
+Deploy **bằng tay**: GitHub → **Actions** → **deploy** → **Run workflow** (nhánh `main`). Merge vào `main` không tự deploy. Lần đầu cần tạo tài khoản Cloudflare, Neon và đặt secrets: làm theo [hướng dẫn deploy](docs/deploy.md).
+
+## Tài liệu
+
+| Tài liệu | Nội dung |
 |---|---|
-| **P1** | Nền tảng và nhập đề: CLI `dethi`, API, nhập và xem trước đề, triển khai 0đ |
-| P2 | Học sinh và làm bài: lớp, giao đề, ôn tập/kiểm tra, tự lưu, chấm, lịch sử |
-| P3 | Khách và phễu: link mời và link công khai, form khách, CTA |
-| P4 | Thống kê, xuất Excel, tài liệu PDF, ngân hàng câu hỏi |
-| Sau này | Tự luận và chấm tay, trợ giảng, OTP, MCP server cho AI |
+| [docs/deploy.md](docs/deploy.md) | Đưa lên mạng từng bước, tên miền, rollback, sao lưu, chi phí, sự cố |
+| [docs/huong-dan-nhap-de-bang-ai.md](docs/huong-dan-nhap-de-bang-ai.md) | Cho thầy và AI trên máy: đường đi từ `.tex` lên web, định dạng đề, lệnh |
+| [docs/runbook.md](docs/runbook.md) | Chạy thử từng luồng, ghi chú vận hành |
+| [docs/progress.md](docs/progress.md) | Đã làm gì, giới hạn đã biết |
+| [Thiết kế hệ thống](docs/superpowers/specs/2026-12-16-toan-thuc-chien-design.md) · [Giao diện 33 màn](docs/design/README.md) | Spec và thiết kế (frontend phải làm theo) |
 
-## Công nghệ
+## Giới hạn đã biết
 
-TypeScript, pnpm workspaces, Vitest, zod, Hono, Drizzle ORM, Cloudflare Workers và R2, Neon Postgres, React, Vite, KaTeX.
+Trích những điểm quan trọng; đầy đủ ở [progress.md](docs/progress.md).
+
+- Chưa chạy thật trên Neon, R2 và Cloudflare Workers. Chưa đo CPU cho upload PDF 50 MB và xuất bảng điểm lớn; đăng nhập và đổi mật khẩu có thể vượt 10 ms CPU của gói miễn phí.
+- Trên web chưa sửa được đoạn dẫn chung, link video, chưa thêm/bớt câu, phương án hay hình (phải sửa `exam.json` rồi nhập lại khi đề còn nháp).
+- Không có OTP cho khách: ai biết link và SĐT của một khách có thể làm tiếp hoặc xem kết quả của khách đó.
+- `ttc convert` không hiểu `\loigiai` và `\dapso`: lời giải hoặc đáp số có thể lọt vào phần học sinh nhìn thấy. Đọc [hướng dẫn nhập đề](docs/huong-dan-nhap-de-bang-ai.md) mục 3.3 trước khi chuyển.
+- Dựng hình TikZ bằng XeLaTeX chưa được chạy thật (chỉ test bằng lệnh giả).
+- `ttc` chưa có lệnh `validate` riêng; `push` không đọc được `exam.json` có BOM; trường viết sai tên bị bỏ qua mà không báo.
+- Tải PDF không hỗ trợ `Range`. CSV mở bằng Excel locale Việt Nam bị dồn cột (dùng nút Xuất Excel).
