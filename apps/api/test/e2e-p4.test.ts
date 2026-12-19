@@ -435,7 +435,7 @@ describe("P4 journey (end to end)", () => {
     expect(tl.items.find((d: any) => d.id === dPublic.id).downloads).toBe(6); // S1, S3, OUT, B, anon, guest
 
     // Hạn mức: documents + assets không vượt 95% của 10 GiB.
-    const limit = (STORAGE_QUOTA_BYTES * 95) / 100;
+    const limit = Math.floor((STORAGE_QUOTA_BYTES * 95) / 100);
     let rest = limit - tl.usedBytes - 100;
     const fill: number[] = [];
     while (rest > 0) {

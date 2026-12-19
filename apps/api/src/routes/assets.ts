@@ -1,8 +1,10 @@
 import { eq } from "drizzle-orm";
+import { STORAGE_QUOTA_BYTES } from "@ttc/core";
 import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
 import { sha256HexOfBuffer } from "../auth/tokens";
 import { assets } from "../db/schema";
+import { usedBytes } from "../documents/upload";
 import { isUuid } from "../util";
 
 export const MAX_ASSET_BYTES = 15 * 1024 * 1024;
@@ -38,6 +40,8 @@ assetRoutes.put("/", requireUser({ roles: ["teacher"], allowApiKey: true }), asy
     if (!(await blobs.has(r2Key))) await blobs.put(r2Key, body, mime); // tự chữa nếu blob bị mất
     return respond(existing.id, 200);
   }
+  if ((await usedBytes(db)) + body.byteLength > Math.floor((STORAGE_QUOTA_BYTES * 95) / 100))
+    return c.json({ error: "storage_full" }, 507);
   await blobs.put(r2Key, body, mime);
   const [row] = await db
     .insert(assets)
