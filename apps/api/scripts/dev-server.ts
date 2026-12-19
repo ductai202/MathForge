@@ -176,8 +176,8 @@ function demoBundle() {
 }
 
 /**
- * Chỉ chạy khi giáo viên demo có lớp HSA-K25, chưa có đề `demo-p4-thong-ke` và chưa có bài nộp nào của học sinh
- * (DB đang dùng thật thì đã có số liệu, không chèn gì). Tạo đề demo (đã xuất bản), 2 học sinh demo nữa,
+ * Chỉ chạy khi giáo viên demo có lớp HSA-K25, chưa có đề `demo-p4-thong-ke` và DB hoàn toàn chưa có bài giao nào
+ * (DB đang dùng thật thì đã có bài giao, không chèn gì). Tạo đề demo (đã xuất bản), 2 học sinh demo nữa,
  * hai bài giao đã đóng (40 và 10 ngày trước) kèm bài nộp, để màn thống kê có dữ liệu.
  */
 async function seedDemoStats(db: Db, teacherUsername: string) {
@@ -190,13 +190,9 @@ async function seedDemoStats(db: Db, teacherUsername: string) {
   if (!cls) return;
   const [taken] = await db.select({ id: schema.exams.id }).from(schema.exams).where(eq(schema.exams.code, DEMO_EXAM_CODE));
   if (taken) return;
-  const [anyAttempt] = await db
-    .select({ id: schema.attempts.id })
-    .from(schema.attempts)
-    .innerJoin(schema.assignments, eq(schema.assignments.id, schema.attempts.assignmentId))
-    .where(and(eq(schema.assignments.teacherId, t.id), isNotNull(schema.attempts.studentId)))
-    .limit(1);
-  if (anyAttempt) return;
+  // Chỉ seed khi DB chưa có bất kỳ bài giao nào (kể cả bài giao ẩn của link khách, của giáo viên khác).
+  const [anyAssignment] = await db.select({ id: schema.assignments.id }).from(schema.assignments).limit(1);
+  if (anyAssignment) return;
 
   const v = validateBundle(demoBundle());
   if (!v.ok) throw new Error(`demo bundle invalid: ${JSON.stringify(v.issues)}`);

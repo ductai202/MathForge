@@ -106,11 +106,11 @@ Cập nhật: 2026-12-18
 
 | Gói | Số test |
 |---|---|
-| `@ttc/core` | 126 |
-| `@ttc/api` | 465 (gồm luồng end-to-end P1, P2 `e2e-p2`, khách P3 `e2e-p3` và P4 `e2e-p4`) |
+| `@ttc/core` | 131 |
+| `@ttc/api` | 533 (gồm luồng end-to-end P1, P2 `e2e-p2`, khách P3 `e2e-p3` và P4 `e2e-p4`) |
 | `@ttc/web` | 459 (gồm test từng trang với API giả, tự lưu, đồng hồ, các màn khách, tài liệu, ngân hàng, nhập danh sách, thống kê) |
 | `@ttc/cli` | 125 |
-| **Tổng** | **1.175** |
+| **Tổng** | **1.248** |
 
 P1, đã chạy thật trên máy: chuyển 21 đề mẫu (1.050 câu, đối chiếu đáp án với `dapan.tex`), đẩy cả 21 đề vào server local bằng `ttc push`, xem trước trên trình duyệt, sửa đáp án, xuất bản.
 
@@ -128,7 +128,7 @@ P4, đã chạy thử trên server local bằng trình duyệt (2026-12-18, DB P
 - Trong 21 đề mẫu có 1 câu bảng đáp án của sách bị lệch (đề 18, câu 5), được gắn nhãn để thầy kiểm.
 - Ô "Ghi nhớ đăng nhập 30 ngày" ở màn đăng nhập chưa có tác dụng (phiên luôn 30 ngày).
 - **Đổi mật khẩu chạy PBKDF2 hai lần** (kiểm mật khẩu cũ rồi băm mật khẩu mới) khi không phải lần đổi bắt buộc, nên có thể vượt 10 ms CPU của gói Workers miễn phí. Các endpoint khác băm nhiều nhất một lần.
-- **Giới hạn tần suất** (bảng `auth_throttle`, `apps/api/src/auth/throttle.ts`, cộng nguyên tử bằng `INSERT .. ON CONFLICT`): đăng nhập sai 5 lần/15 phút theo định danh (tên đăng nhập, số điện thoại hoặc mã TTC) và 30 lần/15 phút theo IP; đăng ký 10 lần/giờ/IP; quên mật khẩu 5 lần/giờ/IP và 3 lần/giờ/số điện thoại; đổi mật khẩu sai 5 lần/15 phút/người dùng. Vượt thì trả 429 `too_many_attempts` kèm `Retry-After`, kiểm trước khi băm PBKDF2. Đăng nhập đúng không tính và xoá bộ đếm của định danh đó. Khoá chỉ chứa SHA-256 (không lưu số điện thoại hay IP thô); hết cửa sổ là tự mở, không khoá tài khoản vĩnh viễn. Giới hạn: IP lấy từ `cf-connecting-ip` (rồi `x-forwarded-for`); kẻ xấu cố ý nhập sai 5 lần có thể chặn một học sinh trong tối đa 15 phút; kiểm rồi mới cộng nên một loạt request đồng thời có thể vượt hạn mức vài lần. Hàng cũ hơn 1 ngày được dọn ngẫu nhiên (~1% request).
+- **Giới hạn tần suất** (bảng `auth_throttle`, `apps/api/src/auth/throttle.ts`, cộng nguyên tử bằng `INSERT .. ON CONFLICT`): đăng nhập sai 5 lần/15 phút theo cặp (định danh, IP) (định danh là tên đăng nhập, số điện thoại hoặc mã TTC), thêm trần 100 lần/15 phút theo định danh trên mọi IP, và 30 lần/15 phút theo IP; tra mã lớp công khai 60 lần/15 phút/IP; `start` link khách 5 lần/giờ cho mỗi (link, SĐT); đăng ký 10 lần/giờ/IP; quên mật khẩu 5 lần/giờ/IP và 3 lần/giờ/số điện thoại; đổi mật khẩu sai 5 lần/15 phút/người dùng. Vượt thì trả 429 `too_many_attempts` kèm `Retry-After`, giữ chỗ (cộng nguyên tử) trước khi băm PBKDF2 nên một loạt request song song không vượt được hạn mức. Đăng nhập đúng trả lại lượt đã giữ và xoá bộ đếm (định danh, IP). Khoá chỉ chứa SHA-256 (không lưu số điện thoại hay IP thô); hết cửa sổ là tự mở, không khoá tài khoản vĩnh viễn. Giới hạn: IP lấy từ `cf-connecting-ip` (rồi `x-forwarded-for`); người lạ nhập sai chỉ khoá được cặp (định danh, IP) của chính họ, không khoá được chủ tài khoản ở IP khác (trần theo định danh 100 lần/15 phút vẫn chặn dò phân tán). Đếm lỗi dò mã link khách (`guestMiss`) vẫn chỉ tính lần sai nên một loạt request song song chứa mã đúng không bị chặn, các lần sai thì tối đa 30. Hàng cũ hơn 1 ngày được dọn ngẫu nhiên (~1% request).
 - Form giao đề ghép "học sinh đã nằm trong lớp được chọn" **theo tên lớp** (danh sách tìm học sinh trả tên lớp, không trả id lớp), nên hai lớp trùng tên có thể làm tóm tắt số học sinh sai lệch. Máy chủ vẫn giao đúng theo id.
 - Tự lưu: lỗi mạng hoặc 5xx thì giữ thay đổi và thử lại sau 5 giây (và khi có mạng lại, khi tải lại trang). Lỗi 400 với cả lô thì gửi lại từng câu và chỉ bỏ câu bị máy chủ từ chối thật sự; câu bị 400 bị bỏ, không thử lại. 409 `attempt_closed` thì chuyển sang trang kết quả.
 - Tải lại trang giữa bài thì quay về câu 1 (câu đã chọn vẫn còn, chỉ vị trí đang xem không được nhớ).
