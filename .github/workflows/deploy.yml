@@ -1,9 +1,13 @@
 name: deploy
+# Chỉ chạy khi bấm nút: GitHub → tab Actions → deploy → Run workflow (chọn nhánh main).
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
