@@ -292,11 +292,6 @@ examRoutes.patch("/:id/questions/:number", manage, async (c) => {
   const e = await loadExam(db, c.req.param("id"));
   const num = Number(c.req.param("number"));
   if (!e || !Number.isInteger(num) || num < 1 || num > 100_000) return c.json({ error: "not_found" }, 404);
-  const [row] = await db
-    .select()
-    .from(questions)
-    .where(and(eq(questions.examId, e.id), eq(questions.number, num)));
-  if (!row) return c.json({ error: "not_found" }, 404);
   const body = await readJson(c);
   if (!isObject(body)) return c.json({ error: "invalid_body" }, 400);
   const unknown = Object.keys(body).filter((k) => !EDITABLE.includes(k));
@@ -307,52 +302,62 @@ examRoutes.patch("/:id/questions/:number", manage, async (c) => {
     return c.json({ error: "invalid_body", issues: [{ path: "", message: "không có trường nào để sửa" }] }, 400);
   }
 
-  // Zod bỏ qua khoá lạ, nên phải tự chặn phương án/ý gửi cho loại câu khác.
-  const wrongType = [
-    ...("choices" in body && row.type !== "mcq" ? ["choices"] : []),
-    ...("statements" in body && row.type !== "true_false" ? ["statements"] : []),
-  ];
-  if (wrongType.length) {
-    return c.json({ error: "invalid_question", issues: wrongType.map((path) => ({ path, message: "loại câu này không có trường đó" })) }, 400);
-  }
+  const result = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(questions)
+      .where(and(eq(questions.examId, e.id), eq(questions.number, num)))
+      .for("update");
+    if (!row) return null;
 
-  let group: { key: string; content: unknown } | null = null;
-  if (row.groupId) {
-    const [g] = await db.select().from(questionGroups).where(eq(questionGroups.id, row.groupId));
-    if (g) group = { key: g.key, content: g.content };
-  }
-  const merged: Record<string, unknown> = { ...rowToQuestion(row, group?.key ?? null) };
-  for (const k of EDITABLE) {
-    if (!(k in body)) continue;
-    if (body[k] === null && CLEARABLE.includes(k)) delete merged[k];
-    else merged[k] = body[k];
-  }
-  const v = validateBundle({
-    format: EXAM_FORMAT,
-    exam: { title: "x", code: "xx" },
-    groups: group ? [{ id: group.key, content: group.content }] : [],
-    questions: [merged],
+    // Zod bỏ qua khoá lạ, nên phải tự chặn phương án/ý gửi cho loại câu khác.
+    const wrongType = [
+      ...("choices" in body && row.type !== "mcq" ? ["choices"] : []),
+      ...("statements" in body && row.type !== "true_false" ? ["statements"] : []),
+    ];
+    if (wrongType.length) {
+      return { issues: wrongType.map((path) => ({ path, message: "loại câu này không có trường đó" })) };
+    }
+
+    let group: { key: string; content: unknown } | null = null;
+    if (row.groupId) {
+      const [g] = await tx.select().from(questionGroups).where(eq(questionGroups.id, row.groupId));
+      if (g) group = { key: g.key, content: g.content };
+    }
+    const merged: Record<string, unknown> = { ...rowToQuestion(row, group?.key ?? null) };
+    for (const k of EDITABLE) {
+      if (!(k in body)) continue;
+      if (body[k] === null && CLEARABLE.includes(k)) delete merged[k];
+      else merged[k] = body[k];
+    }
+    const v = validateBundle({
+      format: EXAM_FORMAT,
+      exam: { title: "x", code: "xx" },
+      groups: group ? [{ id: group.key, content: group.content }] : [],
+      questions: [merged],
+    });
+    if (!v.ok) {
+      const issues = v.issues.map((i) => ({ ...i, path: i.path.replace(/^questions\[0\]\.?/, "") }));
+      return { issues };
+    }
+    const q = v.bundle.questions[0]!;
+    const sentBlocks = BLOCK_FIELDS.filter((k) => k in body);
+    const issues = blankIssues(q, body);
+    if (sentBlocks.length) {
+      const refs = imageRefs(v.bundle).filter((r) => sentBlocks.some((k) => r.path.startsWith(`questions[0].${k}`)));
+      issues.push(...(await assetIssues(tx as unknown as Db, refs)).map((i) => ({ ...i, path: i.path.replace(/^questions\[0\]\./, "") })));
+    }
+    if (issues.length) return { issues };
+    // Chỉ ghi cột có trong body (cộng search_text): cột khác giữ nguyên, không ghi đè lần sửa khác.
+    const next = questionToRow(q, e.id, row.groupId);
+    const set: Partial<typeof next> = { searchText: next.searchText };
+    for (const k of EDITABLE) if (k in body) Object.assign(set, { [k]: next[k as keyof typeof next] });
+    const [updated] = await tx.update(questions).set(set).where(eq(questions.id, row.id)).returning();
+    return { question: rowToQuestion(updated!, group?.key ?? null) };
   });
-  if (!v.ok) {
-    const issues = v.issues.map((i) => ({ ...i, path: i.path.replace(/^questions\[0\]\.?/, "") }));
-    return c.json({ error: "invalid_question", issues }, 400);
-  }
-  const q = v.bundle.questions[0]!;
-  const sentBlocks = BLOCK_FIELDS.filter((k) => k in body);
-  const issues = blankIssues(q, body);
-  if (sentBlocks.length) {
-    const refs = imageRefs(v.bundle).filter((r) => sentBlocks.some((k) => r.path.startsWith(`questions[0].${k}`)));
-    issues.push(...(await assetIssues(db, refs)).map((i) => ({ ...i, path: i.path.replace(/^questions\[0\]\./, "") })));
-  }
-  if (issues.length) return c.json({ error: "invalid_question", issues }, 400);
-  // Số câu, loại, nhóm và điểm không sửa được.
-  const { examId: _e, number: _n, groupId: _g, type: _t, points: _p, ...set } = questionToRow(q, e.id, row.groupId);
-  const [updated] = await db
-    .update(questions)
-    .set(set)
-    .where(eq(questions.id, row.id))
-    .returning();
+  if (!result) return c.json({ error: "not_found" }, 404);
+  if ("issues" in result) return c.json({ error: "invalid_question", issues: result.issues }, 400);
   // Đổi đáp án/chấp nhận: chấm lại mọi bài đã nộp của đề này để đáp án sai không còn tác động tới học sinh.
   const regraded = "answer" in body || "accept" in body ? await regradeQuestion(db, e.id, num, c.get("now")()) : 0;
-  return c.json({ question: rowToQuestion(updated!, group?.key ?? null), regraded });
+  return c.json({ question: result.question, regraded });
 });

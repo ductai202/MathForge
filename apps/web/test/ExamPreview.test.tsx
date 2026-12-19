@@ -331,14 +331,89 @@ describe("ExamPreview: sửa câu", () => {
     });
   });
 
-  it("removes a solution that was emptied, and removes the flag by default", async () => {
+  it("fixing text on a flagged question keeps the flag and sends no tags", async () => {
+    const s = setup();
+    s.api.set("PATCH /exams/e1/questions/4", { json: {} });
+    renderRoute("/teacher/exams/e1");
+    const dlg = await open(4);
+    expect(within(dlg).getByRole("checkbox", { name: "Bỏ cờ “Cần kiểm tra”" })).not.toBeChecked();
+    type(dlg, "Đề bài", "Tính số trung bình");
+    save(dlg);
+    await waitFor(() => expect(s.api.to("PATCH", "/exams/e1/questions/4")).toHaveLength(1));
+    expect(s.api.to("PATCH", "/exams/e1/questions/4")[0]!.body).toEqual({ content: t("Tính số trung bình") });
+  });
+
+  it("never sends untouched tags, even ones the tag box cannot round-trip", async () => {
+    const d = detail();
+    (d.questions[0] as { tags: string[] }).tags = [" a;b ", "x", "x"];
+    const s = setup(d);
+    s.api.set("PATCH /exams/e1/questions/3", { json: {} });
+    renderRoute("/teacher/exams/e1");
+    const dlg = await open(3);
+    type(dlg, "Đề bài", "khác");
+    save(dlg);
+    await waitFor(() => expect(s.api.to("PATCH", "/exams/e1/questions/3")).toHaveLength(1));
+    expect(s.api.to("PATCH", "/exams/e1/questions/3")[0]!.body).toEqual({ content: t("khác") });
+  });
+
+  it("asks to confirm option edits on a published exam (answers are stored by letter)", async () => {
+    const s = setup(detail({ status: "published" }, false));
+    s.api.set("PATCH /exams/e1/questions/3", { json: {} });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderRoute("/teacher/exams/e1");
+    const dlg = await open(3);
+    type(dlg, "Phương án A", "-1");
+    save(dlg);
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Không đổi thứ tự phương án/ý: bài đã làm lưu theo chữ A–D / a–d"));
+    expect(s.api.to("PATCH", "/exams/e1/questions/3")).toHaveLength(0);
+    confirm.mockReturnValue(true);
+    save(dlg);
+    await waitFor(() => expect(s.api.to("PATCH", "/exams/e1/questions/3")).toHaveLength(1));
+    confirm.mockRestore();
+  });
+
+  it("does not ask when a published exam's stem changes, or on a draft", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    for (const [status, label] of [["published", "Đề bài"], ["draft", "Phương án A"]] as const) {
+      const s = setup(detail({ status }, false));
+      s.api.set("PATCH /exams/e1/questions/3", { json: {} });
+      const view = renderRoute("/teacher/exams/e1");
+      const dlg = await open(3);
+      type(dlg, label, "-1");
+      save(dlg);
+      await waitFor(() => expect(s.api.to("PATCH", "/exams/e1/questions/3")).toHaveLength(1));
+      view.unmount();
+    }
+    expect(confirm).not.toHaveBeenCalled();
+    confirm.mockRestore();
+  });
+
+  it("cannot be closed while saving", async () => {
+    const s = setup();
+    let finish!: () => void;
+    s.api.set("PATCH /exams/e1/questions/3", () => new Promise((r) => (finish = () => r({ json: {} }))));
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderRoute("/teacher/exams/e1");
+    const dlg = await open(3);
+    type(dlg, "Đề bài", "khác");
+    save(dlg);
+    await waitFor(() => expect(within(dlg).getByRole("button", { name: "Huỷ" })).toBeDisabled());
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(confirm).not.toHaveBeenCalled();
+    finish();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    confirm.mockRestore();
+  });
+
+  it("removes a solution that was emptied; ticking the box removes the flag", async () => {
     const d = detail();
     (d.questions[1] as { solution?: unknown }).solution = t("cũ");
     const s = setup(d);
     s.api.set("PATCH /exams/e1/questions/4", { json: {} });
     renderRoute("/teacher/exams/e1");
     const dlg = await open(4);
-    expect(within(dlg).getByRole("checkbox", { name: "Bỏ cờ “Cần kiểm tra”" })).toBeChecked();
+    fireEvent.click(within(dlg).getByRole("checkbox", { name: "Bỏ cờ “Cần kiểm tra”" }));
     type(dlg, "Lời giải", "  ");
     save(dlg);
     await waitFor(() => expect(s.api.to("PATCH", "/exams/e1/questions/4")).toHaveLength(1));

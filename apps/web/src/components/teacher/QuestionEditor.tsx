@@ -9,6 +9,7 @@ import { RichContent } from "../RichContent";
 import { AnswerFields, CHOICES, STATEMENTS, answerDraft, answerPatch, splitList, type AnswerDraft } from "./AnswerFields";
 
 const LEVELS = ["NB", "TH", "VD", "VDC"];
+const KEEP_ORDER = "Không đổi thứ tự phương án/ý: bài đã làm lưu theo chữ A–D / a–d";
 
 /** Mỗi ô soạn luôn có ít nhất một đoạn chữ để gõ vào (câu chưa có lời giải, phương án chỉ có hình). */
 const editable = (blocks: Block[]): Block[] => (blocks.some((b) => b.type === "text") ? blocks : [...blocks, { type: "text", text: "" }]);
@@ -37,12 +38,16 @@ function toDraft(q: QuestionInput): Draft {
     tags: (q.tags ?? []).filter((t) => t !== FLAG_TAG).join("; "),
     level: q.level ?? "",
     answer: answerDraft(q),
-    unflag: isFlagged(q),
+    // Mặc định giữ cờ: sửa lỗi chính tả không có nghĩa là đã kiểm tra xong câu.
+    unflag: false,
   };
 }
 
-function draftTags(q: QuestionInput, d: Draft): string[] {
-  const tags = splitList(d.tags).filter((t) => t !== FLAG_TAG);
+const tagsTouched = (before: Draft, d: Draft) => d.tags !== before.tags || d.unflag !== before.unflag;
+
+function draftTags(q: QuestionInput, before: Draft, d: Draft): string[] {
+  // Ô nhãn không đổi thì giữ nguyên nhãn đang lưu, không tách lại từ chữ.
+  const tags = (d.tags === before.tags ? (q.tags ?? []) : splitList(d.tags)).filter((t) => t !== FLAG_TAG);
   return isFlagged(q) && !d.unflag ? [...tags, FLAG_TAG] : tags;
 }
 
@@ -56,8 +61,9 @@ function buildPatch(q: QuestionInput, before: Draft, d: Draft) {
     patch.content = cleaned(d.content);
     if (!hasVisibleContent(d.content)) blank.push("đề bài");
   }
-  if (d.parts.some((p, i) => changed(before.parts[i]!, p))) {
-    patch[q.type === "mcq" ? "choices" : "statements"] = d.parts.map(cleaned);
+  const partsChanged = d.parts.some((p, i) => changed(before.parts[i]!, p));
+  if (partsChanged) {
+    patch[q.type === "mcq" ? "choices" : "statements"] = d.parts.map((p, i) => (changed(before.parts[i]!, p) ? cleaned(p) : partsOf(q)[i]!));
     d.parts.forEach((p, i) => {
       if (!hasVisibleContent(p)) blank.push(q.type === "mcq" ? `phương án ${CHOICES[i]}` : `ý ${STATEMENTS[i]}`);
     });
@@ -75,22 +81,19 @@ function buildPatch(q: QuestionInput, before: Draft, d: Draft) {
   }
   if (!same(was.accept, now.accept)) patch.accept = now.accept;
 
-  const tags = draftTags(q, d);
-  const oldTags = q.tags ?? [];
-  // So không theo thứ tự: cờ được ghép lại ở cuối nên thứ tự có thể khác dù không sửa gì.
-  if (!same([...tags].sort(), [...oldTags].sort())) patch.tags = tags;
+  if (tagsTouched(before, d)) patch.tags = draftTags(q, before, d);
   if (d.level !== before.level) patch.level = d.level || null;
-  return { patch, blank };
+  return { patch, blank, partsChanged };
 }
 
 /** Câu hỏi như sẽ được lưu, để xem trước. */
-function previewQuestion(q: QuestionInput, d: Draft): QuestionInput {
+function previewQuestion(q: QuestionInput, before: Draft, d: Draft): QuestionInput {
   const { answer, accept } = answerPatch(q.type, d.answer);
   return {
     ...q,
     content: cleaned(d.content),
     solution: cleaned(d.solution),
-    tags: draftTags(q, d),
+    tags: draftTags(q, before, d),
     level: d.level || undefined,
     answer,
     ...(q.type === "mcq" ? { choices: d.parts.map(cleaned) } : {}),
@@ -193,12 +196,6 @@ export function QuestionEditor({
     setDraft((d) => ({ ...d, ...p }));
   };
 
-  const close = () => {
-    if (!same(before, draft) && !window.confirm("Bỏ các thay đổi chưa lưu?")) return;
-    onClose();
-  };
-  const ref = useDialogFocus<HTMLDivElement>(close);
-
   const save = useMutation({
     mutationFn: (patch: Record<string, unknown>) => api<unknown>(`/exams/${examId}/questions/${q.number}`, { method: "PATCH", json: patch }),
     onSuccess: async () => {
@@ -207,10 +204,19 @@ export function QuestionEditor({
     },
   });
 
+  const close = () => {
+    // Đang lưu thì không đóng: đóng lúc này người dùng không biết lưu được hay không.
+    if (save.isPending) return;
+    if (!same(before, draft) && !window.confirm("Bỏ các thay đổi chưa lưu?")) return;
+    onClose();
+  };
+  const ref = useDialogFocus<HTMLDivElement>(close);
+
   const submit = () => {
-    const { patch, blank } = buildPatch(original, before, draft);
+    const { patch, blank, partsChanged } = buildPatch(original, before, draft);
     if (blank.length) return setBlankError(`Không được để trống: ${blank.join(", ")}.`);
     if (Object.keys(patch).length === 0) return onClose();
+    if (published && partsChanged && !window.confirm(`${KEEP_ORDER}. Lưu câu này?`)) return;
     save.mutate(patch);
   };
 
@@ -293,7 +299,7 @@ export function QuestionEditor({
           </form>
           <section aria-label="Xem trước" className="flex-[1_1_380px] min-w-0 bg-bg rounded-xl p-3 flex flex-col gap-2 lg:sticky lg:top-0">
             <h3 className="m-0 text-sm text-navy">Xem trước</h3>
-            <QuestionView q={previewQuestion(original, draft)} group={group} showAnswer preview />
+            <QuestionView q={previewQuestion(original, before, draft)} group={group} showAnswer preview />
           </section>
         </div>
         {error && (
@@ -302,7 +308,7 @@ export function QuestionEditor({
           </div>
         )}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={close} className="min-h-11 px-4 rounded-[10px] border border-border bg-white text-sm font-semibold text-navy">
+          <button type="button" onClick={close} disabled={save.isPending} className="min-h-11 px-4 rounded-[10px] border border-border bg-white text-sm font-semibold text-navy">
             Huỷ
           </button>
           <button

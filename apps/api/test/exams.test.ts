@@ -1,5 +1,5 @@
 import { validateBundle } from "@ttc/core";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { exams, questionGroups, questions } from "../src/db/schema";
 import { createHarness, fakePng, makeBundle, type Harness } from "./harness";
@@ -412,6 +412,29 @@ describe("PATCH /exams/:id/questions/:number", () => {
       expect(b.issues[0].path, JSON.stringify(body)).toBe(path);
     }
     expect((await j(await get(e.id))).questions).toEqual(before);
+  });
+
+  it("writes only the columns present in the body (plus search_text)", async () => {
+    const e = await mk();
+    const where = and(eq(questions.examId, e.id), eq(questions.number, 1));
+    // Khoá thừa sẽ mất nếu cột bị ghi lại sau khi đi qua schema.
+    const solution = [{ type: "text", text: "giữ nguyên", extra: 1 }];
+    const choices = ["1", "2", "3", "4"].map((text) => [{ type: "text", text, extra: 1 }]);
+    await h.db.update(questions).set({ solution, choices, searchText: "cu" }).where(where);
+    expect((await patchQ(e.id, 1, { level: "VD" })).status).toBe(200);
+    const [row] = await h.db.select().from(questions).where(where);
+    expect(row!.level).toBe("VD");
+    expect(row!.solution).toEqual(solution);
+    expect(row!.choices).toEqual(choices);
+    expect(row!.searchText).toContain("1 2 3 4");
+  });
+
+  it("keeps both of two concurrent edits of different fields", async () => {
+    const e = await mk();
+    const content = [{ type: "text", text: "Đề mới" }];
+    const both = await Promise.all([patchQ(e.id, 1, { content }), patchQ(e.id, 1, { level: "VDC" })]);
+    expect(both.map((r) => r.status)).toEqual([200, 200]);
+    expect((await j(await get(e.id))).questions[0]).toMatchObject({ content, level: "VDC" });
   });
 
   it("rejects a question body over the JSON limit with 413", async () => {
