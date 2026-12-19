@@ -294,6 +294,8 @@ async function guestSession(
   if (ctx instanceof Response) return ctx;
   const guest = await guestFromCookie(c, ctx.link.id);
   if (!guest) return c.json({ error: "guest_unauthorized" }, 401);
+  // resolveLink chỉ chốt tối đa một lô theo assignment: lượt của chính khách này luôn được chốt riêng.
+  await finalizeExpired(c.get("db"), { guestId: guest.id }, c.get("now")());
   const attempt = await guestAttempt(c.get("db"), guest.id, ctx.link.assignmentId);
   if (!attempt) return c.json({ error: "not_found" }, 404);
   return { ctx, guest, attempt };

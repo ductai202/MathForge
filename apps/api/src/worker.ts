@@ -1,4 +1,5 @@
 import { createApp } from "./app";
+import { finalizeExpired } from "./attempts/finalize";
 import { readWakeSchedule, saveWakeSchedule, shouldWake, warmDb } from "./cron";
 import type { DbHandle } from "./db/client";
 import type { BlobStore } from "./storage";
@@ -11,6 +12,9 @@ export type WorkerDeps<E> = {
   warm?: typeof warmDb;
   now?: () => Date;
 };
+
+/** Số lượt quá hạn tối đa mà một lần cron (đã đánh thức DB) chốt. */
+export const CRON_FINALIZE_BATCH = 100;
 
 type Ctx = { waitUntil(p: Promise<unknown>): void };
 
@@ -53,6 +57,8 @@ export function createWorker<E>(deps: WorkerDeps<E>) {
           handle = deps.connect(env);
           await (deps.warm ?? warmDb)(handle.db);
           if (kind === "evening") await saveWakeSchedule(handle.db, blobs, now); // tự chữa lịch
+          // DB đã thức vì cron này: tiện thể chốt các bài quá hạn mà học sinh không nộp (tối đa 100 lượt, không thêm lần đánh thức nào).
+          await finalizeExpired(handle.db, {}, now, CRON_FINALIZE_BATCH);
         } catch (e) {
           console.error("scheduled failed", e);
         } finally {
