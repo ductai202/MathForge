@@ -66,7 +66,8 @@ export type GuestLinkState = {
   mine: GuestMine | null };
 export type GuestStartBody = { name: string; phone: string; grade?: string; school?: string; src?: string };
 export type GuestStartResult = { attemptId: string; resumed: boolean };
-export type GuestAlreadySubmitted = { error: "already_submitted"; maskedPhone: string; submittedAt: string };
+/** Thân 409 của `POST /public/k/:code/start`. Không kèm giờ nộp: SĐT lạ không đọc được thời điểm người khác nộp bài. */
+export type GuestAlreadySubmitted = { error: "already_submitted"; maskedPhone: string; submittedAt?: undefined };
 export type GuestTagVerdict = { tag: string; verdict: "good" | "improve"; correct: number; total: number };
 export type GuestResultView = { result: ResultView; guestName: string; level: GuestLevel; strengths: GuestTagVerdict[];
   showAnswers: boolean; cta: GuestCta; teacherName: string; callbackRequested: boolean };

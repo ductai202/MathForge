@@ -141,7 +141,7 @@ describe("POST /public/k/:code/start", () => {
       const r2 = await start(l.code, { ...BAO, phone });
       expect(r2.status, phone).toBe(409);
       const b = await j(r2);
-      expect(b).toEqual({ error: "already_submitted", maskedPhone: "0987 xxx 321", submittedAt: h.clock.now.toISOString() });
+      expect(b).toEqual({ error: "already_submitted", maskedPhone: "0987 xxx 321" });
       expect(r2.headers.get("set-cookie")).toBeNull();
     }
     // Cookie cũ: xem được trạng thái đã nộp.
@@ -292,14 +292,15 @@ describe("POST /public/k/:code/start", () => {
     const l = await link();
     const ip = { "cf-connecting-ip": "203.0.113.77" };
     for (let i = 0; i < LIMITS.guestStart.max; i++) {
-      const r = await start(l.code, { ...BAO, phone: "0987654321" }, { headers: ip });
+      // mỗi lần một SĐT khác nhau: hạn mức theo (link, SĐT) là 5/giờ nên không dùng lại một số
+      const r = await start(l.code, { ...BAO, phone: `0987654${String(i).padStart(3, "0")}` }, { headers: ip });
       expect(r.status).not.toBe(429);
     }
     const r = await start(l.code, BAO, { headers: ip });
     expect(r.status).toBe(429);
     expect((await j(r)).error).toBe("too_many_attempts");
     expect(r.headers.get("retry-after")).not.toBeNull();
-    expect((await start(l.code, BAO)).status).toBe(200);
+    expect((await start(l.code, BAO)).status).toBe(201);
   });
 
   it("rate-limited start is rejected before any expired-attempt finalisation", async () => {

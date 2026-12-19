@@ -42,7 +42,9 @@ export async function resolveLink(c: Context<AppEnv>, opts: { finalize?: boolean
   if (blocked !== null) return tooMany(c, blocked);
   const ctx = await findLink(db, c.req.param("code") ?? "");
   if (!ctx) {
-    await hit(db, missKey, LIMITS.guestMiss, now);
+    // Đếm nguyên tử rồi mới trả lời: cả loạt request song song cũng chỉ có tối đa `max` lần 404.
+    const r = await hit(db, missKey, LIMITS.guestMiss, now);
+    if (r.count > LIMITS.guestMiss.max) return tooMany(c, r.retryAfterSec);
     return c.json({ error: "link_not_found" }, 404);
   }
   if (opts.finalize !== false) await finalizeExpired(db, { assignmentId: ctx.link.assignmentId }, now);
@@ -153,7 +155,7 @@ async function existingOutcome(db: Db, g: GuestRow, assignmentId: string): Promi
   const a = await guestAttempt(db, g.id, assignmentId);
   if (!a) return null;
   if (a.status === "submitted") {
-    return { kind: "submitted", body: { error: "already_submitted", maskedPhone: maskPhone(g.phone), submittedAt: a.submittedAt!.toISOString() } };
+    return { kind: "submitted", body: { error: "already_submitted", maskedPhone: maskPhone(g.phone) } };
   }
   const token = randomToken(32);
   await db.update(guests).set({ resumeTokenHash: await sha256Hex(token) }).where(eq(guests.id, g.id));
@@ -176,6 +178,13 @@ guestPublicRoutes.post("/:code/start", async (c) => {
 
   const input = parseStart(await readJson(c));
   if (!input) return c.json({ error: "invalid_body" }, 400);
+  // Cùng (link, SĐT) chỉ được gọi start 5 lần/giờ: chặn dùng start để dò xem SĐT đã làm link chưa hoặc chiếm lượt đang làm.
+  const phoneWait = await consume(
+    db,
+    [{ key: await throttleKey(LIMITS.guestStartPhone, `${link.id}\n${input.phone}`), limit: LIMITS.guestStartPhone }],
+    now,
+  );
+  if (phoneWait !== null) return tooMany(c, phoneWait);
 
   let outcome: StartOutcome;
   try {

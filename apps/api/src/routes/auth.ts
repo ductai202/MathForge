@@ -20,11 +20,10 @@ import {
   clearKeys,
   clientIp,
   consume,
-  firstBlock,
-  hit,
   type Limit,
   loginIdent,
   maybePurge,
+  release,
   throttleKey,
   tooMany,
 } from "../auth/throttle";
@@ -50,14 +49,19 @@ authRoutes.post("/login", async (c) => {
 
   const db = c.get("db");
   const at = c.get("now")();
-  const idKey = await throttleKey(LIMITS.loginId, loginIdent(username));
-  const ipKey = await throttleKey(LIMITS.loginIp, clientIp(c));
-  // Chặn TRƯỚC khi băm PBKDF2; không phân biệt định danh có tồn tại hay không.
-  const wait = await firstBlock(
+  const ident = loginIdent(username);
+  const ip = clientIp(c);
+  const ipKey = await throttleKey(LIMITS.loginIp, ip);
+  const idKey = await throttleKey(LIMITS.loginId, `${ident}\n${ip}`); // khoá theo (định danh, IP)
+  const idGlobalKey = await throttleKey(LIMITS.loginIdGlobal, ident);
+  // Giữ chỗ TRƯỚC khi băm PBKDF2 (nguyên tử): N request song song chỉ có tối đa `max` cái được thử mật khẩu.
+  // Không phân biệt định danh có tồn tại hay không. IP đứng đầu để IP đã bị chặn không đốt hạn mức của người khác.
+  const wait = await consume(
     db,
     [
-      { key: idKey, limit: LIMITS.loginId },
       { key: ipKey, limit: LIMITS.loginIp },
+      { key: idKey, limit: LIMITS.loginId },
+      { key: idGlobalKey, limit: LIMITS.loginIdGlobal },
     ],
     at,
   );
@@ -74,11 +78,9 @@ authRoutes.post("/login", async (c) => {
   const [u] = await db.select().from(users).where(where).limit(1);
   // Luôn băm một lần dù user không tồn tại, để thời gian phản hồi không lộ thông tin.
   const ok = await verifyPassword(password, u?.passwordHash ?? DUMMY_HASH);
-  if (!u || !ok || u.disabled) {
-    await hit(db, idKey, LIMITS.loginId, at);
-    await hit(db, ipKey, LIMITS.loginIp, at);
-    return c.json({ error: "invalid_credentials" }, 401);
-  }
+  if (!u || !ok || u.disabled) return c.json({ error: "invalid_credentials" }, 401); // lượt đã được tính từ lúc giữ chỗ
+  // Đúng mật khẩu: trả lại lượt giữ chỗ (đăng nhập đúng không tính là sai) và xoá bộ đếm (định danh, IP).
+  await release(db, [ipKey, idGlobalKey]);
   await clearKeys(db, [idKey]);
 
   if (u.role === "student") {
@@ -126,10 +128,9 @@ authRoutes.post("/change-password", requireUser({ allowMustChange: true }), asyn
   const cpKey = await throttleKey(LIMITS.changePassword, u.id);
   if (!u.mustChangePassword) {
     const at = c.get("now")();
-    const wait = await firstBlock(db, [{ key: cpKey, limit: LIMITS.changePassword }], at);
+    const wait = await consume(db, [{ key: cpKey, limit: LIMITS.changePassword }], at); // giữ chỗ trước khi băm
     if (wait !== null) return tooMany(c, wait);
     if (!currentPassword || !(await verifyPassword(currentPassword, u.passwordHash))) {
-      await hit(db, cpKey, LIMITS.changePassword, at);
       return c.json({ error: "invalid_credentials" }, 401);
     }
     await clearKeys(db, [cpKey]);

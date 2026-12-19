@@ -10,8 +10,10 @@ const MIN = 60_000;
 
 /** Giới hạn tần suất của các endpoint xác thực. `max` lần trong `windowMs`, hết cửa sổ thì đếm lại từ 0. */
 export const LIMITS = {
-  /** Đăng nhập SAI theo định danh (tên đăng nhập / số điện thoại / mã TTC). */
+  /** Đăng nhập SAI theo cặp (định danh, IP): người lạ khoá được IP của chính họ nhưng không khoá được chủ tài khoản ở IP khác. */
   loginId: { prefix: "login:id", max: 5, windowMs: 15 * MIN },
+  /** Trần chung theo định danh, mọi IP: cao để người lạ không khoá được giáo viên, vẫn chặn dò mật khẩu phân tán. */
+  loginIdGlobal: { prefix: "login:id", max: 100, windowMs: 15 * MIN },
   /** Đăng nhập SAI theo IP. */
   loginIp: { prefix: "login:ip", max: 30, windowMs: 15 * MIN },
   register: { prefix: "register:ip", max: 10, windowMs: 60 * MIN },
@@ -21,6 +23,10 @@ export const LIMITS = {
   changePassword: { prefix: "chpw:user", max: 5, windowMs: 15 * MIN },
   /** Tra mã link khách không tồn tại, theo IP. Bị chặn thì mọi `/public/k/*` của IP đó nhận 429. */
   guestMiss: { prefix: "guest:miss:ip", max: 30, windowMs: 15 * MIN },
+  /** Tra mã lớp công khai, theo IP (mọi lần gọi đều tính). */
+  classLookup: { prefix: "class:lookup:ip", max: 60, windowMs: 15 * MIN },
+  /** Số lần gọi start cho cùng (link, SĐT): chống dùng start để dò SĐT / chiếm lượt làm. */
+  guestStartPhone: { prefix: "guest:start:phone", max: 5, windowMs: 60 * MIN },
   /** Mỗi lần gọi start của link khách, theo IP (60 vì cả lớp thường chung một IP). */
   guestStart: { prefix: "guest:start:ip", max: 60, windowMs: 60 * MIN },
   /** "Gọi lại tư vấn cho tôi", theo IP. */
@@ -82,6 +88,12 @@ export async function hit(db: Db, key: string, limit: Limit, now: Date): Promise
   `);
   const row = (res as unknown as { rows: Row[] }).rows[0]!;
   return { count: Number(row.count), retryAfterSec: retryAfter(row.windowStart, limit, now) };
+}
+
+/** Trả lại một lượt đã giữ chỗ (đăng nhập đúng không được tính vào hạn mức đăng nhập sai). Không xuống dưới 0. */
+export async function release(db: Db, keys: string[]): Promise<void> {
+  if (!keys.length) return;
+  await db.update(authThrottle).set({ count: sql`greatest(${authThrottle.count} - 1, 0)` }).where(inArray(authThrottle.key, keys));
 }
 
 export async function clearKeys(db: Db, keys: string[]): Promise<void> {

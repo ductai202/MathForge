@@ -26,13 +26,13 @@ describe("migration", () => {
 });
 
 describe("login throttle", () => {
-  it("blocks the 6th attempt for one identifier with 429 + Retry-After, even with the right password", async () => {
+  it("blocks the 6th attempt for one (identifier, IP) with 429 + Retry-After, even with the right password", async () => {
     const u = await seedUser(h.db, { role: "teacher", username: "thayLong", password: "right-password" });
     for (let i = 0; i < LIMITS.loginId.max; i++) {
-      expect((await login(u.username, "wrong", ip(`9.9.9.${i}`))).status).toBe(401);
+      expect((await login(u.username, "wrong", ip("9.9.9.9"))).status).toBe(401);
     }
     // Mật khẩu đúng vẫn bị chặn: chứng tỏ chặn xảy ra trước khi kiểm mật khẩu.
-    const res = await login(u.username, "right-password", ip("9.9.9.99"));
+    const res = await login(u.username, "right-password", ip("9.9.9.9"));
     expect(res.status).toBe(429);
     const body = await j(res);
     expect(body.error).toBe("too_many_attempts");
@@ -45,10 +45,10 @@ describe("login throttle", () => {
   it("answers identically for unknown and known identifiers (no existence leak)", async () => {
     await seedUser(h.db, { role: "teacher", username: "real", password: "pw-real-1234" });
     for (const name of ["real", "ghost"]) {
-      for (let i = 0; i < LIMITS.loginId.max; i++) await login(name, "wrong", ip(`8.8.8.${i}`));
+      for (let i = 0; i < LIMITS.loginId.max; i++) await login(name, "wrong", ip("8.8.8.8"));
     }
-    const a = await login("real", "x", ip("7.7.7.7"));
-    const b = await login("ghost", "x", ip("7.7.7.7"));
+    const a = await login("real", "x", ip("8.8.8.8"));
+    const b = await login("ghost", "x", ip("8.8.8.8"));
     expect(a.status).toBe(429);
     expect(b.status).toBe(429);
     expect(await j(a)).toEqual(await j(b));
@@ -56,12 +56,12 @@ describe("login throttle", () => {
 
   it("resets after the window passes", async () => {
     const u = await seedUser(h.db, { username: "thayA", password: "right-password" });
-    for (let i = 0; i < LIMITS.loginId.max; i++) await login(u.username, "wrong", ip(`6.6.6.${i}`));
-    expect((await login(u.username, "right-password", ip("6.6.6.200"))).status).toBe(429);
+    for (let i = 0; i < LIMITS.loginId.max; i++) await login(u.username, "wrong", ip("6.6.6.6"));
+    expect((await login(u.username, "right-password", ip("6.6.6.6"))).status).toBe(429);
     advance(minutes(15) - 1000);
-    expect((await login(u.username, "right-password", ip("6.6.6.200"))).status).toBe(429);
+    expect((await login(u.username, "right-password", ip("6.6.6.6"))).status).toBe(429);
     advance(2000);
-    expect((await login(u.username, "right-password", ip("6.6.6.200"))).status).toBe(200);
+    expect((await login(u.username, "right-password", ip("6.6.6.6"))).status).toBe(200);
   });
 
   it("successful login clears the identifier counter but not the IP counter", async () => {
@@ -94,12 +94,12 @@ describe("login throttle", () => {
     const s = await seedStudent(h.db, { phone: "0912345678", password: "right-password" });
     for (let i = 0; i < LIMITS.loginId.max; i++) {
       const variants = ["0912 345 678", "0912345678", "+84912345678", "091-2345-678", "0912345678"];
-      await login(variants[i]!, "wrong", ip(`4.4.4.${i}`));
+      await login(variants[i]!, "wrong", ip("4.4.4.4"));
     }
-    expect((await login("0912.345.678", "right-password", ip("4.4.4.100"))).status).toBe(429);
+    expect((await login("0912.345.678", "right-password", ip("4.4.4.4"))).status).toBe(429);
     const t = await seedUser(h.db, { username: "ThayD", password: "right-password" });
-    for (let i = 0; i < LIMITS.loginId.max; i++) await login(i % 2 ? "THAYD" : "thayd", "wrong", ip(`3.3.3.${i}`));
-    expect((await login(t.username, "right-password", ip("3.3.3.100"))).status).toBe(429);
+    for (let i = 0; i < LIMITS.loginId.max; i++) await login(i % 2 ? "THAYD" : "thayd", "wrong", ip("3.3.3.3"));
+    expect((await login(t.username, "right-password", ip("3.3.3.3"))).status).toBe(429);
     void s;
   });
 
