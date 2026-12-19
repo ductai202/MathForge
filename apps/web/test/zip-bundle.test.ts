@@ -40,6 +40,16 @@ describe("readBundleZip", () => {
     expect(r.errors[0]!.issues.some((i) => i.path === "exam.title")).toBe(true);
   });
 
+  it("accepts Windows backslash entry names (PowerShell Compress-Archive)", async () => {
+    const withImg = exam("win", {
+      questions: [{ type: "short_answer", number: 1, content: [{ type: "image", src: "images/a.png" }], answer: "1" }],
+    });
+    const r = await readBundleZip(zipFile({ "de\\exam.json": json(withImg), "de\\images\\a.png": new Uint8Array([1]) }));
+    expect(r.errors).toEqual([]);
+    expect(r.bundles[0]!.name).toBe("de");
+    expect(r.bundles[0]!.files.has("images/a.png")).toBe(true);
+  });
+
   it("accepts exam.json at the zip root", async () => {
     const r = await readBundleZip(zipFile({ "exam.json": json(exam("goc")) }, "de-goc.zip"));
     expect(r.errors).toEqual([]);

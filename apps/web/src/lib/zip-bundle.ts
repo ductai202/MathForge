@@ -37,7 +37,8 @@ export async function readBundleZip(file: Blob): Promise<ZipResult> {
   const fileName = (file as File).name ?? "zip";
   let entries: Record<string, Uint8Array>;
   try {
-    entries = unzipSync(await readBytes(file));
+    // Compress-Archive của Windows PowerShell ghi đường dẫn bằng dấu "\\".
+    entries = Object.fromEntries(Object.entries(unzipSync(await readBytes(file))).map(([p, v]) => [p.replace(/\\/g, "/"), v]));
   } catch {
     return { bundles: [], errors: [{ name: fileName, issues: [{ path: "", message: "Không phải file zip hợp lệ" }] }] };
   }
