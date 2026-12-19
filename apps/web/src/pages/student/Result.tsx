@@ -143,7 +143,7 @@ export function ReviewSection({ r }: { r: ResultView }) {
     <section className="bg-white rounded-xl p-3.5 flex flex-col gap-2.5">
       <div className="flex justify-between items-baseline">
         <h2 className="m-0 text-sm text-navy">Xem lại từng câu</h2>
-        <span className="text-[11px] text-muted">■ đúng ■ sai □ trống</span>
+        <span className="text-[11px] text-muted"><span className="text-ok">■</span> đúng <span className="text-bad">■</span> sai □ trống</span>
       </div>
       <div aria-label="Lưới câu" className="grid grid-cols-10 gap-1 text-[11px] font-semibold text-center">
         {questions.map((q) => {
