@@ -13,7 +13,7 @@ import {
   questionToRow,
   rowToQuestion,
 } from "../exams/mapping";
-import { isObject, isUniqueViolation, isUuid, readJson } from "../util";
+import { isObject, isUniqueViolation, isUuid, readJson, stripInvisible } from "../util";
 
 export const examRoutes = new Hono<AppEnv>();
 
@@ -47,7 +47,7 @@ examRoutes.post("/import", importer, async (c) => {
   const source = headerSource === "cli" ? "cli" : user.via === "api_key" ? "api" : "web";
   const m = bundle.exam;
   const meta = {
-    title: m.title,
+    title: stripInvisible(m.title) || m.title,
     description: m.description ?? null,
     tags: m.tags ?? [],
     status: "draft" as const, // luôn là nháp, bất kể bundle nói gì
@@ -198,8 +198,8 @@ examRoutes.patch("/:id", manage, async (c) => {
   for (const k of Object.keys(body)) if (!allowed.has(k)) issues.push({ path: k, message: "trường không được phép sửa" });
   const set: Partial<typeof exams.$inferInsert> = {};
   if ("title" in body) {
-    if (typeof body.title !== "string" || !body.title.trim()) issues.push({ path: "title", message: "phải là chuỗi không rỗng" });
-    else set.title = body.title.trim().normalize("NFC");
+    if (typeof body.title !== "string" || !stripInvisible(body.title)) issues.push({ path: "title", message: "phải là chuỗi không rỗng" });
+    else set.title = stripInvisible(body.title);
   }
   if ("durationMinutes" in body) {
     const d = body.durationMinutes;
@@ -276,7 +276,7 @@ examRoutes.patch("/:id/questions/:number", manage, async (c) => {
   const db = c.get("db");
   const e = await loadExam(db, c.req.param("id"));
   const num = Number(c.req.param("number"));
-  if (!e || !Number.isInteger(num) || num < 1) return c.json({ error: "not_found" }, 404);
+  if (!e || !Number.isInteger(num) || num < 1 || num > 100_000) return c.json({ error: "not_found" }, 404);
   const [row] = await db
     .select()
     .from(questions)

@@ -29,7 +29,7 @@ import {
   tooMany,
 } from "../auth/throttle";
 import { classMembers, users } from "../db/schema";
-import { isObject, readJson } from "../util";
+import { isObject, readJson, stripInvisible } from "../util";
 
 export const authRoutes = new Hono<AppEnv>();
 
@@ -43,9 +43,9 @@ const toMe = (u: Pick<AuthUser, "id" | "role" | "username" | "displayName" | "ph
 });
 
 authRoutes.post("/login", async (c) => {
-  const body = await c.req.json().catch(() => null);
-  const username = body && typeof body.username === "string" ? body.username.trim() : "";
-  const password = body && typeof body.password === "string" ? body.password : "";
+  const body = await readJson(c);
+  const username = isObject(body) && typeof body.username === "string" ? body.username.trim() : "";
+  const password = isObject(body) && typeof body.password === "string" ? body.password : "";
   if (!username || !password) return c.json({ error: "invalid_body" }, 400);
 
   const db = c.get("db");
@@ -114,9 +114,9 @@ authRoutes.post("/logout", async (c) => {
 authRoutes.get("/me", requireUser({ allowMustChange: true }), (c) => c.json({ user: toMe(c.get("user")) }));
 
 authRoutes.post("/change-password", requireUser({ allowMustChange: true }), async (c) => {
-  const body = await c.req.json().catch(() => null);
-  const newPassword = body && typeof body.newPassword === "string" ? body.newPassword : "";
-  const currentPassword = body && typeof body.currentPassword === "string" ? body.currentPassword : "";
+  const body = await readJson(c);
+  const newPassword = isObject(body) && typeof body.newPassword === "string" ? body.newPassword : "";
+  const currentPassword = isObject(body) && typeof body.currentPassword === "string" ? body.currentPassword : "";
   if (newPassword.length < 8 || newPassword.length > 128) return c.json({ error: "weak_password" }, 400);
 
   const db = c.get("db");
@@ -143,8 +143,8 @@ authRoutes.post("/change-password", requireUser({ allowMustChange: true }), asyn
 });
 
 authRoutes.post("/forgot", async (c) => {
-  const body = await c.req.json().catch(() => null);
-  const phone = body && typeof body.phone === "string" ? normalizePhone(body.phone) : null;
+  const body = await readJson(c);
+  const phone = isObject(body) && typeof body.phone === "string" ? normalizePhone(body.phone) : null;
   const db = c.get("db");
   const at = c.get("now")();
   const checks: { key: string; limit: Limit }[] = [{ key: await throttleKey(LIMITS.forgotIp, clientIp(c)), limit: LIMITS.forgotIp }];
@@ -168,7 +168,7 @@ authRoutes.post("/register", async (c) => {
   await maybePurge(c.get("db"), at);
   const body = await readJson(c);
   if (!isObject(body)) return c.json({ error: "invalid_body" }, 400);
-  const name = typeof body.name === "string" ? body.name.trim() : "";
+  const name = typeof body.name === "string" ? stripInvisible(body.name) : "";
   const phone = typeof body.phone === "string" ? normalizePhone(body.phone) : null;
   const classCode = typeof body.classCode === "string" ? body.classCode : "";
   if (!name || name.length > 100 || !phone || !classCode.trim()) return c.json({ error: "invalid_body" }, 400);

@@ -20,7 +20,9 @@ import { guestLinkRoutes } from "./routes/guest-links";
 import { guestPublicRoutes } from "./routes/guest-public";
 import { settingsRoutes } from "./routes/settings";
 import { guestRoutes } from "./routes/guests";
+import { requestGuard, rejectNul, securityHeaders } from "./guards";
 import type { BlobStore } from "./storage";
+import { isInvalidInputError } from "./util";
 
 export type AppDeps = {
   db: Db;
@@ -36,6 +38,9 @@ export function createApp(deps: AppDeps) {
   const now = deps.now ?? (() => new Date());
   const rand = deps.rand ?? cryptoRand;
 
+  app.use("*", securityHeaders);
+  app.use("*", rejectNul);
+  app.use("*", requestGuard);
   app.use("*", async (c, next) => {
     c.set("db", deps.db);
     c.set("blobs", deps.blobs);
@@ -66,6 +71,8 @@ export function createApp(deps: AppDeps) {
 
   app.notFound((c) => c.json({ error: "not_found" }, 404));
   app.onError((err, c) => {
+    // Dữ liệu người dùng làm Postgres từ chối (NUL, tràn số, ngày sai...) là lỗi 400, không phải 500.
+    if (isInvalidInputError(err)) return c.json({ error: "invalid_input" }, 400);
     console.error(err);
     return c.json({ error: "internal_error" }, 500);
   });

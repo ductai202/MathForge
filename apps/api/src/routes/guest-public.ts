@@ -26,7 +26,7 @@ import { linkStatus } from "../guests/links";
 import { buildGuestResult } from "../guests/result";
 import { findLink, guestFromCookie, setGuestCookie, type GuestRow, type LinkContext } from "../guests/session";
 import { loadSettings } from "../settings/load";
-import { isObject, isUniqueViolation, readJson } from "../util";
+import { INVISIBLE_RE, isObject, isUniqueViolation, readJson } from "../util";
 
 export const guestPublicRoutes = new Hono<AppEnv>();
 
@@ -110,14 +110,13 @@ guestPublicRoutes.get("/:code", async (c) => {
 
 const CONTROL = /[\u0000-\u001f\u007f]/;
 /** C1, zero-width, bidi override/isolate, BOM: vô hình, dùng để giả mạo tên trong danh sách của giáo viên. */
-const INVISIBLE = /[\u0080-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff\u2028\u2029\u00ad\u2060\u180e]/g;
 const SRC_RE = /^[A-Za-z0-9._-]{1,64}$/;
 
 /** Chuỗi sau NFC + trim; `undefined` nếu sai kiểu, độ dài, hoặc có ký tự điều khiển. */
 function cleanText(v: unknown, min: number, max: number): string | undefined {
   if (typeof v !== "string") return undefined;
   if (v.length > max * 4) return undefined; // chặn sớm chuỗi khổng lồ trước khi normalize
-  const s = v.normalize("NFC").replace(INVISIBLE, "").trim();
+  const s = v.normalize("NFC").replace(INVISIBLE_RE, "").trim();
   const len = [...s].length;
   if (len < min || len > max || CONTROL.test(s)) return undefined;
   return s;

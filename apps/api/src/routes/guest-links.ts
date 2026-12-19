@@ -5,7 +5,7 @@ import { finalizeExpired } from "../attempts/finalize";
 import { assignments, exams, guestLinks, teacherSettings } from "../db/schema";
 import { inviteCode, publicCode } from "../guests/codes";
 import { linkSummaries } from "../guests/links";
-import { isObject, isUniqueViolation, isUuid, readJson } from "../util";
+import { isObject, isUniqueViolation, isUuid, readJson, stripInvisible } from "../util";
 
 export const guestLinkRoutes = new Hono<AppEnv>();
 guestLinkRoutes.use("*", requireUser({ roles: ["teacher"] }));
@@ -24,7 +24,7 @@ guestLinkRoutes.post("/", async (c) => {
 
   if (typeof body.examId !== "string" || !isUuid(body.examId)) return c.json(bad, 400);
   if (typeof body.name !== "string") return c.json(bad, 400);
-  const name = body.name.normalize("NFC").replace(/[\u0000-\u001f\u007f]/g, "").trim();
+  const name = stripInvisible(body.name);
   if (name.length < 1 || name.length > 80) return c.json(bad, 400);
   if (body.kind !== "invite" && body.kind !== "public") return c.json(bad, 400);
   const kind = body.kind;

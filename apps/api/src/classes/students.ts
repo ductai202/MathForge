@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { hashPassword } from "../auth/password";
 import type { Db } from "../db/client";
 import { classMembers, users } from "../db/schema";
-import { isUniqueViolation } from "../util";
+import { isUniqueViolation, stripInvisible } from "../util";
 
 /** Mã học sinh kế tiếp: số lớn nhất hiện có + 1, dạng `TTC-0001`. */
 export async function nextStudentCode(db: Db): Promise<string> {
@@ -82,7 +82,7 @@ export async function createStudent(
 export function parseOptText(v: unknown, max: number): string | null | "invalid" {
   if (v === undefined || v === null) return null;
   if (typeof v !== "string") return "invalid";
-  const t = v.trim();
-  if (t.length > max) return "invalid";
+  const t = stripInvisible(v);
+  if ([...t].length > max) return "invalid";
   return t || null;
 }

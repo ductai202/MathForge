@@ -111,7 +111,7 @@ describe("login/logout/me", () => {
   it("rejects malformed login bodies with 400", async () => {
     expect((await post("/auth/login", {})).status).toBe(400);
     expect((await post("/auth/login", { username: 1, password: 2 })).status).toBe(400);
-    const res = await app.request("/api/v1/auth/login", { method: "POST", body: "not json" });
+    const res = await app.request("/api/v1/auth/login", { method: "POST", body: "not json", headers: { "content-type": "application/json" } });
     expect(res.status).toBe(400);
   });
 

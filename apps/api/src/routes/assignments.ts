@@ -13,7 +13,7 @@ import { assignmentTargets, assignments, attemptAnswers, attempts, exams, questi
 import { parseSheetFormat, sheetResponse } from "../export/respond";
 import { questionSheet, scoresSheet, ymdVn } from "../export/sheets";
 import { saveWakeSchedule } from "../cron";
-import { isObject, isUuid, readJson } from "../util";
+import { inDateRange, isObject, isUuid, readJson } from "../util";
 
 export const assignmentRoutes = new Hono<AppEnv>();
 assignmentRoutes.use("*", requireUser({ roles: ["teacher"] }));
@@ -53,7 +53,7 @@ function parseDate(v: unknown): Date | null | undefined {
   if (v === null) return null;
   if (typeof v !== "string") return undefined;
   const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? undefined : d;
+  return Number.isNaN(d.getTime()) || !inDateRange(d) ? undefined : d;
 }
 
 const uuidList = (v: unknown): string[] | null =>

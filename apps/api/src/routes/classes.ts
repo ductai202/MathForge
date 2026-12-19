@@ -14,7 +14,7 @@ import type { Db } from "../db/client";
 import { parseSheetFormat, sheetResponse } from "../export/respond";
 import { rosterSheet, ymdVn } from "../export/sheets";
 import { classMembers, classes, users } from "../db/schema";
-import { isObject, isUniqueViolation, isUuid, readJson } from "../util";
+import { isObject, isUniqueViolation, isUuid, readJson, stripInvisible } from "../util";
 
 export const classRoutes = new Hono<AppEnv>();
 classRoutes.use("*", requireUser({ roles: ["teacher"] }));
@@ -46,8 +46,11 @@ async function ownedClass(db: Db, teacherId: string, id: string): Promise<ClassR
 }
 
 const notFound = (c: { json: (b: unknown, s: 404) => Response }) => c.json({ error: "not_found" }, 404);
-const str = (v: unknown, max = 200): string | null =>
-  typeof v === "string" && v.trim() && v.trim().length <= max ? v.trim() : null;
+const str = (v: unknown, max = 200): string | null => {
+  if (typeof v !== "string") return null;
+  const t = stripInvisible(v);
+  return t && t.length <= max ? t : null;
+};
 
 classRoutes.post("/", async (c) => {
   const body = await readJson(c);

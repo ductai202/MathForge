@@ -67,14 +67,15 @@ describe("teacher settings", () => {
   it("strips control characters from displayName, title and body", async () => {
     const r = await put(
       A.cookie,
-      input({ displayName: "Thầy\u0000 Ctrl\u007f", cta: { title: "Ti\u0001êu\n đề", body: "Nội\u001f dung", zaloUrl: "", facebookUrl: "" } }),
+      input({ displayName: "Thầy\u0001 Ctrl\u007f", cta: { title: "Ti\u0001êu\n đề", body: "Nội\u001f dung", zaloUrl: "", facebookUrl: "" } }),
     );
     expect(r.status).toBe(200);
     const v = await j(r);
     expect(v.displayName).toBe("Thầy Ctrl");
     expect(v.cta.title).toBe("Tiêu đề");
     expect(v.cta.body).toBe("Nội dung");
-    expect((await put(A.cookie, input({ displayName: "\u0000\u0001" }))).status).toBe(400);
+    expect((await put(A.cookie, input({ displayName: "\u0002\u0001" }))).status).toBe(400);
+    expect((await put(A.cookie, input({ displayName: "a\u0000b" }))).status).toBe(400); // NUL bị từ chối ở readJson
     const nl = await j(await put(A.cookie, input({ displayName: "a\nb\t c", cta: { title: "a\nb", body: "a\nb\r\nc\rd\te", zaloUrl: "", facebookUrl: "" } })));
     expect(nl.displayName).toBe("a b c");
     expect(nl.cta.title).toBe("a b");

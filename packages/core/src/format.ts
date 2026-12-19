@@ -7,12 +7,21 @@ export const DEFAULT_TF_SCALE: [number, number, number, number] = [0.1, 0.25, 0.
 
 const Blocks = z.array(BlockSchema);
 
+/** Liên kết video bài giải: chỉ nhận `https:` (mọi host); `javascript:`, `data:`, `http:` bị từ chối. */
+const HttpsUrl = z.string().refine((v) => {
+  try {
+    return new URL(v).protocol === "https:";
+  } catch {
+    return false;
+  }
+}, "videoUrl phải là địa chỉ https");
+
 const common = {
   number: z.number().int().min(1),
   groupId: z.string().min(1).nullable().optional(),
   content: Blocks,
   solution: Blocks.optional(),
-  videoUrl: z.string().nullable().optional(),
+  videoUrl: HttpsUrl.nullable().optional(),
   tags: z.array(z.string()).optional(),
   level: z.string().optional(),
   points: z.number().positive().optional(),

@@ -256,8 +256,9 @@ describe("input hardening", () => {
       expect(r.status, expiresAt).toBe(400);
       expect((await j(r)).error).toBe("invalid_body");
     }
-    const s = await j(await create({ examId, name: "A\u0000B\u0007\nC" }));
+    const s = await j(await create({ examId, name: "A\u0001B\u0007\nC" }));
     expect(s.name).toBe("ABC");
+    expect((await create({ examId, name: "A\u0000B" })).status).toBe(400); // NUL bị từ chối ở readJson
     expect((await create({ examId, name: "\u0001\u0002" })).status).toBe(400);
   });
 });

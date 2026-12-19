@@ -733,7 +733,7 @@ describe("teacher management", () => {
   });
 
   it("titles lose control characters; video URLs are stored as URL.href", async () => {
-    const d = await uploadOk(tA.cookie, minimalPdf(1500, 53), { title: "  Chương\u0000 1\u0007\n\u200e ôn " });
+    const d = await uploadOk(tA.cookie, minimalPdf(1500, 53), { title: "  Chương\u0001 1\u0007\n\u200e ôn " });
     const row = await docRow(d.id);
     expect(row!.title).not.toMatch(/[\u0000-\u001f\u007f-\u009f]/);
     expect(row!.title.startsWith("Chương")).toBe(true);

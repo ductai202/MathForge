@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
 import { composeDraftExam } from "../bank/compose";
 import { bankFacets, bankPage, bankQuestionDetail, parseBankQuery } from "../bank/query";
-import { isObject, isUuid, readJson } from "../util";
+import { isObject, isUuid, readJson, stripInvisible } from "../util";
 
 export const bankRoutes = new Hono<AppEnv>();
 const teacherOnly = requireUser({ roles: ["teacher"] });
@@ -26,7 +26,7 @@ bankRoutes.get("/questions/:id", teacherOnly, async (c) => {
 bankRoutes.post("/compose", teacherOnly, async (c) => {
   const body = await readJson(c);
   if (!isObject(body)) return c.json({ error: "invalid_body" }, 400);
-  const title = typeof body.title === "string" ? body.title.trim() : "";
+  const title = typeof body.title === "string" ? stripInvisible(body.title) : "";
   const ids = body.questionIds;
   if (
     title.length < 1 ||

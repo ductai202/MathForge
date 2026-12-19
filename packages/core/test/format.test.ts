@@ -146,3 +146,22 @@ describe("collectImageSrcs", () => {
     }
   });
 });
+
+describe("videoUrl", () => {
+  const withVideo = (v: unknown) => {
+    const b = base();
+    b.questions[2].videoUrl = v;
+    return validateBundle(b);
+  };
+  it("accepts https on any host and null", () => {
+    expect(withVideo("https://example.com/v?x=1").ok).toBe(true);
+    expect(withVideo(null).ok).toBe(true);
+  });
+  it("rejects other schemes, relative and empty values", () => {
+    for (const v of ["javascript:alert(1)", "data:text/html,x", "http://example.com/v", "//example.com/v", "/v", "", "ftp://a.b/c"]) {
+      const r = withVideo(v);
+      expect(r.ok, v).toBe(false);
+      if (!r.ok) expect(r.issues.map((i) => i.path)).toContain("questions[2].videoUrl");
+    }
+  });
+});
