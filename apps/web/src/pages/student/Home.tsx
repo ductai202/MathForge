@@ -21,8 +21,11 @@ export function initials(name: string): string {
   return (w.length === 1 ? w[0]!.slice(0, 2) : w[0]![0]! + w[w.length - 1]![0]!).toUpperCase();
 }
 
+/** Đã nộp ít nhất một lượt, không còn lượt đang làm: API vẫn để `not_started` khi còn lượt làm lại. */
+const retakeable = (a: StudentAssignment) => a.state === "not_started" && !!a.best;
+
 function metaLine(a: StudentAssignment): string {
-  if (a.state === "done" && a.best) return `Nộp ${formatDayMonth(a.best.submittedAt)} · ${a.best.durationMinutes} phút`;
+  if ((a.state === "done" || retakeable(a)) && a.best) return `Nộp ${formatDayMonth(a.best.submittedAt)} · ${a.best.durationMinutes} phút`;
   const parts = [`${a.questionCount} câu`];
   if (a.mode === "practice" || a.durationMinutes == null) parts.push("không giới hạn giờ");
   else parts.push(`${a.durationMinutes} phút`);
@@ -32,6 +35,8 @@ function metaLine(a: StudentAssignment): string {
 
 function statusLine(a: StudentAssignment): { text: string; cls: string } {
   if (a.state === "done" && a.best) return { text: `Đã xong · ${formatScore(a.best.score)}/${formatScore(a.best.maxScore)} điểm · Xem lại ›`, cls: "text-ok" };
+  if (retakeable(a) && a.best)
+    return { text: `Đã làm ${a.attemptsUsed} lượt · tốt nhất ${formatScore(a.best.score)}/${formatScore(a.best.maxScore)} · Làm lại ›`, cls: "text-ok" };
   if (a.state === "in_progress") {
     const n = a.current?.answered ?? 0;
     return { text: `${n}/${a.questionCount} câu · ${a.mode === "practice" ? "Ôn tiếp" : "Làm tiếp"} ›`, cls: "text-blue" };
@@ -83,7 +88,7 @@ export default function Home() {
   const classNames = [...new Set(all.map((a) => a.className).filter((c): c is string => !!c))];
   const shown = all.filter(
     (a) =>
-      (filter === "all" || (filter === "done" ? a.state === "done" : a.state === "not_started" || a.state === "in_progress")) &&
+      (filter === "all" || (filter === "done" ? a.state === "done" || retakeable(a) : a.state === "in_progress" || (a.state === "not_started" && !a.best))) &&
       (!tag || tagsOf(a).some((t) => tagKey(t) === tagKey(tag))),
   );
 

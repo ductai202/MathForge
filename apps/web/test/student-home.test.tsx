@@ -20,6 +20,10 @@ const done: StudentAssignment = {
   ...base, id: "a4", examTitle: "Đề minh họa", attemptsUsed: 1, state: "done",
   best: { attemptId: "at3", score: 38, maxScore: 50, submittedAt: "2026-12-12T03:00:00.000Z", durationMinutes: 68 },
 };
+const retake: StudentAssignment = {
+  ...base, id: "a6", examTitle: "Đề làm lại", maxAttempts: null, dueAt: null, attemptsUsed: 2, state: "not_started",
+  best: { attemptId: "at9", score: 7.5, maxScore: 10, submittedAt: "2026-12-12T03:00:00.000Z", durationMinutes: 40 },
+};
 const fresh: StudentAssignment = { ...base, id: "a5", examTitle: "Đề mới" };
 
 describe("student home", () => {
@@ -44,6 +48,26 @@ describe("student home", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Chưa làm" }));
     expect(within(screen.getByRole("list", { name: "Đề được giao" })).getAllByRole("listitem")).toHaveLength(3);
+  });
+
+  it("shows the best result and a retake action for a submitted unlimited assignment", async () => {
+    mockApi({ "GET /auth/me": { json: { user: student } }, "GET /me/assignments": { json: [fresh, retake] } });
+    renderRoute("/");
+    await screen.findByText("Đề làm lại");
+    const card = within(screen.getByRole("list", { name: "Đề được giao" })).getByText("Đề làm lại").closest("li")!;
+    expect(card).toHaveTextContent("Đã làm 2 lượt · tốt nhất 7,5/10 · Làm lại ›");
+    expect(card).not.toHaveTextContent("Chưa làm");
+    expect(card).toHaveTextContent("Nộp 12/12 · 40 phút");
+    expect(within(card).getByRole("link")).toHaveAttribute("href", "/assignments/a6");
+
+    fireEvent.click(screen.getByRole("button", { name: "Chưa làm" }));
+    let titles = within(screen.getByRole("list", { name: "Đề được giao" })).getAllByRole("listitem").map((l) => l.textContent);
+    expect(titles).toHaveLength(1);
+    expect(titles[0]).toContain("Đề mới");
+    fireEvent.click(screen.getByRole("button", { name: "Đã xong" }));
+    titles = within(screen.getByRole("list", { name: "Đề được giao" })).getAllByRole("listitem").map((l) => l.textContent);
+    expect(titles).toHaveLength(1);
+    expect(titles[0]).toContain("Đề làm lại");
   });
 
   it("filters by tag", async () => {
@@ -107,7 +131,7 @@ describe("assignment detail", () => {
   it("starts a practice attempt and navigates", async () => {
     const api = mockApi({
       "GET /auth/me": { json: { user: student } },
-      "GET /me/assignments/a3": { json: detail({ ...practice, mode: "practice" }) },
+      "GET /me/assignments/a3": { json: detail({ ...practice, mode: "practice", state: "not_started", attemptsUsed: 0, current: null }) },
       "POST /me/assignments/a3/attempts": { status: 201, json: { attemptId: "at2", mode: "practice" } },
     });
     const { router } = renderRoute("/assignments/a3");
@@ -124,6 +148,55 @@ describe("assignment detail", () => {
     expect(screen.getByText("0/1")).toBeInTheDocument();
     expect(screen.getByText(/Thứ tự câu .* xáo trộn/)).toBeInTheDocument();
     expect(screen.getByText(/Lời giải mở sau hạn nộp/)).toBeInTheDocument();
+  });
+
+  it("shows the best result link and a retake label", async () => {
+    mockApi({
+      "GET /auth/me": { json: { user: student } },
+      "GET /me/assignments/a6": { json: detail({ ...retake, maxAttempts: null }) },
+    });
+    renderRoute("/assignments/a6");
+    expect(await screen.findByRole("button", { name: "Làm lại" })).toBeEnabled();
+    expect(screen.getByRole("link", { name: /Kết quả tốt nhất/ })).toHaveAttribute("href", "/attempts/at9/result");
+    expect(screen.getByText(/7,5\/10/)).toBeInTheDocument();
+  });
+
+  it("closed assignment: disabled start with explanation", async () => {
+    mockApi({ "GET /auth/me": { json: { user: student } }, "GET /me/assignments/a1": { json: detail({ state: "closed" }) } });
+    renderRoute("/assignments/a1");
+    expect(await screen.findByRole("button", { name: "Bắt đầu làm bài" })).toBeDisabled();
+    expect(screen.getByText("Đã hết hạn nộp")).toBeInTheDocument();
+  });
+
+  it("exhausted attempts: disabled start with explanation", async () => {
+    mockApi({
+      "GET /auth/me": { json: { user: student } },
+      "GET /me/assignments/a1": { json: detail({ maxAttempts: 1, attemptsUsed: 1, state: "done", best: done.best }) },
+    });
+    renderRoute("/assignments/a1");
+    expect(await screen.findByRole("button", { name: "Đã hết lượt" })).toBeDisabled();
+    expect(screen.getByRole("link", { name: /Kết quả tốt nhất/ })).toHaveAttribute("href", "/attempts/at3/result");
+  });
+
+  it("not yet open: disabled start with explanation", async () => {
+    const opens = new Date(Date.now() + 86_400_000).toISOString();
+    mockApi({ "GET /auth/me": { json: { user: student } }, "GET /me/assignments/a1": { json: detail({ opensAt: opens }) } });
+    renderRoute("/assignments/a1");
+    expect(await screen.findByRole("button", { name: "Bắt đầu làm bài" })).toBeDisabled();
+    expect(screen.getByText(/Chưa đến giờ mở đề/)).toBeInTheDocument();
+  });
+
+  it("in progress: links to the attempt instead of starting a new one", async () => {
+    mockApi({ "GET /auth/me": { json: { user: student } }, "GET /me/assignments/a2": { json: detail({ ...inProgress }) } });
+    renderRoute("/assignments/a2");
+    expect(await screen.findByRole("link", { name: "Làm tiếp" })).toHaveAttribute("href", "/attempts/at1");
+    expect(screen.queryByRole("button", { name: "Bắt đầu làm bài" })).toBeNull();
+  });
+
+  it("in progress practice: links to /practice", async () => {
+    mockApi({ "GET /auth/me": { json: { user: student } }, "GET /me/assignments/a3": { json: detail({ ...practice }) } });
+    renderRoute("/assignments/a3");
+    expect(await screen.findByRole("link", { name: "Ôn tiếp" })).toHaveAttribute("href", "/practice/at2");
   });
 
   it("maps 409 errors to Vietnamese", async () => {

@@ -2,7 +2,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { StudentAssignmentDetail } from "@ttc/core";
 import { api } from "../../lib/api";
-import { formatDayMonth, formatDayMonthTime } from "../../lib/format";
+import { formatDayMonth, formatDayMonthTime, formatScore } from "../../lib/format";
 import { studentError } from "../../lib/student-errors";
 
 const TILE = "bg-white rounded-xl p-3 flex flex-col gap-0.5";
@@ -54,6 +54,27 @@ export default function AssignmentDetail() {
     );
   const a = q.data;
   const test = a.mode === "test";
+  const BTN = "flex items-center justify-center min-h-13 rounded-xl bg-blue text-white text-base font-bold border-none no-underline";
+  const exhausted = a.maxAttempts != null && a.attemptsUsed >= a.maxAttempts;
+  const notOpen = new Date(a.opensAt).getTime() > Date.now();
+  let block: string | null = null;
+  let label = a.attemptsUsed > 0 ? "Làm lại" : "Bắt đầu làm bài";
+  if (a.state === "closed") block = "Đã hết hạn nộp";
+  else if (exhausted) {
+    block = "Bạn đã dùng hết lượt làm bài này.";
+    label = "Đã hết lượt";
+  } else if (notOpen) block = `Chưa đến giờ mở đề (mở ${formatDayMonthTime(a.opensAt)}).`;
+  const resumeTo = a.state === "in_progress" && a.current ? (a.mode === "practice" ? `/practice/${a.current.attemptId}` : `/attempts/${a.current.attemptId}`) : null;
+  const action = resumeTo ? (
+    <Link to={resumeTo} className={BTN}>{a.mode === "practice" ? "Ôn tiếp" : "Làm tiếp"}</Link>
+  ) : (
+    <>
+      {block && <p className="m-0 text-[13px] text-bad text-center">{block}</p>}
+      <button type="button" disabled={start.isPending || block != null} onClick={() => start.mutate()} className={`${BTN} disabled:opacity-60`}>
+        {label}
+      </button>
+    </>
+  );
 
   return (
     <>
@@ -106,15 +127,13 @@ export default function AssignmentDetail() {
         )}
       </div>
       <div className="px-4 pt-3 pb-5 bg-white border-t border-line flex flex-col gap-2">
+        {a.best && (
+          <Link to={`/attempts/${a.best.attemptId}/result`} className="text-sm font-semibold text-blue text-center min-h-11 flex items-center justify-center">
+            Kết quả tốt nhất: {formatScore(a.best.score)}/{formatScore(a.best.maxScore)} · Xem lại ›
+          </Link>
+        )}
         {start.error && <p role="alert" className="m-0 text-[13px] text-bad text-center">{studentError(start.error)}</p>}
-        <button
-          type="button"
-          disabled={start.isPending}
-          onClick={() => start.mutate()}
-          className="flex items-center justify-center min-h-13 rounded-xl bg-blue text-white text-base font-bold border-none disabled:opacity-60"
-        >
-          Bắt đầu làm bài
-        </button>
+        {action}
       </div>
     </>
   );
