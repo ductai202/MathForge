@@ -11,9 +11,10 @@ function renderBoom(message: string) {
   vi.spyOn(console, "error").mockImplementation(() => {});
   const reload = vi.fn();
   vi.stubGlobal("location", { ...window.location, reload });
-  const router = createMemoryRouter([...routes.slice(0, 1).map((r) => ({ ...r, children: [{ path: "/boom", element: <Boom message={message} /> }] }))], {
-    initialEntries: ["/boom"],
-  });
+  const router = createMemoryRouter(
+    [{ errorElement: routes[0]!.errorElement, children: [{ path: "/boom", element: <Boom message={message} /> }] }],
+    { initialEntries: ["/boom"] },
+  );
   render(<RouterProvider router={router} />);
   return reload;
 }
