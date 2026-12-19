@@ -26,7 +26,7 @@ describe("Import page", () => {
     expect(screen.getByText(/Đề nhập vào luôn là/)).toBeInTheDocument();
     expect(screen.getByText(/Kéo thả file/)).toBeInTheDocument();
     expect(screen.getByText("Từ LaTeX trên máy thầy")).toBeInTheDocument();
-    expect(screen.getByText(/ttc push out\/\*/)).toBeInTheDocument();
+    expect(screen.getByText(/node ttc\.mjs push out --api/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Tạo khoá API ›" })).toHaveAttribute("href", "/teacher/api-keys");
     expect(screen.getByRole("link", { name: /JSON Schema/ })).toHaveAttribute("href", "/api/v1/format/schema");
     expect(screen.queryByRole("button", { name: /Tải lên/ })).toBeNull();

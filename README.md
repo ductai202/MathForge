@@ -83,7 +83,7 @@ Deploy **bằng tay**: GitHub → **Actions** → **deploy** → **Run workflow*
 | Tài liệu | Nội dung |
 |---|---|
 | [docs/deploy.md](docs/deploy.md) | Đưa lên mạng từng bước, tên miền, rollback, sao lưu, chi phí, sự cố |
-| [docs/huong-dan-nhap-de-bang-ai.md](docs/huong-dan-nhap-de-bang-ai.md) | Cho thầy và AI trên máy: đường đi từ `.tex` lên web, định dạng đề, lệnh |
+| Trang web `/teacher/huong-dan` ([nguồn](apps/web/src/content/huong-dan-nhap-de.md)) | Cho thầy và AI trên máy: đường đi từ `.tex` lên web, định dạng đề, lệnh. Thầy tải `ttc.mjs` (chỉ cần Node) và đề mẫu ngay trên trang, không cần vào repo |
 | [docs/runbook.md](docs/runbook.md) | Chạy thử từng luồng, ghi chú vận hành |
 | [docs/progress.md](docs/progress.md) | Đã làm gì, giới hạn đã biết |
 | [Thiết kế hệ thống](docs/superpowers/specs/2026-12-16-toan-thuc-chien-design.md) · [Giao diện 33 màn](docs/design/README.md) | Spec và thiết kế (frontend phải làm theo) |
@@ -95,7 +95,8 @@ Trích những điểm quan trọng; đầy đủ ở [progress.md](docs/progres
 - Chưa chạy thật trên Neon, R2 và Cloudflare Workers. Chưa đo CPU cho upload PDF 50 MB và xuất bảng điểm lớn; đăng nhập và đổi mật khẩu có thể vượt 10 ms CPU của gói miễn phí.
 - Trên web chưa sửa được đoạn dẫn chung, link video, chưa thêm/bớt câu, phương án hay hình (phải sửa `exam.json` rồi nhập lại khi đề còn nháp).
 - Không có OTP cho khách: ai biết link và SĐT của một khách có thể làm tiếp hoặc xem kết quả của khách đó.
-- `ttc convert`: đoạn dẫn chung phải ghi rõ "từ câu X đến câu Y"; `\dapso` nằm trong `\loigiai` không được lấy làm đáp án; chưa hiểu cú pháp `ex_test`. Chữ lạ giữa hai câu bị gắn cờ "Cần kiểm tra". Đọc [hướng dẫn nhập đề](docs/huong-dan-nhap-de-bang-ai.md) trước khi chuyển.
+- `ttc convert`: đoạn dẫn chung phải ghi rõ "từ câu X đến câu Y"; `\dapso` nằm trong `\loigiai` không được lấy làm đáp án; chưa hiểu cú pháp `ex_test`. Chữ lạ giữa hai câu bị gắn cờ "Cần kiểm tra". Đọc [hướng dẫn nhập đề](apps/web/src/content/huong-dan-nhap-de.md) trước khi chuyển.
+- `ttc.mjs` tải từ web không kèm thư viện ảnh `sharp` (native): ảnh giữ nguyên PNG/JPG, không đổi sang WebP.
 - Dựng hình TikZ bằng XeLaTeX chưa được chạy thật (chỉ test bằng lệnh giả).
 - `ttc` chưa có lệnh `validate` riêng; trường viết sai tên trong `exam.json` bị bỏ qua mà không báo.
 - Tải PDF không hỗ trợ `Range`. CSV mở bằng Excel locale Việt Nam bị dồn cột (dùng nút Xuất Excel).
