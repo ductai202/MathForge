@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { validateBundle, type ExamBundle } from "@ttc/core";
-import { renderFigure, writePlaceholder, type ExecFn } from "../figures/render";
+import { renderFigure, writePlaceholder, type ExecFn, type SharpLoader } from "../figures/render";
 import { readGroup, skipSpaces, stripComments, TexError } from "../tex/reader";
 import { attachAnswers } from "./merge";
 import { parseDapan } from "./parse-dapan";
@@ -93,6 +93,7 @@ export type ConvertOptions = {
   skipFigures?: boolean;
   /** Dùng cho test. */
   exec?: ExecFn;
+  loadSharp?: SharpLoader;
 };
 
 export type ConvertResult = {
@@ -174,15 +175,22 @@ export async function convertProject(projectDir: string, outDir: string, o: Conv
     const imgDir = join(dir, "images");
     await mkdir(imgDir, { recursive: true });
     if (o.skipFigures) {
-      for (const f of parsed.figures) await writePlaceholder(join(imgDir, `${f.id}.webp`));
+      for (const f of parsed.figures) await writePlaceholder(join(imgDir, `${f.id}.webp`), o.loadSharp);
       if (parsed.figures.length) w(`bỏ qua render hình (--skip-figures): ${parsed.figures.length} hình dùng ảnh giữ chỗ`);
     } else {
       for (const f of parsed.figures) {
-        const msg = await renderFigure(f, { projectDir: root, bookPdf, outFile: join(imgDir, `${f.id}.webp`), preamble, exec: o.exec });
+        const msg = await renderFigure(f, { projectDir: root, bookPdf, outFile: join(imgDir, `${f.id}.webp`), preamble, exec: o.exec, loadSharp: o.loadSharp });
         if (msg) w(msg);
       }
     }
-    await writeFile(join(dir, "exam.json"), JSON.stringify(v.bundle satisfies ExamBundle, null, 2) + "\n", "utf8");
+    // Không có sharp thì ảnh giữ đuôi gốc (png, jpg): sửa `src` trỏ đúng file đã ghi.
+    let json = JSON.stringify(v.bundle satisfies ExamBundle, null, 2);
+    for (const f of parsed.figures) {
+      if (existsSync(join(imgDir, `${f.id}.webp`))) continue;
+      const ext = [".png", ".jpg", ".jpeg"].find((e) => existsSync(join(imgDir, f.id + e)));
+      if (ext) json = json.replaceAll(`"images/${f.id}.webp"`, `"images/${f.id}${ext}"`);
+    }
+    await writeFile(join(dir, "exam.json"), json + "\n", "utf8");
     exams.push({ code, dir, questions: parsed.questions.length });
   }
 
