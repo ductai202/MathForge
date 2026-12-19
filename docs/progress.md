@@ -123,7 +123,7 @@ P4, đã chạy thử trên server local bằng trình duyệt (2026-12-18, DB P
 ## Giới hạn đã biết
 
 - **Hình cắt từ sách (`\hinh`)**: cần `src/book.pdf` (chưa có trong bộ mẫu) và poppler. Thiếu thì chỉ có ảnh giữ chỗ. Hình tikz cần XeLaTeX. Hai phần này chỉ test bằng lệnh giả, chưa chạy thật vì máy dev không có XeLaTeX và poppler.
-- **Chưa chạy thật** với Neon, R2 và `wrangler dev`/`deploy` (chỉ dry-run bundle: 293 KiB gzip sau P4, dưới giới hạn 3 MB; plan P4 đặt ngưỡng theo dõi 300 KiB). Test dùng PGlite và kho ảnh trong bộ nhớ.
+- **Đã deploy lần đầu** (20/12/2026) lên Cloudflare Workers, R2 và Neon; mới kiểm nhanh trang chủ, đăng nhập sai và tải công cụ. Chưa đo CPU và chưa thử đủ các luồng trên bản thật. Test tự động vẫn dùng PGlite và kho ảnh trong bộ nhớ.
 - Đăng nhập dùng PBKDF2 100.000 vòng: có thể vượt 10 ms CPU của gói miễn phí (spec §11).
 - Trong 21 đề mẫu có 1 câu bảng đáp án của sách bị lệch (đề 18, câu 5), được gắn nhãn để thầy kiểm.
 - Ô "Ghi nhớ đăng nhập 30 ngày" ở màn đăng nhập chưa có tác dụng (phiên luôn 30 ngày).
