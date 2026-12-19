@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toXlsx, type ClassDetail, type RosterCheck, type RosterRow } from "@ttc/core";
 import { ApiError, api } from "../../lib/api";
 import { formatPhone, teacherError } from "../../lib/teacher-errors";
@@ -138,7 +138,8 @@ export function ImportStudentsDialog({ classId, classCode, onDone }: { classId: 
 
   // Rời trang khi đang tạo hoặc chưa tải file thì trình duyệt hỏi lại (mật khẩu tạm sẽ mất).
   const guardUnload = running || needsConfirm;
-  useEffect(() => {
+  // useLayoutEffect: gắn ngay trong lúc commit, để không có khoảng hở giữa lúc mật khẩu tạm hiện ra và lúc bắt đầu chặn rời trang.
+  useLayoutEffect(() => {
     if (!guardUnload) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
