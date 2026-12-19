@@ -1,37 +1,51 @@
+import { lazy, Suspense, type ComponentType } from "react";
 import { createBrowserRouter, createMemoryRouter, Navigate, type RouteObject } from "react-router";
 import Login from "./pages/Login";
-import TeacherLayout from "./pages/teacher/Layout";
-import Overview from "./pages/teacher/Overview";
-import Classes from "./pages/teacher/Classes";
-import ClassDetail from "./pages/teacher/ClassDetail";
-import Exams from "./pages/teacher/Exams";
-import ExamPreview from "./pages/teacher/ExamPreview";
-import Assign from "./pages/teacher/Assign";
-import StudentStats from "./pages/teacher/StudentStats";
-import Scores from "./pages/teacher/Scores";
-import Import from "./pages/teacher/Import";
-import ApiKeys from "./pages/teacher/ApiKeys";
-import Settings from "./pages/teacher/Settings";
-import Bank from "./pages/teacher/Bank";
-import Documents from "./pages/teacher/Documents";
-import StudentDocuments from "./pages/student/Documents";
-import GuestLinks from "./pages/teacher/GuestLinks";
-import Guests from "./pages/teacher/Guests";
+import StudentLayout from "./pages/student/Layout";
+import Home from "./pages/student/Home";
 import Register from "./pages/auth/Register";
 import Pending from "./pages/auth/Pending";
 import Forgot from "./pages/auth/Forgot";
 import ChangePassword from "./pages/auth/ChangePassword";
-import StudentLayout from "./pages/student/Layout";
-import Home from "./pages/student/Home";
-import AssignmentDetail from "./pages/student/AssignmentDetail";
-import History from "./pages/student/History";
-import Account from "./pages/student/Account";
-import TakeTest from "./pages/student/TakeTest";
-import Practice from "./pages/student/Practice";
-import Result from "./pages/student/Result";
-import GuestEntry from "./pages/guest/Entry";
-import GuestTest from "./pages/guest/GuestTest";
-import GuestResult from "./pages/guest/GuestResult";
+
+/** Trang tải theo route (tách chunk): học sinh không phải tải trang giáo viên. */
+function page(load: () => Promise<{ default: ComponentType }>) {
+  const C = lazy(load);
+  return function LazyPage() {
+    return (
+      <Suspense fallback={<p role="status" className="p-6 text-sm text-muted text-center">Đang tải…</p>}>
+        <C />
+      </Suspense>
+    );
+  };
+}
+
+const TeacherLayout = page(() => import("./pages/teacher/Layout"));
+const Overview = page(() => import("./pages/teacher/Overview"));
+const Classes = page(() => import("./pages/teacher/Classes"));
+const ClassDetail = page(() => import("./pages/teacher/ClassDetail"));
+const Exams = page(() => import("./pages/teacher/Exams"));
+const ExamPreview = page(() => import("./pages/teacher/ExamPreview"));
+const Assign = page(() => import("./pages/teacher/Assign"));
+const StudentStats = page(() => import("./pages/teacher/StudentStats"));
+const Scores = page(() => import("./pages/teacher/Scores"));
+const Import = page(() => import("./pages/teacher/Import"));
+const ApiKeys = page(() => import("./pages/teacher/ApiKeys"));
+const Settings = page(() => import("./pages/teacher/Settings"));
+const Bank = page(() => import("./pages/teacher/Bank"));
+const Documents = page(() => import("./pages/teacher/Documents"));
+const StudentDocuments = page(() => import("./pages/student/Documents"));
+const GuestLinks = page(() => import("./pages/teacher/GuestLinks"));
+const Guests = page(() => import("./pages/teacher/Guests"));
+const AssignmentDetail = page(() => import("./pages/student/AssignmentDetail"));
+const History = page(() => import("./pages/student/History"));
+const Account = page(() => import("./pages/student/Account"));
+const TakeTest = page(() => import("./pages/student/TakeTest"));
+const Practice = page(() => import("./pages/student/Practice"));
+const Result = page(() => import("./pages/student/Result"));
+const GuestEntry = page(() => import("./pages/guest/Entry"));
+const GuestTest = page(() => import("./pages/guest/GuestTest"));
+const GuestResult = page(() => import("./pages/guest/GuestResult"));
 
 export const routes: RouteObject[] = [
   { path: "/login", element: <Login /> },
