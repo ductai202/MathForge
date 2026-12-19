@@ -21,6 +21,7 @@ export default function Login() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
+  const [missing, setMissing] = useState(false);
 
   const login = useMutation({
     mutationFn: () => api<{ user: AuthUser }>("/auth/login", { method: "POST", json: { username: username.trim(), password } }),
@@ -39,12 +40,15 @@ export default function Login() {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (login.isPending) return;
+    if (!username.trim() || !password) return setMissing(true);
+    setMissing(false);
     login.mutate();
   };
 
   const err = login.error;
-  const errText =
-    tooManyMessage(err) ??
+  const errText = missing
+    ? "Nhập số điện thoại (hoặc mã học sinh) và mật khẩu"
+    : tooManyMessage(err) ??
     (err instanceof ApiError && (err.status === 401 || err.code === "invalid_credentials")
       ? "Sai tên đăng nhập hoặc mật khẩu"
       : err

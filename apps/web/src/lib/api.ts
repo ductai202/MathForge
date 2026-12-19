@@ -63,8 +63,14 @@ export function tooManyMessage(e: unknown): string | null {
   return `Bạn thử quá nhiều lần. Vui lòng đợi ${min} phút rồi thử lại.`;
 }
 
+/** Câu tiếng Việt cho lỗi bất kỳ; không lộ mã HTTP hay mã lỗi thô. */
 export function errorMessage(e: unknown): string {
-  if (e instanceof ApiError) return `Lỗi ${e.status}: ${e.code}`;
-  if (e instanceof Error) return e.message;
-  return "Có lỗi xảy ra";
+  if (e instanceof ApiError) {
+    if (e.status >= 500) return "Máy chủ đang gặp sự cố. Thử lại sau ít phút.";
+    if (e.status === 400) return "Thông tin chưa hợp lệ. Kiểm tra lại các ô đã nhập.";
+    if (e.status === 401) return "Phiên đăng nhập đã hết. Hãy đăng nhập lại.";
+    return "Thử lại sau ít phút.";
+  }
+  if (e instanceof TypeError) return "Không kết nối được mạng. Kiểm tra mạng rồi thử lại.";
+  return "Có lỗi xảy ra. Thử lại sau.";
 }
