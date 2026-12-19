@@ -226,7 +226,7 @@ flowchart TD
 ## 6. CI và deploy
 
 ```mermaid
-flowchart LR
+flowchart TB
   P["push / pull request"] --> CI["CI: typecheck · test · build"]
   CI --> M["merge vào main"]
   M --> BTN["Bấm Run workflow"]
