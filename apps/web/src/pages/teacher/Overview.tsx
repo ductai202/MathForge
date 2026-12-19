@@ -4,7 +4,7 @@ import type { AssignmentSummary, GuestLinkSummary, TeacherOverview } from "@ttc/
 import { ErrorBox } from "../../components/teacher/ErrorBox";
 import { api } from "../../lib/api";
 import { useMe } from "../../lib/auth";
-import { formatDayMonth, formatLongDate, formatScore } from "../../lib/format";
+import { classLabel, formatDayMonth, formatLongDate, formatScore } from "../../lib/format";
 import { formatAvg10, teacherError } from "../../lib/teacher-errors";
 
 export const OVERVIEW_KEY = ["teacher-overview"] as const;
@@ -104,7 +104,7 @@ export default function Overview() {
             />
             <Stat label="Khách mới 7 ngày" value={String(o.guests.new7d)} sub={`${o.guests.uncontacted} chưa liên hệ`} />
             {o.topClass && (
-              <Stat label={`Điểm TB lớp ${o.topClass.name}`} value={formatAvg10(o.topClass.avg10)} sub="trên thang 10" />
+              <Stat label={`Điểm TB ${classLabel(o.topClass.name) === o.topClass.name ? "" : "lớp "}${o.topClass.name}`} value={formatAvg10(o.topClass.avg10)} sub="trên thang 10" />
             )}
           </div>
 
