@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
+import { findExposure } from "../assignments/exposure";
 import { finalizeExpired } from "../attempts/finalize";
 import { assignments, exams, guestLinks, teacherSettings } from "../db/schema";
 import { inviteCode, publicCode } from "../guests/codes";
@@ -42,6 +43,11 @@ guestLinkRoutes.post("/", async (c) => {
   if (!exam) return c.json({ error: "not_found" }, 404);
   if (exam.status !== "published") return c.json({ error: "exam_not_published" }, 409);
   if (exam.durationMinutes == null) return c.json({ error: "exam_no_duration" }, 409);
+
+  if (body.force !== true) {
+    const exposed = await findExposure(db, exam.id, now, "guest_link");
+    if (exposed) return c.json({ error: "exam_answers_exposed", reason: exposed }, 409);
+  }
 
   await finalizeExpired(db, { teacherId }, now);
 

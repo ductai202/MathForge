@@ -393,7 +393,8 @@ describe("P4 journey (end to end)", () => {
     // Ma trận quyền tải về (404, không 403).
     const gLinkRes = await req("POST", "/guest-links", {
       cookie: A.cookie,
-      body: { examId, name: "Thi thử tháng 12", kind: "public", showAnswers: false, expiresAt: new Date(OPENS.getTime() + 7 * DAY).toISOString() },
+      // `force`: đề này đang có bài kiểm tra (exam_answers_exposed), journey cố ý dựng cả hai kênh.
+      body: { examId, name: "Thi thử tháng 12", kind: "public", showAnswers: false, force: true, expiresAt: new Date(OPENS.getTime() + 7 * DAY).toISOString() },
     });
     expect(gLinkRes.status).toBe(201);
     const gLink = await j(gLinkRes);
@@ -572,6 +573,7 @@ describe("P4 journey (end to end)", () => {
       const keys = deepKeys(p);
       for (const k of SECRET_KEYS) expect(keys.has(k), `payload học sinh chứa khoá ${k}: ${JSON.stringify(p).slice(0, 200)}`).toBe(false);
     }
+    expect(docPayloads.length).toBeGreaterThan(0);
     for (const p of docPayloads) {
       const keys = deepKeys(p);
       for (const k of DOC_SECRET_KEYS) expect(keys.has(k), `payload tài liệu chứa khoá ${k}`).toBe(false);

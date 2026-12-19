@@ -4,6 +4,7 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
 import { summarize, targetedStudents } from "../assignments/access";
+import { findExposure } from "../assignments/exposure";
 import { finalizeExpired } from "../attempts/finalize";
 import { studentAudience } from "../attempts/ops";
 import { loadQuestionStats } from "../stats/queries";
@@ -102,6 +103,12 @@ assignmentRoutes.post("/", async (c) => {
   for (const id of classIds) if (!isUuid(id) || !(await ownsClass(db, teacherId, id))) return c.json({ error: "invalid_target" }, 400);
   for (const id of studentIds) {
     if (!isUuid(id) || !(await teacherOwnsStudent(db, teacherId, id))) return c.json({ error: "invalid_target" }, 400);
+  }
+
+  // Cùng một đề không được phát qua kênh khác làm lộ đáp án / đề (link khách, luyện tập, bài kiểm tra) trừ khi `force: true`.
+  if (body.force !== true) {
+    const exposed = await findExposure(db, exam.id, now, mode);
+    if (exposed) return c.json({ error: "exam_answers_exposed", reason: exposed }, 409);
   }
 
   let finalDuration: number | null = null;

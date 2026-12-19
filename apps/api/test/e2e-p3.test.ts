@@ -102,7 +102,11 @@ describe("P3 journey (end to end)", () => {
     const oldCookie = c1;
     c1 = guestCookie(r1);
     expect(c1).not.toBe(oldCookie);
+    // Cookie cũ còn dùng được 60 giây sau lần xoay (hai lần start đồng thời); sau đó mới là 401.
+    const tNow = h.clock.now;
+    h.clock.now = new Date(tNow.getTime() + 61_000);
     expect((await req("GET", `/public/k/${P.code}/attempt`, { cookie: oldCookie, headers: ip(1) })).status).toBe(401);
+    h.clock.now = tNow;
     const v1b = await g(await req("GET", `/public/k/${P.code}/attempt`, { cookie: c1, headers: ip(1) }));
     expect(v1b.attempt.id).toBe(att1);
     expect(v1b.attempt.deadlineAt).toBe(deadline1);
