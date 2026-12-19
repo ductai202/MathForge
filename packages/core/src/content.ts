@@ -27,6 +27,11 @@ export const BlockSchema = z.discriminatedUnion("type", [
   TableBlockSchema,
 ]);
 
+/** Ô có thấy được gì không: chữ khác khoảng trắng/ký tự ẩn, ảnh, hoặc bảng. */
+export function hasVisibleContent(blocks: readonly z.infer<typeof BlockSchema>[]): boolean {
+  return blocks.some((b) => b.type !== "text" || /[^\s\p{Cf}]/u.test(b.text));
+}
+
 export type TextBlock = z.infer<typeof TextBlockSchema>;
 export type ImageBlock = z.infer<typeof ImageBlockSchema>;
 export type TableBlock = z.infer<typeof TableBlockSchema>;

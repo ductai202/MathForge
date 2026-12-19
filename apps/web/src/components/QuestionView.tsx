@@ -50,19 +50,22 @@ export function QuestionView({
   showAnswer,
   footer,
   assetBase = ASSET_BASE,
+  preview = false,
 }: {
   q: QuestionInput;
   group?: Block[];
   showAnswer: boolean;
   footer?: ReactNode;
   assetBase?: string;
+  /** Bản xem trước khi đang sửa: không đặt `id` (tránh trùng) và mở sẵn lời giải. */
+  preview?: boolean;
 }) {
   const flagged = isFlagged(q);
   const meta = [...(q.tags ?? []).filter((x) => x !== FLAG_TAG), ...(q.level ? [q.level] : [])].join(" · ");
 
   return (
     <article
-      id={`q-${q.number}`}
+      id={preview ? undefined : `q-${q.number}`}
       data-flagged={flagged ? "true" : undefined}
       className={`bg-white rounded-xl px-5 py-[18px] flex flex-col gap-3 scroll-mt-4 ${
         flagged ? "border-2 border-warn-border" : "shadow-[0_1px_2px_rgba(7,59,82,0.08)]"
@@ -154,7 +157,7 @@ export function QuestionView({
       )}
 
       {showAnswer && q.solution && q.solution.length > 0 && (
-        <details className="text-sm">
+        <details className="text-sm" open={preview || undefined}>
           <summary className="cursor-pointer font-semibold text-blue min-h-8 flex items-center">Lời giải</summary>
           <div className="pt-2">
             <RichContent blocks={q.solution} assetBase={assetBase} />

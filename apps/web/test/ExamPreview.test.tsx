@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { mockApi, renderRoute, teacher } from "./helpers";
 
 const t = (text: string) => [{ type: "text", text }];
@@ -269,5 +269,197 @@ describe("ExamPreview page", () => {
     mockApi({ "GET /auth/me": { json: { user: teacher } }, "GET /exams/zzz": { status: 404, json: { error: "not_found" } } });
     renderRoute("/teacher/exams/zzz");
     expect(await screen.findByRole("alert")).toHaveTextContent("Không tìm thấy đề này.");
+  });
+});
+
+describe("ExamPreview: sửa câu", () => {
+  const open = async (n: number) => {
+    fireEvent.click(await screen.findByRole("button", { name: `Sửa câu ${n}` }));
+    return screen.getByRole("dialog", { name: `Sửa câu ${n}` });
+  };
+  const type = (root: HTMLElement, label: string, value: string) =>
+    fireEvent.change(within(root).getByLabelText(label), { target: { value } });
+  const save = (root: HTMLElement) => fireEvent.click(within(root).getByRole("button", { name: "Lưu câu" }));
+
+  it("sends only the changed fields and keeps figures; preview follows the source", async () => {
+    const d = detail();
+    const figure = { type: "image", src: "asset:11111111-1111-4111-8111-111111111111", alt: "Đồ thị" };
+    (d.questions[0] as { content: unknown[] }).content = [...t("Tổng hoành độ là $x$:"), figure];
+    const s = setup(d);
+    s.api.set("PATCH /exams/e1/questions/3", { json: {} });
+    renderRoute("/teacher/exams/e1");
+    const dlg = await open(3);
+    expect(within(dlg).getByLabelText("Đề bài")).toHaveValue("Tổng hoành độ là $x$:");
+    expect(within(dlg).getByLabelText("Đề bài")).toHaveFocus();
+    type(dlg, "Đề bài", "Tổng tung độ là:");
+    type(dlg, "Phương án B", "**bảy**");
+    type(dlg, "Lời giải", "Vì $5=5$");
+    type(dlg, "Nhãn (cách nhau bằng dấu ;)", "hinh-hoc-oxy; vectơ ;");
+    fireEvent.change(within(dlg).getByLabelText("Mức độ"), { target: { value: "VDC" } });
+    const preview = within(dlg).getByRole("region", { name: "Xem trước" });
+    expect(preview).toHaveTextContent("Tổng tung độ là:");
+    expect(preview.querySelector("strong")).toHaveTextContent("bảy");
+    expect(within(preview).getByRole("img", { name: "Đồ thị" })).toBeInTheDocument();
+    save(dlg);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(s.api.to("PATCH", "/exams/e1/questions/3")[0]!.body).toEqual({
+      content: [...t("Tổng tung độ là:"), figure],
+      choices: [t("0"), t("**bảy**"), t("5"), t("9")],
+      solution: t("Vì $5=5$"),
+      tags: ["hinh-hoc-oxy", "vectơ"],
+      level: "VDC",
+    });
+  });
+
+  it("edits true/false statements, table cells and the answer", async () => {
+    const d = detail();
+    const table = { type: "table", rows: [[{ text: "x" }, { text: "1" }]] };
+    (d.questions[2] as { content: unknown[] }).content = [...t("Cho hàm số"), table];
+    const s = setup(d);
+    s.api.set("PATCH /exams/e1/questions/5", { json: {} });
+    renderRoute("/teacher/exams/e1");
+    const dlg = await open(5);
+    type(dlg, "Đề bài – ô hàng 1, cột 2", "2");
+    type(dlg, "Ý c", "m3 sửa");
+    fireEvent.click(within(dlg).getByRole("checkbox", { name: "Ý b đúng" }));
+    save(dlg);
+    await waitFor(() => expect(s.api.to("PATCH", "/exams/e1/questions/5")).toHaveLength(1));
+    expect(s.api.to("PATCH", "/exams/e1/questions/5")[0]!.body).toEqual({
+      content: [...t("Cho hàm số"), { type: "table", rows: [[{ text: "x" }, { text: "2" }]] }],
+      statements: [t("m1"), t("m2"), t("m3 sửa"), t("m4")],
+      answer: [true, true, true, true],
+    });
+  });
+
+  it("fixing text on a flagged question keeps the flag and sends no tags", async () => {
+    const s = setup();
+    s.api.set("PATCH /exams/e1/questions/4", { json: {} });
+    renderRoute("/teacher/exams/e1");
+    const dlg = await open(4);
+    expect(within(dlg).getByRole("checkbox", { name: "Bỏ cờ “Cần kiểm tra”" })).not.toBeChecked();
+    type(dlg, "Đề bài", "Tính số trung bình");
+    save(dlg);
+    await waitFor(() => expect(s.api.to("PATCH", "/exams/e1/questions/4")).toHaveLength(1));
+    expect(s.api.to("PATCH", "/exams/e1/questions/4")[0]!.body).toEqual({ content: t("Tính số trung bình") });
+  });
+
+  it("never sends untouched tags, even ones the tag box cannot round-trip", async () => {
+    const d = detail();
+    (d.questions[0] as { tags: string[] }).tags = [" a;b ", "x", "x"];
+    const s = setup(d);
+    s.api.set("PATCH /exams/e1/questions/3", { json: {} });
+    renderRoute("/teacher/exams/e1");
+    const dlg = await open(3);
+    type(dlg, "Đề bài", "khác");
+    save(dlg);
+    await waitFor(() => expect(s.api.to("PATCH", "/exams/e1/questions/3")).toHaveLength(1));
+    expect(s.api.to("PATCH", "/exams/e1/questions/3")[0]!.body).toEqual({ content: t("khác") });
+  });
+
+  it("asks to confirm option edits on a published exam (answers are stored by letter)", async () => {
+    const s = setup(detail({ status: "published" }, false));
+    s.api.set("PATCH /exams/e1/questions/3", { json: {} });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderRoute("/teacher/exams/e1");
+    const dlg = await open(3);
+    type(dlg, "Phương án A", "-1");
+    save(dlg);
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Không đổi thứ tự phương án/ý: bài đã làm lưu theo chữ A–D / a–d"));
+    expect(s.api.to("PATCH", "/exams/e1/questions/3")).toHaveLength(0);
+    confirm.mockReturnValue(true);
+    save(dlg);
+    await waitFor(() => expect(s.api.to("PATCH", "/exams/e1/questions/3")).toHaveLength(1));
+    confirm.mockRestore();
+  });
+
+  it("does not ask when a published exam's stem changes, or on a draft", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    for (const [status, label] of [["published", "Đề bài"], ["draft", "Phương án A"]] as const) {
+      const s = setup(detail({ status }, false));
+      s.api.set("PATCH /exams/e1/questions/3", { json: {} });
+      const view = renderRoute("/teacher/exams/e1");
+      const dlg = await open(3);
+      type(dlg, label, "-1");
+      save(dlg);
+      await waitFor(() => expect(s.api.to("PATCH", "/exams/e1/questions/3")).toHaveLength(1));
+      view.unmount();
+    }
+    expect(confirm).not.toHaveBeenCalled();
+    confirm.mockRestore();
+  });
+
+  it("cannot be closed while saving", async () => {
+    const s = setup();
+    let finish!: () => void;
+    s.api.set("PATCH /exams/e1/questions/3", () => new Promise((r) => (finish = () => r({ json: {} }))));
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderRoute("/teacher/exams/e1");
+    const dlg = await open(3);
+    type(dlg, "Đề bài", "khác");
+    save(dlg);
+    await waitFor(() => expect(within(dlg).getByRole("button", { name: "Huỷ" })).toBeDisabled());
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(confirm).not.toHaveBeenCalled();
+    finish();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    confirm.mockRestore();
+  });
+
+  it("removes a solution that was emptied; ticking the box removes the flag", async () => {
+    const d = detail();
+    (d.questions[1] as { solution?: unknown }).solution = t("cũ");
+    const s = setup(d);
+    s.api.set("PATCH /exams/e1/questions/4", { json: {} });
+    renderRoute("/teacher/exams/e1");
+    const dlg = await open(4);
+    fireEvent.click(within(dlg).getByRole("checkbox", { name: "Bỏ cờ “Cần kiểm tra”" }));
+    type(dlg, "Lời giải", "  ");
+    save(dlg);
+    await waitFor(() => expect(s.api.to("PATCH", "/exams/e1/questions/4")).toHaveLength(1));
+    expect(s.api.to("PATCH", "/exams/e1/questions/4")[0]!.body).toEqual({ solution: null, tags: [] });
+  });
+
+  it("blocks blank texts in Vietnamese and maps server errors without API codes", async () => {
+    const s = setup();
+    s.api.set("PATCH /exams/e1/questions/3", {
+      status: 400,
+      json: { error: "invalid_question", issues: [{ path: "choices[1][0].src", message: "asset không tồn tại" }] },
+    });
+    renderRoute("/teacher/exams/e1");
+    const dlg = await open(3);
+    type(dlg, "Phương án C", "   ");
+    save(dlg);
+    expect(within(dlg).getByRole("alert")).toHaveTextContent("Không được để trống: phương án C.");
+    expect(s.api.to("PATCH", "/exams/e1/questions/3")).toHaveLength(0);
+    type(dlg, "Phương án C", "6");
+    save(dlg);
+    await waitFor(() => expect(within(dlg).getByRole("alert")).toHaveTextContent("Không lưu được. Kiểm tra lại: phương án B."));
+    expect(dlg.textContent).not.toMatch(/invalid_question|400|choices/);
+  });
+
+  it("Escape closes; with unsaved changes it asks first", async () => {
+    setup();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderRoute("/teacher/exams/e1");
+    let dlg = await open(3);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(confirm).not.toHaveBeenCalled();
+    dlg = await open(3);
+    type(dlg, "Đề bài", "khác");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    confirm.mockReturnValue(true);
+    fireEvent.click(within(dlg).getByRole("button", { name: "Huỷ" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    confirm.mockRestore();
+  });
+
+  it("warns on a published exam that students see the change at once", async () => {
+    setup(detail({ status: "published" }, false));
+    renderRoute("/teacher/exams/e1");
+    const dlg = await open(3);
+    expect(dlg).toHaveTextContent("học sinh thấy nội dung mới ngay");
   });
 });

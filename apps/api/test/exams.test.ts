@@ -1,5 +1,5 @@
 import { validateBundle } from "@ttc/core";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { exams, questionGroups, questions } from "../src/db/schema";
 import { createHarness, fakePng, makeBundle, type Harness } from "./harness";
@@ -353,9 +353,99 @@ describe("PATCH /exams/:id/questions/:number", () => {
     expect((await patchQ(e.id, 1, { solution: [{ type: "image", src: `asset:${imageId}` }] })).status).toBe(200);
   });
 
-  it("rejects unknown/immutable fields (content, number, type) and empty bodies", async () => {
+  it("edits stem, option texts, level and tags; keeps figures; refreshes search_text", async () => {
     const e = await mk();
-    for (const body of [{ content: [] }, { number: 9 }, { type: "short_answer" }, { choices: [] }, {}, []]) {
+    const content = [
+      { type: "text", text: "Tìm giá trị cực đại của hàm số $y=x^3-3x$." },
+      { type: "image", src: `asset:${imageId}`, alt: "Đồ thị" },
+    ];
+    const choices = ["-2", "0", "1", "2"].map((v) => [{ type: "text", text: `$y=${v}$` }]);
+    const res = await patchQ(e.id, 1, { content, choices, level: "VD", tags: ["Hàm số", "Cực trị"] });
+    expect(res.status).toBe(200);
+    const body = await j(res);
+    expect(body.regraded).toBe(0);
+    expect(body.question).toMatchObject({ content, choices, level: "VD", tags: ["Hàm số", "Cực trị"], answer: "B", groupId: "g1" });
+    expect((await j(await get(e.id))).questions[0]).toEqual(body.question);
+    const [row] = (await h.db.select().from(questions).where(eq(questions.examId, e.id))).filter((q) => q.number === 1);
+    expect(row!.searchText).toBe("tim gia tri cuc dai cua ham so y=x^3-3x . y=-2 y=0 y=1 y=2");
+    const cleared = await j(await patchQ(e.id, 1, { level: null }));
+    expect(cleared.question).not.toHaveProperty("level");
+  });
+
+  it("edits true/false statement texts (including table cells) without touching the answer", async () => {
+    const e = await mk();
+    const statements = [
+      [{ type: "text", text: "Hàm số đạt cực đại tại $x=-1$." }],
+      [{ type: "text", text: "Đồ thị đi qua $(1;2)$." }],
+      [{ type: "table", rows: [[{ text: "x" }, { text: "-1" }]] }],
+      [{ type: "text", text: "Cực tiểu bằng $-2$." }],
+    ];
+    const res = await patchQ(e.id, 2, { statements });
+    expect(res.status).toBe(200);
+    expect((await j(res)).question).toMatchObject({ statements, answer: [true, false, true, false] });
+  });
+
+  it("rejects blank texts, a changed number of options, fields of another type and bad images", async () => {
+    const e = await mk();
+    const before = (await j(await get(e.id))).questions;
+    const txt = (text: string) => [{ type: "text", text }];
+    const four = [txt("1"), txt("2"), txt("3"), txt("4")];
+    const bad: [number, unknown, string][] = [
+      [1, { content: [] }, "content"],
+      [1, { content: txt("  \n ") }, "content"],
+      [1, { content: null }, "content"],
+      [1, { choices: four.slice(0, 3) }, "choices"],
+      [1, { choices: [...four, txt("5")] }, "choices"],
+      [1, { choices: [txt("1"), [], txt("3"), txt("4")] }, "choices[1]"],
+      [2, { statements: [txt("a"), txt("b"), txt(" "), txt("d")] }, "statements[2]"],
+      [2, { choices: four }, "choices"],
+      [1, { statements: four }, "statements"],
+      [1, { content: [{ type: "image", src: `asset:${NIL}` }] }, "content[0].src"],
+      [1, { choices: [txt("1"), txt("2"), [{ type: "image", src: "a.png" }], txt("4")] }, "choices[2][0].src"],
+      [1, { level: 3 }, "level"],
+    ];
+    for (const [num, body, path] of bad) {
+      const res = await patchQ(e.id, num, body);
+      expect(res.status, JSON.stringify(body)).toBe(400);
+      const b = await j(res);
+      expect(b.error).toBe("invalid_question");
+      expect(b.issues[0].path, JSON.stringify(body)).toBe(path);
+    }
+    expect((await j(await get(e.id))).questions).toEqual(before);
+  });
+
+  it("writes only the columns present in the body (plus search_text)", async () => {
+    const e = await mk();
+    const where = and(eq(questions.examId, e.id), eq(questions.number, 1));
+    // Khoá thừa sẽ mất nếu cột bị ghi lại sau khi đi qua schema.
+    const solution = [{ type: "text", text: "giữ nguyên", extra: 1 }];
+    const choices = ["1", "2", "3", "4"].map((text) => [{ type: "text", text, extra: 1 }]);
+    await h.db.update(questions).set({ solution, choices, searchText: "cu" }).where(where);
+    expect((await patchQ(e.id, 1, { level: "VD" })).status).toBe(200);
+    const [row] = await h.db.select().from(questions).where(where);
+    expect(row!.level).toBe("VD");
+    expect(row!.solution).toEqual(solution);
+    expect(row!.choices).toEqual(choices);
+    expect(row!.searchText).toContain("1 2 3 4");
+  });
+
+  it("keeps both of two concurrent edits of different fields", async () => {
+    const e = await mk();
+    const content = [{ type: "text", text: "Đề mới" }];
+    const both = await Promise.all([patchQ(e.id, 1, { content }), patchQ(e.id, 1, { level: "VDC" })]);
+    expect(both.map((r) => r.status)).toEqual([200, 200]);
+    expect((await j(await get(e.id))).questions[0]).toMatchObject({ content, level: "VDC" });
+  });
+
+  it("rejects a question body over the JSON limit with 413", async () => {
+    const e = await mk();
+    const res = await patchQ(e.id, 1, { content: [{ type: "text", text: "a".repeat(300 * 1024) }] });
+    expect(res.status).toBe(413);
+  });
+
+  it("rejects immutable fields (number, type, points, groupId) and empty bodies", async () => {
+    const e = await mk();
+    for (const body of [{ number: 9 }, { type: "short_answer" }, { points: 2 }, { groupId: null }, {}, []]) {
       expect((await patchQ(e.id, 1, body)).status, JSON.stringify(body)).toBe(400);
     }
   });
