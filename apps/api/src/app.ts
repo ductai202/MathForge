@@ -72,7 +72,10 @@ export function createApp(deps: AppDeps) {
   app.notFound((c) => c.json({ error: "not_found" }, 404));
   app.onError((err, c) => {
     // Dữ liệu người dùng làm Postgres từ chối (NUL, tràn số, ngày sai...) là lỗi 400, không phải 500.
-    if (isInvalidInputError(err)) return c.json({ error: "invalid_input" }, 400);
+    if (isInvalidInputError(err)) {
+      console.warn("invalid_input", c.req.method, c.req.path, err); // có thể là lỗi của server (vd. chuỗi không phải uuid vào cột uuid)
+      return c.json({ error: "invalid_input" }, 400);
+    }
     console.error(err);
     return c.json({ error: "internal_error" }, 500);
   });

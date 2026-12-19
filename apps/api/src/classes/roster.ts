@@ -2,6 +2,7 @@ import { normalizePhone, type RosterCheck, type RosterRow } from "@ttc/core";
 import { and, eq, inArray } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { classMembers, users } from "../db/schema";
+import { stripInvisible } from "../util";
 
 /** Giới hạn độ dài họ tên, dùng chung cho `POST /classes/:id/students` và kiểm tra danh sách. */
 export const STUDENT_NAME_MAX = 200;
@@ -34,7 +35,7 @@ export async function checkRoster(db: Db, classId: string, rows: RosterRow[]): P
   const firstSeen = new Map<string, number>();
   return rows.map((r, index): RosterCheck => {
     const phone = phones[index] ?? null;
-    const name = r.name.trim();
+    const name = stripInvisible(r.name);
     if (!name) return { index, status: "error", phone, error: "missing_name" };
     if (name.length > STUDENT_NAME_MAX) return { index, status: "error", phone, error: "name_too_long" };
     if (r.phone && r.phone.trim() && !phone) return { index, status: "error", phone: null, error: "invalid_phone" };

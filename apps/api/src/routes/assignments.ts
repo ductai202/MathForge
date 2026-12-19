@@ -5,7 +5,7 @@ import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
 import { summarize, targetedStudents } from "../assignments/access";
 import { findExposure } from "../assignments/exposure";
-import { finalizeExpired } from "../attempts/finalize";
+import { finalizeAssignmentExpired, finalizeExpired } from "../attempts/finalize";
 import { studentAudience } from "../attempts/ops";
 import { loadQuestionStats } from "../stats/queries";
 import { ownsClass, teacherOwnsStudent } from "../classes/access";
@@ -210,7 +210,7 @@ assignmentRoutes.get("/:id/question-stats", async (c) => {
   const db = c.get("db");
   const a = await owned(db, c.get("user").id, c.req.param("id"));
   if (!a) return c.json({ error: "not_found" }, 404);
-  await finalizeExpired(db, { assignmentId: a.id }, c.get("now")());
+  await finalizeAssignmentExpired(db, a.id, c.get("now")());
   c.header("Cache-Control", "no-store");
   return c.json(await loadQuestionStats(db, a));
 });
@@ -222,7 +222,7 @@ type AssignmentRow = typeof assignments.$inferSelect;
  * bài nộp điểm cao nhất, sắp điểm giảm dần, chưa làm xếp cuối.
  */
 export async function buildScoresView(db: Db, a: AssignmentRow, now: Date): Promise<ScoresView> {
-  await finalizeExpired(db, { assignmentId: a.id }, now);
+  await finalizeAssignmentExpired(db, a.id, now);
   const targeted = [...((await targetedStudents(db, [a.id])).get(a.id) ?? [])];
   const [people, best, [summary]] = await Promise.all([
     targeted.length

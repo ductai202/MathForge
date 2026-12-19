@@ -24,7 +24,7 @@ import type { Db } from "../db/client";
 import { assignments, attempts, guestLinks, guests } from "../db/schema";
 import { linkStatus } from "../guests/links";
 import { buildGuestResult } from "../guests/result";
-import { findLink, guestCookieToken, guestFromCookie, prevTokenValid, setGuestCookie, type GuestRow, type LinkContext } from "../guests/session";
+import { findLink, guestCookieToken, guestFromCookie, prevTokenValid, promotePrevToken, setGuestCookie, type GuestRow, type LinkContext } from "../guests/session";
 import { loadSettings } from "../settings/load";
 import { INVISIBLE_RE, isObject, isUniqueViolation, readJson } from "../util";
 
@@ -167,7 +167,9 @@ async function existingOutcome(
   if (a.status === "submitted") {
     return { kind: "submitted", body: { error: "already_submitted", maskedPhone: maskPhone(g.phone) } };
   }
-  if (presented && (presented.hash === g.resumeTokenHash || prevTokenValid(g, presented.hash, now))) {
+  if (presented && presented.hash === g.resumeTokenHash) return { kind: "resumed", attemptId: a.id, token: presented.token };
+  if (presented && prevTokenValid(g, presented.hash, now)) {
+    await promotePrevToken(db, g, presented.hash); // còn trong cửa sổ: nâng lên hiện hành để không bị 401 ở lần sau
     return { kind: "resumed", attemptId: a.id, token: presented.token };
   }
   const token = randomToken(32);

@@ -2,7 +2,7 @@ import { DEFAULT_TF_SCALE, gradeQuestion, type AnswerResponse } from "@ttc/core"
 import { and, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
-import { finalizeAttempt, finalizeExpired, isExpired } from "../attempts/finalize";
+import { finalizeAssignmentExpired, finalizeAttempt, finalizeExpired, isExpired } from "../attempts/finalize";
 import { saveAnswers, submitAttempt, validResponse } from "../attempts/ops";
 import { buildResult } from "../attempts/result";
 import { buildAttemptView, loadExamQuestions, toReveal } from "../attempts/view";
@@ -119,7 +119,7 @@ attemptRoutes.get("/:id/result", studentOrTeacher, async (c) => {
   if (user.role === "student") await finalizeExpired(db, { studentId: user.id }, now);
   else {
     const [r] = await db.select({ aid: attempts.assignmentId }).from(attempts).where(eq(attempts.id, id)).limit(1);
-    if (r) await finalizeExpired(db, { assignmentId: r.aid }, now);
+    if (r) await finalizeAssignmentExpired(db, r.aid, now);
   }
   try {
     const res = await buildResult(db, id, { role: user.role as "teacher" | "student", id: user.id }, now);

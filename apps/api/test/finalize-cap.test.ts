@@ -74,6 +74,17 @@ describe("I-3: finalizeExpired is capped per call", () => {
     h.clock.now = new Date("2026-12-16T10:00:00Z");
   });
 
+  it("M2: single-assignment reports (scores, export, question-stats) finalize ALL expired attempts, not just 25", async () => {
+    for (const path of ["scores", "question-stats", "export?format=csv"]) {
+      const { assignmentId } = await expiredAttempts(30);
+      h.clock.now = new Date(NOW.getTime());
+      const res = await h.req("GET", `/assignments/${assignmentId}/${path}`, { cookie: T.cookie });
+      expect([path, res.status < 400]).toEqual([path, true]);
+      expect([path, await open(assignmentId)]).toEqual([path, 0]);
+    }
+    h.clock.now = new Date("2026-12-16T10:00:00Z");
+  });
+
   it("guest session still finalizes the guest's own expired attempt even when 25+ others are pending", async () => {
     const l = await seedGuestLink(h.db, T.id, { examId, durationMinutes: 30 });
     let ownToken = "";

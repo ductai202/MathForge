@@ -94,3 +94,20 @@ export async function finalizeExpired(
   for (const d of due) await finalizeAttempt(db, d.id, now, true);
   return due.length;
 }
+
+/** Trần cứng số lượt chốt trong một lần đọc báo cáo của một assignment. */
+export const FINALIZE_REPORT_MAX = 500;
+
+/**
+ * Cho báo cáo của MỘT assignment (bảng điểm, xuất file, thống kê câu hỏi): chốt hết các lượt quá hạn của assignment đó,
+ * từng đợt 25 lượt cho tới khi hết hoặc chạm trần 500, để file xuất không thiếu điểm. Lệnh quét rộng theo giáo viên vẫn chỉ 25.
+ */
+export async function finalizeAssignmentExpired(db: Db, assignmentId: string, now: Date): Promise<number> {
+  let total = 0;
+  while (total < FINALIZE_REPORT_MAX) {
+    const n = await finalizeExpired(db, { assignmentId }, now, FINALIZE_BATCH);
+    total += n;
+    if (n < FINALIZE_BATCH) break;
+  }
+  return total;
+}

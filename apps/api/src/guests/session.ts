@@ -75,7 +75,15 @@ export async function guestFromCookie(c: Context<AppEnv>, linkId: string): Promi
   if (g.resumeTokenHash === hash) return g;
   const now = c.get("now")();
   if (!prevTokenValid(g, hash, now)) return null;
-  const swap = { resumeTokenHash: hash, prevResumeTokenHash: g.resumeTokenHash, prevResumeRotatedAt: now };
+  return promotePrevToken(db, g, hash);
+}
+
+/**
+ * Nâng token "trước" `hash` lên làm token hiện hành (token kia thành "token trước"). GIỮ NGUYÊN `prevResumeRotatedAt` gốc,
+ * nên cửa sổ 60 giây không được làm mới: hai thiết bị không thể thay phiên nhau giữ chung một phiên khách mãi mãi.
+ */
+export async function promotePrevToken(db: Db, g: GuestRow, hash: string): Promise<GuestRow> {
+  const swap = { resumeTokenHash: hash, prevResumeTokenHash: g.resumeTokenHash, prevResumeRotatedAt: g.prevResumeRotatedAt };
   await db
     .update(guests)
     .set(swap)

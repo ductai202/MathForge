@@ -30,6 +30,10 @@ const check = (rows: unknown, cookie = A.cookie, id = cls.id) =>
   h.req("POST", `/classes/${id}/students/import-check`, { cookie, body: { rows } });
 
 describe("POST /classes/:id/students/import-check", () => {
+  it("M6: a name made only of invisible characters is missing_name (same cleaning as creation)", async () => {
+    const out = await j(await check([{ name: "\u200b\u200e\u2060", phone: "0912000777" }]));
+    expect(out[0]).toMatchObject({ status: "error", error: "missing_name" });
+  });
   it("returns one status per row in the documented order", async () => {
     const res = await check([
       { name: "Nguyễn Văn A", phone: "0912000001", school: "THPT X", grade: "12A1" },

@@ -86,6 +86,28 @@ describe("I-2: guest start resume does not lock out the winning response", () =>
     expect((await attempt(l.code, cCur)).status).toBe(401); // token kia hết cửa sổ
   });
 
+  it("M1: promotion keeps the ORIGINAL rotation time, so two devices cannot ping-pong past 60 s", async () => {
+    const l = await link();
+    const c1 = guestCookie(await start(l.code, "0987000007"));
+    const c2 = guestCookie(await start(l.code, "0987000007"));
+    advance(30_000);
+    expect((await attempt(l.code, c1)).status).toBe(200); // c1 lên làm hiện hành, c2 thành "trước"
+    advance(31_000); // 61 s sau lần xoay gốc
+    expect((await attempt(l.code, c2)).status).toBe(401);
+    expect((await attempt(l.code, c1)).status).toBe(200);
+  });
+
+  it("M1: resuming with the previous cookie via start promotes it, so it does not 401 after the window", async () => {
+    const l = await link();
+    const c1 = guestCookie(await start(l.code, "0987000008"));
+    await start(l.code, "0987000008"); // xoay: c1 thành "trước"
+    advance(30_000);
+    const r = await start(l.code, "0987000008", c1);
+    expect([r.status, (await j(r)).resumed]).toEqual([200, true]);
+    advance(40_000);
+    expect((await attempt(l.code, guestCookie(r) || c1)).status).toBe(200);
+  });
+
   it("a stranger's cookie (other link) or garbage never matches", async () => {
     const l = await link();
     await start(l.code, "0987000006");
