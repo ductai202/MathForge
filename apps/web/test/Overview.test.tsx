@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { AssignmentSummary, TeacherOverview } from "@ttc/core";
 import { greeting } from "../src/pages/teacher/Overview";
@@ -68,6 +68,38 @@ describe("Teacher Overview", () => {
     renderRoute("/teacher");
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).not.toMatch(/internal|Lỗi \d/);
+  });
+});
+
+describe("Teacher Overview on phones", () => {
+  it("puts the three shortcuts first", async () => {
+    setup();
+    renderRoute("/teacher");
+    const quick = await screen.findByRole("navigation", { name: "Lối tắt" });
+    expect(quick).toHaveClass("md:hidden");
+    const links = within(quick).getAllByRole("link");
+    expect(links.map((l) => l.getAttribute("href"))).toEqual(["/teacher/exams", "/teacher/assign", "/teacher/scores"]);
+    expect(within(quick).getByText("Quản lý đề")).toBeInTheDocument();
+    expect(within(quick).getByText("1 đề nháp cần kiểm tra")).toBeInTheDocument();
+    expect(within(quick).getByText("126 bài nộp trong 7 ngày")).toBeInTheDocument();
+    const todo = screen.getByRole("heading", { name: "Việc cần làm" });
+    expect(quick.compareDocumentPosition(todo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Chào thầy Long" }).parentElement).toHaveClass("hidden", "md:flex");
+  });
+
+  it("collapses the stats and expands them on tap", async () => {
+    setup();
+    renderRoute("/teacher");
+    const toggle = await screen.findByRole("button", { name: /Thống kê/ });
+    expect(toggle).toHaveClass("md:hidden");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    const grid = document.getElementById("overview-stats")!;
+    expect(grid).toHaveClass("hidden", "md:grid");
+    expect(screen.getByRole("region", { name: "Thống kê" })).toHaveClass("order-1", "md:order-none");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(grid).toHaveClass("grid");
+    expect(grid).not.toHaveClass("hidden");
   });
 });
 

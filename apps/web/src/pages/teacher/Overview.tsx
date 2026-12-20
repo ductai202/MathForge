@@ -1,3 +1,4 @@
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import type { AssignmentSummary, GuestLinkSummary, TeacherOverview } from "@ttc/core";
@@ -74,6 +75,43 @@ function OpenGuestLink({ g }: { g: GuestLinkSummary }) {
   );
 }
 
+const icon = (d: string) => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={d} />
+  </svg>
+);
+
+function QuickLink({ to, title, sub, children }: { to: string; title: string; sub: string; children: ReactNode }) {
+  return (
+    <Link to={to} className="flex items-center gap-3.5 bg-white rounded-xl p-3.5 min-h-16 shadow-[0_1px_2px_rgba(7,59,82,0.08)] text-ink no-underline">
+      <span className="flex-none w-11 h-11 rounded-[10px] bg-navy text-white flex items-center justify-center">{children}</span>
+      <span className="flex-1 min-w-0 flex flex-col">
+        <span className="text-base font-bold text-navy">{title}</span>
+        <span className="text-xs text-muted">{sub}</span>
+      </span>
+      <span className="text-blue font-bold" aria-hidden="true">›</span>
+    </Link>
+  );
+}
+
+/** Phone shortcuts to the three daily tasks (design GvTongQuanDienThoai). */
+function QuickLinks({ o }: { o: TeacherOverview }) {
+  const drafts = o.todos.flaggedExams;
+  return (
+    <nav aria-label="Lối tắt" className="md:hidden flex flex-col gap-2.5">
+      <QuickLink to="/teacher/exams" title="Quản lý đề" sub={drafts > 0 ? `${drafts} đề nháp cần kiểm tra` : "Đề thi, nhập đề, ngân hàng"}>
+        {icon("M6 3h9l4 4v14H6zM14 3v5h5")}
+      </QuickLink>
+      <QuickLink to="/teacher/assign" title="Giao đề" sub="Chọn lớp, đặt hạn">
+        {icon("M22 2L11 13M22 2l-7 20-4-9-9-4z")}
+      </QuickLink>
+      <QuickLink to="/teacher/scores" title="Xem kết quả" sub={`${o.submissions7d} bài nộp trong 7 ngày`}>
+        {icon("M4 20V10M10 20V4M16 20v-7M22 20H2")}
+      </QuickLink>
+    </nav>
+  );
+}
+
 /** Tổng quan giáo viên (GvTongQuan.dc.html). */
 export default function Overview() {
   const me = useMe();
@@ -81,10 +119,11 @@ export default function Overview() {
   const o = q.data;
   const delta = o ? o.submissions7d - o.submissionsPrev7d : 0;
   const t = o?.todos;
+  const [statsOpen, setStatsOpen] = useState(false);
 
   return (
     <>
-      <div className="flex flex-col gap-1">
+      <div className="hidden md:flex flex-col gap-1">
         <h1 className="m-0 text-[26px] text-navy">{greeting(me.data?.user.displayName)}</h1>
         <span className="text-sm text-muted">{formatLongDate()}</span>
       </div>
@@ -94,19 +133,33 @@ export default function Overview() {
 
       {o && t && (
         <>
-          <div className="grid gap-3.5 grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
-            <Stat label="Học sinh" value={String(o.students)} sub={`${o.openClasses} lớp đang mở`} />
-            <Stat
-              label="Bài nộp 7 ngày"
-              value={String(o.submissions7d)}
-              sub={`${delta >= 0 ? "+" : "−"}${Math.abs(delta)} so với tuần trước`}
-              subClass={`font-semibold ${delta >= 0 ? "text-ok" : "text-bad"}`}
-            />
-            <Stat label="Khách mới 7 ngày" value={String(o.guests.new7d)} sub={`${o.guests.uncontacted} chưa liên hệ`} />
-            {o.topClass && (
-              <Stat label={`Điểm TB ${classLabel(o.topClass.name) === o.topClass.name ? "" : "lớp "}${o.topClass.name}`} value={formatAvg10(o.topClass.avg10)} sub="trên thang 10" />
-            )}
-          </div>
+          <QuickLinks o={o} />
+
+          {/* order-1: on phones the stats go below the to-do list */}
+          <section aria-label="Thống kê" className="order-1 md:order-none">
+            <button
+              type="button"
+              aria-expanded={statsOpen}
+              aria-controls="overview-stats"
+              onClick={() => setStatsOpen((v) => !v)}
+              className={`md:hidden w-full min-h-12 px-3.5 bg-white rounded-xl border-none flex justify-between items-center text-[15px] font-bold text-navy ${statsOpen ? "mb-2.5" : ""}`}
+            >
+              Thống kê<span aria-hidden="true">{statsOpen ? "▾" : "▸"}</span>
+            </button>
+            <div id="overview-stats" className={`${statsOpen ? "grid" : "hidden"} md:grid gap-3.5 grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]`}>
+              <Stat label="Học sinh" value={String(o.students)} sub={`${o.openClasses} lớp đang mở`} />
+              <Stat
+                label="Bài nộp 7 ngày"
+                value={String(o.submissions7d)}
+                sub={`${delta >= 0 ? "+" : "−"}${Math.abs(delta)} so với tuần trước`}
+                subClass={`font-semibold ${delta >= 0 ? "text-ok" : "text-bad"}`}
+              />
+              <Stat label="Khách mới 7 ngày" value={String(o.guests.new7d)} sub={`${o.guests.uncontacted} chưa liên hệ`} />
+              {o.topClass && (
+                <Stat label={`Điểm TB ${classLabel(o.topClass.name) === o.topClass.name ? "" : "lớp "}${o.topClass.name}`} value={formatAvg10(o.topClass.avg10)} sub="trên thang 10" />
+              )}
+            </div>
+          </section>
 
           <div className="flex gap-5 flex-wrap items-start">
             <section className="flex-[1_1_340px] bg-white rounded-xl p-[18px] flex flex-col gap-1">
