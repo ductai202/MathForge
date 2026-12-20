@@ -6,6 +6,7 @@ import { apiKeys, users } from "../db/schema";
 import type { BlobStore } from "../storage";
 import { SESSION_COOKIE, getSessionUser, type AuthUser } from "./session";
 import { sha256Hex } from "./tokens";
+import type { TurnstileConfig } from "./turnstile";
 
 export type AppEnv = {
   Variables: {
@@ -14,7 +15,7 @@ export type AppEnv = {
     now: () => Date;
     /** Nguồn ngẫu nhiên trong [0, 1) (trộn câu, trộn phương án). */
     rand: () => number;
-    config: { zaloUrl: string | null };
+    config: { zaloUrl: string | null; turnstile: TurnstileConfig | null };
     user: AuthUser;
   };
 };

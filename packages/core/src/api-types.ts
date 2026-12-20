@@ -64,7 +64,7 @@ export type GuestLinkState = {
   link: { code: string; kind: GuestLinkKind; status: GuestLinkStatus; examTitle: string; questionCount: number;
     durationMinutes: number; teacherName: string; logoUrl: string | null; consentText: string; cta: GuestCta };
   mine: GuestMine | null };
-export type GuestStartBody = { name: string; phone: string; grade?: string; school?: string; src?: string };
+export type GuestStartBody = { name: string; phone: string; grade?: string; school?: string; src?: string; turnstileToken?: string };
 export type GuestStartResult = { attemptId: string; resumed: boolean };
 /** Thân 409 của `POST /public/k/:code/start`. Không kèm giờ nộp: SĐT lạ không đọc được thời điểm người khác nộp bài. */
 export type GuestAlreadySubmitted = { error: "already_submitted"; maskedPhone: string; submittedAt?: undefined };

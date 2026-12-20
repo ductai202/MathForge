@@ -23,4 +23,6 @@ publicRoutes.get("/classes/:code", async (c) => {
   return c.json({ name: r.cls.name, teacherName: t?.name ?? "" });
 });
 
-publicRoutes.get("/config", async (c) => c.json({ zaloUrl: await siteZaloUrl(c.get("db"), c.get("config")) }));
+publicRoutes.get("/config", async (c) =>
+  c.json({ zaloUrl: await siteZaloUrl(c.get("db"), c.get("config")), turnstileSiteKey: c.get("config").turnstile?.siteKey ?? null }),
+);

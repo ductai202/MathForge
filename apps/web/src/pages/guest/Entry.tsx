@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { normalizePhone, type GuestAlreadySubmitted, type GuestStartBody } from "@ttc/core";
+import { CAPTCHA_WAIT, TurnstileBox, useTurnstile } from "../../components/Turnstile";
 import { MobileFrame, PRIMARY } from "../../components/student/Frame";
 import { ApiError } from "../../lib/api";
 import { guestApi, guestError, guestKey, guestTooMany } from "../../lib/guest";
@@ -49,6 +50,7 @@ export default function Entry() {
   const [school, setSchool] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState<Blocked | null>(null);
+  const captcha = useTurnstile();
   const [startedBefore] = useState(() => hasGuestStarted(code));
 
   const start = useMutation({
@@ -59,6 +61,7 @@ export default function Entry() {
       navigate(`/k/${encodeURIComponent(code)}/test`, { replace: true });
     },
     onError: (e, body) => {
+      captcha.reset();
       if (e instanceof ApiError && e.status === 409 && e.code === "already_submitted") {
         setBlocked({ kind: "used", info: e.body as GuestAlreadySubmitted, phone: body.phone });
       } else if (e instanceof ApiError && e.status === 410) {
@@ -145,11 +148,16 @@ export default function Entry() {
       setFormError(BAD_INPUT);
       return;
     }
+    if (captcha.required && !captcha.token) {
+      setFormError(CAPTCHA_WAIT);
+      return;
+    }
     setFormError(null);
     const body: GuestStartBody = { name: n, phone: phone.trim() };
     if (grade.trim()) body.grade = grade.trim();
     if (school.trim()) body.school = school.trim();
     if (src) body.src = src;
+    if (captcha.token) body.turnstileToken = captcha.token;
     start.mutate(body);
   };
 
@@ -253,6 +261,7 @@ export default function Entry() {
           </span>
         </div>
 
+        <TurnstileBox {...captcha} />
         <div className="flex-1" />
         {formError && (
           <span id={ERROR_ID} role="alert" className="text-[13px] text-bad text-center">
