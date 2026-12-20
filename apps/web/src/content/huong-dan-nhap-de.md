@@ -127,7 +127,7 @@ NGUỒN LÀ LATEX (gói dethi)
 
 NGUỒN LÀ WORD, PDF, ẢNH: tự viết bundle-out/<mã-đề>/exam.json (UTF-8 không BOM), ảnh trong bundle-out/<mã-đề>/images/ (png, jpg, webp, svg):
 {"format":"ttc-exam/v1",
- "exam":{"title":"Tên đề","code":"ma-de-01","durationMinutes":90},
+ "exam":{"title":"Tên đề","code":"ma-de-01","durationMinutes":90,"catalog":["Toán 10","Ôn tập","Chương 4. Vectơ"]},
  "groups":[{"id":"g1","content":[{"type":"text","text":"Đoạn dẫn chung"}]}],
  "questions":[
   {"number":1,"type":"mcq","content":[{"type":"text","text":"Tính $\\dfrac{1}{2}+\\dfrac{1}{2}$"}],
@@ -288,8 +288,10 @@ Dành cho AI hoặc khi cần sửa `exam.json` bằng tay. Một đề là mộ
 | Cấp | Trường |
 |---|---|
 | Ngoài cùng | `format` = `"ttc-exam/v1"`, `exam`, `groups` (để `[]` nếu không có), `questions` (1 đến 200 câu) |
-| `exam` | Bắt buộc `title`, `code` (2 đến 64 ký tự `a-z0-9-`). Thêm được: `durationMinutes`, `tags`, `description`, `scale`, `tfScale` |
+| `exam` | Bắt buộc `title`, `code` (2 đến 64 ký tự `a-z0-9-`). Thêm được: `durationMinutes`, `tags`, `description`, `scale`, `tfScale`, `catalog` |
 | Câu hỏi | Bắt buộc `number`, `type`, `content`, `answer`. Thêm được: `groupId`, `solution`, `videoUrl` (https), `tags`, `level`, `points` |
+
+`exam.catalog` (tùy chọn) gợi ý chỗ xếp đề trong thư viện: phần tử đầu là khối (`Toán 10`, `Toán 11`, `Toán 12`, `THPTQG`, `HSA`), sau đó là tên từng cấp mục ghi đủ (ví dụ `Chương 4. Vectơ`). Web gợi ý sẵn mục này ở "Xếp vào mục", không tự xếp.
 
 | `type` | Trường riêng | `answer` |
 |---|---|---|

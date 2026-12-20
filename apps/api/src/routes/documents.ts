@@ -1,6 +1,7 @@
 import { STORAGE_QUOTA_BYTES, isYoutubeUrl, type DocVisibility } from "@ttc/core";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { Hono, type Context } from "hono";
+import { syncDocumentLibrary } from "../catalog/items";
 import { optionalUser, requireUser, type AppEnv } from "../auth/middleware";
 import type { Db } from "../db/client";
 import { classes, documents } from "../db/schema";
@@ -227,6 +228,7 @@ documentRoutes.patch("/:id", teacherOnly, async (c) => {
   set.updatedAt = c.get("now")();
   const db = c.get("db");
   await db.update(documents).set(set).where(eq(documents.id, doc.id));
+  if (set.title !== undefined) await syncDocumentLibrary(db, doc.id);
   return c.json(await loadTeacherDocument(db, doc.id));
 });
 

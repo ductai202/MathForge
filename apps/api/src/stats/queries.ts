@@ -79,7 +79,8 @@ export async function loadStudentStats(
   scope?: { teacherId: string },
 ): Promise<StudentStats> {
   const counted = countedAttemptsSql({ studentId, teacherId: scope?.teacherId });
-  const teacherCond = scope ? sql` and asg.teacher_id = ${scope.teacherId}::uuid` : sql``;
+  // Giáo viên chỉ thấy số liệu của bài giao: bài tự làm trong thư viện không tính.
+  const teacherCond = scope ? sql` and asg.teacher_id = ${scope.teacherId}::uuid and asg.audience = 'students'` : sql``;
   const [best, topicRows, flagged] = await Promise.all([
     rowsOf<{ id: string; assignment_id: string; title: string; mode: AssignmentMode; score: string | number | null; max_score: string | number; submitted_at: Date | string }>(
       db.execute(sql`select c.id, c.assignment_id, e.title, c.mode, c.score, c.max_score, c.submitted_at
