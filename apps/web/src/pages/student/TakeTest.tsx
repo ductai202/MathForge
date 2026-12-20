@@ -123,6 +123,11 @@ export function TestSession({ view, endpoints, layout = "auto" }: { view: Attemp
   const [status, setStatus] = useState<SaveStatus>(() => (readPending(attemptId).length ? "saving" : "saved"));
   const [sheet, setSheet] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  // The sheet (narrow) and the dialog (wide) do not survive a layout switch.
+  useEffect(() => {
+    setSheet(false);
+    setConfirm(false);
+  }, [wide]);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const saver = useRef<Autosaver | null>(null);
@@ -390,7 +395,7 @@ export function TestSession({ view, endpoints, layout = "auto" }: { view: Attemp
       </header>
 
       {timeUp && (
-        <div role="status" className="bg-warn-bg text-warn-text text-[13px] px-4 py-2.5 text-center">
+        <div role="status" className={`bg-warn-bg text-warn-text text-[13px] px-4 py-2.5 text-center ${wide ? "sticky top-0 z-10" : ""}`}>
           {submitError ?? "Hết giờ. Đang nộp bài…"}
         </div>
       )}
@@ -476,11 +481,13 @@ export function TestSession({ view, endpoints, layout = "auto" }: { view: Attemp
         </>
       )}
 
-      {wide && confirm && (
+      {/* Closed at time-up so the auto-submit banner is visible. */}
+      {wide && confirm && !timeUp && (
         <SubmitConfirm
           blank={cells.filter((c) => !c.answered).map((c) => c.position)}
+          remainingMs={left}
           submitting={submitting}
-          error={timeUp ? null : submitError}
+          error={submitError}
           onClose={() => setConfirm(false)}
           onSubmit={() => void submit(false)}
         />

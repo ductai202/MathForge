@@ -123,7 +123,7 @@ export default function Overview() {
 
   return (
     <>
-      <div className="hidden md:flex flex-col gap-1">
+      <div className="sr-only md:not-sr-only md:flex flex-col gap-1">
         <h1 className="m-0 text-[26px] text-navy">{greeting(me.data?.user.displayName)}</h1>
         <span className="text-sm text-muted">{formatLongDate()}</span>
       </div>

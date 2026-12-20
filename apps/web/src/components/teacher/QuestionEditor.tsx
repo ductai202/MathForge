@@ -280,7 +280,7 @@ export function QuestionEditor({
                   id={`${id}-level`}
                   value={draft.level}
                   onChange={(e) => update({ level: e.target.value })}
-                  className="h-11 border border-border rounded-lg px-2.5 text-sm bg-white box-border"
+                  className="h-11 max-w-full border border-border rounded-lg px-2.5 text-sm bg-white box-border"
                 >
                   <option value="">Chưa đặt</option>
                   {(!before.level || LEVELS.includes(before.level) ? LEVELS : [...LEVELS, before.level]).map((l) => (

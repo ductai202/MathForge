@@ -166,9 +166,9 @@ export default function GuestLinks() {
           }}
         >
           <div className="flex gap-3 flex-wrap">
-            <label className="flex-[2_1_260px] flex flex-col gap-1.5 text-[13px] font-semibold">
+            <label className="flex-[2_1_260px] min-w-0 flex flex-col gap-1.5 text-[13px] font-semibold">
               Đề
-              <select value={chosenExam} onChange={(e) => setExamId(e.target.value)} className={field}>
+              <select value={chosenExam} onChange={(e) => setExamId(e.target.value)} className={`${field} w-full min-w-0 max-w-full`}>
                 {published.length === 0 && <option value="">Chưa có đề đã xuất bản</option>}
                 {published.map((e) => (
                   <option key={e.id} value={e.id}>{`${e.title} (${e.questionCount} câu)`}</option>

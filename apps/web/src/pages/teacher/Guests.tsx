@@ -150,7 +150,7 @@ export default function Guests() {
           aria-label="Lọc theo link"
           value={link}
           onChange={(e) => update({ link: e.target.value })}
-          className="h-10 border border-line rounded-[10px] px-2.5 text-sm bg-white"
+          className="h-10 min-w-0 max-w-full border border-line rounded-[10px] px-2.5 text-sm bg-white"
         >
           <option value="">Tất cả link</option>
           {links.data?.map((l) => (

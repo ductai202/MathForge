@@ -118,7 +118,15 @@ describe("Teacher layout on phone", () => {
     expect(screen.getByRole("button", { name: "Mở menu" })).toHaveFocus();
 
     fireEvent.click(screen.getByRole("button", { name: "Mở menu" }));
-    fireEvent.click(screen.getByRole("button", { name: "Đóng menu" }));
+    fireEvent.click(screen.getByTestId("drawer-backdrop"));
+    expect(screen.queryByRole("dialog", { name: "Menu" })).toBeNull();
+  });
+
+  it("has a close button inside the dialog", async () => {
+    mockApi({ "GET /auth/me": { json: { user: teacher } }, "GET /teacher/overview": { status: 500, json: { error: "x" } } });
+    renderRoute("/teacher");
+    fireEvent.click(await screen.findByRole("button", { name: "Mở menu" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Menu" })).getByRole("button", { name: "Đóng menu" }));
     expect(screen.queryByRole("dialog", { name: "Menu" })).toBeNull();
   });
 

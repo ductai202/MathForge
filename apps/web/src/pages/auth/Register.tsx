@@ -148,7 +148,7 @@ export default function Register() {
             <label htmlFor="g" className="text-[13px] font-semibold">
               Lớp
             </label>
-            <select id="g" value={grade} onChange={(ev) => setGrade(ev.target.value)} className={`${FIELD} !px-2.5`}>
+            <select id="g" value={grade} onChange={(ev) => setGrade(ev.target.value)} className={`${FIELD} !px-2.5 w-full min-w-0 max-w-full`}>
               <option>12</option>
               <option>11</option>
               <option>10</option>

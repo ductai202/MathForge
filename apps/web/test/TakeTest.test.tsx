@@ -376,6 +376,40 @@ describe("TakeTest on desktop", () => {
     expect(api.to("POST", "/attempts/at1/submit")).toHaveLength(0);
   });
 
+  it("shows the remaining time inside the confirm dialog", async () => {
+    stubViewport(1280);
+    setup(view());
+    renderTake();
+    const panel = await screen.findByRole("complementary", { name: "Bảng số câu" });
+    fireEvent.click(within(panel).getByRole("button", { name: "Nộp bài" }));
+    expect(screen.getByRole("dialog", { name: "Nộp bài" })).toHaveTextContent(/Còn 52 phút \d+ giây/);
+  });
+
+  it("closes the confirm dialog at time-up and keeps the retry message visible", async () => {
+    stubViewport(1280);
+    setup(view({ deadlineMs: 1500 }), { "POST /attempts/at1/submit": { status: 500, json: { error: "internal" } } });
+    renderTake();
+    const panel = await screen.findByRole("complementary", { name: "Bảng số câu" });
+    fireEvent.click(within(panel).getByRole("button", { name: "Nộp bài" }));
+    const banner = await screen.findByText("Hết giờ nhưng chưa nộp được bài. Đang thử lại…");
+    expect(banner).toHaveClass("sticky", "top-0");
+    expect(screen.queryByRole("dialog", { name: "Nộp bài" })).toBeNull();
+  });
+
+  it("forgets an open confirm dialog or sheet when the viewport crosses lg", async () => {
+    const vp = stubViewport(1280);
+    setup(view());
+    renderTake();
+    const panel = await screen.findByRole("complementary", { name: "Bảng số câu" });
+    fireEvent.click(within(panel).getByRole("button", { name: "Nộp bài" }));
+    act(() => vp.resize(800));
+    fireEvent.click(screen.getByRole("button", { name: "Danh sách câu hỏi" }));
+    act(() => vp.resize(1280));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    act(() => vp.resize(800));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("keeps the current question and answers when the viewport crosses lg", async () => {
     const vp = stubViewport(1280);
     setup(view());

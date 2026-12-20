@@ -31,9 +31,17 @@ export function TeacherDrawer({ children, onClose }: { children: ReactNode; onCl
   return (
     <div className="fixed inset-0 z-30 flex md:hidden">
       <div ref={ref} role="dialog" aria-modal="true" aria-label="Menu" className="w-[270px] max-w-[85vw] h-full overflow-auto bg-navy">
+        <div className="flex justify-end px-2 pt-2">
+          <button type="button" aria-label="Đóng menu" onClick={onClose} className="w-11 h-11 flex items-center justify-center border-none bg-transparent text-white">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
         {children}
       </div>
-      <button type="button" aria-label="Đóng menu" onClick={onClose} className="flex-1 border-none bg-[#3A4F5A]/60" />
+      {/* Pointer-only backdrop; keyboard and screen readers use the button inside the dialog. */}
+      <button type="button" tabIndex={-1} aria-hidden="true" data-testid="drawer-backdrop" onClick={onClose} className="flex-1 border-none bg-[#3A4F5A]/60" />
     </div>
   );
 }

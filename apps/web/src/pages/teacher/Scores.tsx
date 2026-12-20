@@ -80,7 +80,7 @@ export default function Scores() {
           <span className="text-sm text-muted">{subtitle}</span>
         </div>
         {items.length > 0 && (
-          <div className="flex gap-2 flex-wrap items-center">
+          <div className="flex gap-2 flex-wrap items-center min-w-0 max-w-full">
           <select
             aria-label="Chọn bài giao"
             value={id}
@@ -88,7 +88,7 @@ export default function Scores() {
               setExportError(null);
               setParams({ assignment: e.target.value });
             }}
-            className="h-[42px] border border-border rounded-[10px] px-2.5 text-sm bg-white"
+            className="h-[42px] min-w-0 max-w-full border border-border rounded-[10px] px-2.5 text-sm bg-white"
           >
             {items.map((a) => (
               <option key={a.id} value={a.id}>{`${a.examTitle} — ${a.targetsLabel}`}</option>

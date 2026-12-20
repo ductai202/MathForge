@@ -32,3 +32,16 @@ describe("tables", () => {
     expect(box).toHaveAttribute("tabindex", "0");
   });
 });
+
+describe("selects", () => {
+  it("every <select> is capped to its container so a long option cannot widen the page", () => {
+    const offenders: string[] = [];
+    for (const [file, src] of Object.entries(sources)) {
+      for (const m of src.matchAll(/<select\b[\s\S]*?<\/select>/g)) {
+        const tag = m[0].split("<option")[0]!;
+        if (!/className=[^\n]*max-w-full/.test(tag)) offenders.push(`${file}:${src.slice(0, m.index).split("\n").length}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+});

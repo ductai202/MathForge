@@ -1,16 +1,20 @@
 import { useRef } from "react";
+import { formatRemainingLong } from "../../lib/clock";
 import { useDialogFocus } from "../../lib/useDialogFocus";
 import { SubmitWarning } from "./QuestionNavSheet";
 
 /** Submit confirmation used where the question grid is always visible (no bottom sheet). */
 export function SubmitConfirm({
   blank,
+  remainingMs,
   submitting,
   error,
   onClose,
   onSubmit,
 }: {
   blank: number[];
+  /** The dialog covers the timer; null when there is no time limit. */
+  remainingMs: number | null;
   submitting: boolean;
   error: string | null;
   onClose(): void;
@@ -27,7 +31,12 @@ export function SubmitConfirm({
         aria-label="Nộp bài"
         className="w-full max-w-[420px] bg-white rounded-2xl p-5 flex flex-col gap-3.5 box-border"
       >
-        <h1 className="m-0 text-lg font-extrabold text-navy">Nộp bài</h1>
+        <div className="flex justify-between items-baseline gap-3">
+          <h1 className="m-0 text-lg font-extrabold text-navy">Nộp bài</h1>
+          {remainingMs !== null && (
+            <span className={`text-[13px] font-bold ${remainingMs <= 5 * 60_000 ? "text-bad" : "text-muted"}`}>{formatRemainingLong(remainingMs)}</span>
+          )}
+        </div>
         <SubmitWarning blank={blank} />
         {error && (
           <p role="alert" className="m-0 text-[13px] text-bad text-center">

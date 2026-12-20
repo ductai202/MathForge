@@ -84,7 +84,7 @@ describe("Teacher Overview on phones", () => {
     expect(within(quick).getByText("126 bài nộp trong 7 ngày")).toBeInTheDocument();
     const todo = screen.getByRole("heading", { name: "Việc cần làm" });
     expect(quick.compareDocumentPosition(todo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Chào thầy Long" }).parentElement).toHaveClass("hidden", "md:flex");
+    expect(screen.getByRole("heading", { name: "Chào thầy Long" }).parentElement).toHaveClass("sr-only", "md:not-sr-only", "md:flex");
   });
 
   it("collapses the stats and expands them on tap", async () => {

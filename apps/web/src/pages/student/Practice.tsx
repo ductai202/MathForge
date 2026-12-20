@@ -193,6 +193,7 @@ function PracticeSession({ view }: { view: AttemptView }) {
     setError(null);
     setIndex((i) => Math.min(total - 1, i + 1));
     mainRef.current?.scrollTo?.({ top: 0 });
+    if (wide) document.documentElement.scrollTo?.({ top: 0 });
   };
   const goToPosition = (p: number) => {
     const i = items.findIndex((x) => x.position === p);

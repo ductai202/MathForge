@@ -176,3 +176,19 @@ it("on desktop shows the grid with checked results and jumps to a question", asy
   expect(screen.getByText("Câu hỏi hai")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Kiểm tra" })).toBeDisabled();
 });
+
+it("on desktop scrolls the page to the top when moving to the next question", async () => {
+  localStorage.clear();
+  stubViewport(1280);
+  const scrollTo = vi.fn();
+  Object.defineProperty(document.documentElement, "scrollTo", { value: scrollTo, configurable: true });
+  try {
+    setup(view({ checked: [{ number: 7, correct: true, points: 1, answer: "-3", solution: [], videoUrl: null }] }));
+    renderPractice();
+    fireEvent.click(await screen.findByRole("button", { name: "Câu tiếp theo ›" }));
+    expect(screen.getByText("Câu hỏi hai")).toBeInTheDocument();
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+  } finally {
+    delete (document.documentElement as { scrollTo?: unknown }).scrollTo;
+  }
+});

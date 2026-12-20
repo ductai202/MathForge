@@ -135,9 +135,9 @@ export default function Home() {
             <button type="button" aria-pressed={filter === "todo"} onClick={() => setFilter("todo")} className={pill(filter === "todo")}>Chưa làm</button>
             <button type="button" aria-pressed={filter === "done"} onClick={() => setFilter("done")} className={pill(filter === "done")}>Đã xong</button>
             {tags.length > 0 && (
-              <label className="relative">
+              <label className="relative min-w-0 max-w-full">
                 <span className="sr-only">Chuyên đề</span>
-                <select value={tag} onChange={(e) => setTag(e.target.value)} className={`${pill(!!tag)} appearance-none pr-3.5`} aria-label="Chuyên đề">
+                <select value={tag} onChange={(e) => setTag(e.target.value)} className={`${pill(!!tag)} appearance-none pr-3.5 max-w-full`} aria-label="Chuyên đề">
                   <option value="">Chuyên đề ▾</option>
                   {tags.map((t) => (
                     <option key={t} value={t}>{t}</option>
