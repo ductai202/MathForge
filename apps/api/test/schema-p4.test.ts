@@ -70,7 +70,7 @@ describe("schema p4", () => {
     db.insert(documents).values({
       teacherId,
       title: "Tài liệu",
-      category: "Khác",
+      category: "Chuyên đề ôn",
       kind: "pdf",
       r2Key: "documents/x.pdf",
       bytes: 10,

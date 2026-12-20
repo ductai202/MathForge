@@ -31,6 +31,7 @@ async function toSummaries(db: Db, rows: ClassRow[], now: Date): Promise<ClassSu
     code: r.code,
     selfRegister: r.selfRegister,
     archivedAt: r.archivedAt ? r.archivedAt.toISOString() : null,
+    grade: null,
     ...stats.get(r.id)!,
   }));
 }

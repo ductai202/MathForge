@@ -5,12 +5,12 @@ import { mockApi, renderRoute, student } from "./helpers";
 
 const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 const doc = (o: Partial<StudentDocument>): StudentDocument => ({
-  id: "d1", title: "Tổng hợp công thức mũ – lôgarit", category: "Công thức", kind: "pdf", bytes: 1_258_291, pageCount: 8,
+  id: "d1", title: "Tổng hợp công thức mũ – lôgarit", category: "Sách tóm tắt", kind: "pdf", bytes: 1_258_291, pageCount: 8,
   videoUrl: null, videoMinutes: null, audience: "Lớp HSA K25", fileUrl: "/api/v1/documents/d1/file", createdAt: ago(2), ...o,
 });
 const docs = [
   doc({}),
-  doc({ id: "d2", title: "Bài giảng: Thể tích khối chóp", category: "Lý thuyết", kind: "video", bytes: null, pageCount: null,
+  doc({ id: "d2", title: "Bài giảng: Thể tích khối chóp", category: "Sách lý thuyết", kind: "video", bytes: null, pageCount: null,
     videoUrl: "https://youtu.be/abc", videoMinutes: 32, audience: "Công khai", fileUrl: null, createdAt: ago(20) }),
 ];
 
@@ -54,10 +54,10 @@ describe("Student Documents", () => {
     setup();
     renderRoute("/docs");
     await screen.findByText("Bài giảng: Thể tích khối chóp");
-    expect(screen.queryByRole("button", { name: "Đề + đáp án" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Đề thi" })).toBeNull();
     const chips = screen.getAllByRole("button").map((b) => b.textContent);
-    expect(chips).toEqual(["Tất cả", "Lý thuyết", "Công thức"]);
-    fireEvent.click(screen.getByRole("button", { name: "Công thức" }));
+    expect(chips).toEqual(["Tất cả", "Sách lý thuyết", "Sách tóm tắt"]);
+    fireEvent.click(screen.getByRole("button", { name: "Sách tóm tắt" }));
     expect(screen.queryByText("Bài giảng: Thể tích khối chóp")).toBeNull();
     expect(screen.getByText("Tổng hợp công thức mũ – lôgarit")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Tất cả" }));

@@ -10,7 +10,7 @@ const mem = (o: Partial<ClassMember> = {}): ClassMember => ({
 });
 
 const detail = (): ClassDetail => ({
-  class: { id: "c1", name: "Luyện thi HSA K25", code: "HSA-K25", selfRegister: true, archivedAt: null, studentCount: 3, pendingCount: 2, openAssignments: 1, avg10: 7.1 },
+  class: { id: "c1", name: "Luyện thi HSA K25", code: "HSA-K25", selfRegister: true, archivedAt: null, studentCount: 3, pendingCount: 2, openAssignments: 1, avg10: 7.1, grade: null },
   members: [
     mem(),
     mem({ userId: "u-huy", name: "Trần Quốc Huy", username: "TTC-0118", phone: null, resetRequested: true, submittedCount: 12, avg10: 8.2 }),

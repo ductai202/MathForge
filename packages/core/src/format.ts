@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CATALOG_MAX_DEPTH, CATALOG_TITLE_MAX, trackFromLabel } from "./catalog";
 import { BlockSchema, type Block } from "./content";
 
 export const EXAM_FORMAT = "ttc-exam/v1" as const;
@@ -60,6 +61,14 @@ export const ExamMetaSchema = z.object({
   description: z.string().optional(),
   scale: z.number().positive().nullable().optional(),
   tfScale: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional(),
+  /** Đường dẫn gợi ý trong thư viện: khối, rồi tên các cấp mục. */
+  catalog: z.array(z.string().trim().min(1).max(CATALOG_TITLE_MAX)).min(2).max(CATALOG_MAX_DEPTH + 1)
+    .superRefine((path, ctx) => {
+      if (path[0] !== undefined && trackFromLabel(path[0]) === null) {
+        ctx.addIssue({ code: "custom", path: [0], message: "phải là một khối: Toán 10, Toán 11, Toán 12, THPTQG, HSA" });
+      }
+    })
+    .optional(),
 });
 
 export const ExamBundleSchema = z.object({

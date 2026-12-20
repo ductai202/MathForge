@@ -5,14 +5,14 @@ import { mockApi, renderRoute, teacher } from "./helpers";
 
 const cls = (o: Partial<ClassSummary> = {}): ClassSummary => ({
   id: "c1", name: "Luyện thi HSA K25", code: "HSA-K25", selfRegister: true, archivedAt: null,
-  studentCount: 38, pendingCount: 3, openAssignments: 2, avg10: 7.1, ...o,
+  studentCount: 38, pendingCount: 3, openAssignments: 2, avg10: 7.1, grade: null, ...o,
 });
 
 function setup() {
   return mockApi({
     "GET /auth/me": { json: { user: teacher } },
     "GET /classes": {
-      json: [cls(), cls({ id: "c3", name: "HSA K24 (đã kết thúc)", code: "HSA-K24", archivedAt: "2026-06-01T00:00:00Z", pendingCount: 0, studentCount: 41, openAssignments: 0, avg10: 7.5 })],
+      json: [cls(), cls({ id: "c3", name: "HSA K24 (đã kết thúc)", code: "HSA-K24", archivedAt: "2026-06-01T00:00:00Z", pendingCount: 0, studentCount: 41, openAssignments: 0, avg10: 7.5, grade: null })],
     },
   });
 }
