@@ -57,7 +57,8 @@ export async function seedLibrary(db: Db, blobs?: BlobStore) {
     await db.insert(classMembers).values(classIds.map((classId) => ({ classId, userId: s.id, status: "active" })));
     return s;
   };
-  const sPendU = await seedStudent(db);
+  // Chỉ `pending` thì không đăng nhập được, nên thêm một lớp chưa có khối (không mở được gì).
+  const sPendU = await student(cNull);
   await db.insert(classMembers).values({ classId: c10, userId: sPendU.id, status: "pending" });
   const users = {
     s10: await student(c10),
