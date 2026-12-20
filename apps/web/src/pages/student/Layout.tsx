@@ -1,8 +1,10 @@
 import { Navigate, Outlet, useLocation } from "react-router";
-import { MobileFrame } from "../../components/student/Frame";
+import { DesktopHeader } from "../../components/student/DesktopHeader";
+import { DesktopShell } from "../../components/student/DesktopShell";
 import { TabBar } from "../../components/student/TabBar";
 import { ApiError, errorMessage } from "../../lib/api";
 import { useMe } from "../../lib/auth";
+import { useIsDesktop } from "../../lib/useMediaQuery";
 
 function Centered({ children }: { children: React.ReactNode }) {
   return <div className="min-h-dvh flex flex-col items-center justify-center gap-3 text-muted text-sm p-6 text-center">{children}</div>;
@@ -10,10 +12,13 @@ function Centered({ children }: { children: React.ReactNode }) {
 
 /** Màn toàn màn hình (chi tiết đề, làm bài, ôn tập): design không có thanh tab. */
 const FULL_SCREEN = /^\/(assignments|attempts|practice)\//;
+/** Test/practice screens have their own header, so no app header from `lg` (the result page is not one). */
+const SESSION = /^\/(attempts|practice)\/[^/]+\/?$/;
 
 export default function StudentLayout() {
   const me = useMe();
   const { pathname } = useLocation();
+  const desktop = useIsDesktop();
   if (me.isPending) return <Centered>Đang tải…</Centered>;
   if (me.error instanceof ApiError && me.error.status === 401) return <Navigate to="/login" replace />;
   if (me.error || !me.data) {
@@ -30,11 +35,12 @@ export default function StudentLayout() {
   if (user.role === "teacher") return <Navigate to="/teacher" replace />;
   if (user.mustChangePassword) return <Navigate to="/change-password" replace />;
   return (
-    <MobileFrame>
-      <main className="flex-1 flex flex-col min-h-0">
-        <Outlet />
-      </main>
-      {!FULL_SCREEN.test(pathname) && <TabBar />}
-    </MobileFrame>
+    <DesktopShell
+      mode={!desktop ? "phone" : SESSION.test(pathname) ? "session" : "desktop"}
+      header={desktop && !SESSION.test(pathname) ? <DesktopHeader userName={user.displayName} /> : null}
+      footer={!desktop && !FULL_SCREEN.test(pathname) ? <TabBar /> : null}
+    >
+      <Outlet />
+    </DesktopShell>
   );
 }

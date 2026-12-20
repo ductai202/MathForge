@@ -5,8 +5,9 @@ import { useQuery } from "@tanstack/react-query";
 import type { StudentAssignment } from "@ttc/core";
 import { api } from "../../lib/api";
 import { useMe } from "../../lib/auth";
-import { classLabel, formatDayMonth, formatDayMonthTime, formatScore } from "../../lib/format";
+import { classLabel, formatDayMonth, formatDayMonthTime, formatScore, initials } from "../../lib/format";
 import { studentError } from "../../lib/student-errors";
+import { useIsDesktop } from "../../lib/useMediaQuery";
 
 type Filter = "all" | "todo" | "done";
 
@@ -15,11 +16,7 @@ function greeting(now: Date): string {
   return h < 11 ? "Chào buổi sáng," : h < 13 ? "Chào buổi trưa," : h < 18 ? "Chào buổi chiều," : "Chào buổi tối,";
 }
 
-export function initials(name: string): string {
-  const w = name.trim().split(/\s+/).filter(Boolean);
-  if (!w.length) return "?";
-  return (w.length === 1 ? w[0]!.slice(0, 2) : w[0]![0]! + w[w.length - 1]![0]!).toUpperCase();
-}
+export { initials };
 
 /** Đã nộp ít nhất một lượt, không còn lượt đang làm: API vẫn để `not_started` khi còn lượt làm lại. */
 const retakeable = (a: StudentAssignment) => a.state === "not_started" && !!a.best;
@@ -68,6 +65,7 @@ const pill = (on: boolean) => `${PILL} ${on ? "bg-navy text-white font-semibold 
 
 export default function Home() {
   const me = useMe();
+  const desktop = useIsDesktop();
   const q = useQuery({ queryKey: ["me", "assignments"], queryFn: () => api<StudentAssignment[]>("/me/assignments") });
   const [filter, setFilter] = useState<Filter>("all");
   const [params] = useSearchParams();
@@ -112,22 +110,24 @@ export default function Home() {
   }
 
   return (
-    <>
-      <header className="bg-white px-4 py-3.5 flex items-center gap-3 border-b border-line">
-        <img src="/logo-ttc.png" alt="Toán Thực Chiến" className="w-10 h-10 object-contain" />
-        <div className="flex-1 flex flex-col gap-px">
-          <span className="text-xs text-muted">{greeting(new Date())}</span>
-          <span className="text-base font-bold text-navy">{name}</span>
-        </div>
-        <Link to="/me" aria-label="Tài khoản" className="w-11 h-11 rounded-full bg-tab text-navy font-bold text-[15px] flex items-center justify-center no-underline">
-          {initials(name)}
-        </Link>
-      </header>
+    <div className="flex-1 flex flex-col min-h-0 lg:w-full lg:mx-auto lg:max-w-[900px]">
+      {!desktop && (
+        <header className="bg-white px-4 py-3.5 flex items-center gap-3 border-b border-line">
+          <img src="/logo-ttc.png" alt="Toán Thực Chiến" className="w-10 h-10 object-contain" />
+          <div className="flex-1 flex flex-col gap-px">
+            <span className="text-xs text-muted">{greeting(new Date())}</span>
+            <span className="text-base font-bold text-navy">{name}</span>
+          </div>
+          <Link to="/me" aria-label="Tài khoản" className="w-11 h-11 rounded-full bg-tab text-navy font-bold text-[15px] flex items-center justify-center no-underline">
+            {initials(name)}
+          </Link>
+        </header>
+      )}
       <div className="flex-1 overflow-auto p-4 flex flex-col gap-4 bg-bg">
         {banner}
         <div className="flex flex-col gap-2.5">
           <div className="flex items-baseline justify-between">
-            <h1 className="m-0 text-[17px] text-navy">Đề được giao</h1>
+            <h1 className="m-0 text-[17px] lg:text-2xl text-navy">Đề được giao</h1>
             {classNames.length === 1 && <span className="text-xs text-muted">{classLabel(classNames[0]!)}</span>}
           </div>
           <div className="flex gap-2 flex-wrap">
@@ -164,6 +164,6 @@ export default function Home() {
           </ul>
         )}
       </div>
-    </>
+    </div>
   );
 }

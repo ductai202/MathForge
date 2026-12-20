@@ -61,7 +61,7 @@ export default function Documents() {
     `min-h-[34px] px-3 rounded-full text-[13px] ${on ? "border-none bg-navy text-white font-semibold" : "border border-border bg-white text-ink"}`;
 
   return (
-    <>
+    <div className="flex-1 flex flex-col min-h-0 lg:w-full lg:mx-auto lg:max-w-[900px]">
       <header className="bg-white border-b border-line px-4 pt-[18px] pb-3.5 flex flex-col gap-3">
         <h1 className="m-0 text-xl font-extrabold text-navy">Tài liệu</h1>
         <label className="flex items-center gap-2 h-11 border border-border rounded-[10px] px-3">
@@ -125,6 +125,6 @@ export default function Documents() {
           </>
         )}
       </div>
-    </>
+    </div>
   );
 }

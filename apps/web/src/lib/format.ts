@@ -119,3 +119,9 @@ export function commonWrongText(c: CommonWrong): string {
   return `nhiều em ghi ${c.text}`;
 }
 export { classLabel } from "@ttc/core";
+
+export function initials(name: string): string {
+  const w = name.trim().split(/\s+/).filter(Boolean);
+  if (!w.length) return "?";
+  return (w.length === 1 ? w[0]!.slice(0, 2) : w[0]![0]! + w[w.length - 1]![0]!).toUpperCase();
+}
