@@ -125,7 +125,7 @@ describe("home tag param", () => {
 
 describe("assignment detail", () => {
   const detail = (o: Partial<StudentAssignmentDetail> = {}): StudentAssignmentDetail => ({
-    ...base, description: null, reveal: "after_due", shuffleQuestions: true, shuffleChoices: false, topics: ["Hàm số"], ...o,
+    ...base, dueAt: "2099-12-20T15:00:00.000Z", description: null, reveal: "after_due", shuffleQuestions: true, shuffleChoices: false, topics: ["Hàm số"], ...o,
   });
 
   it("starts a practice attempt and navigates", async () => {
