@@ -38,6 +38,12 @@ const GROUPS: { label: string; items: { key: SidebarKey; label: string; to: stri
   },
 ];
 
+/** Title of the current section for the phone top bar; the overview shows the app name. */
+export function sidebarLabel(key: SidebarKey): string {
+  const item = key === "tongquan" ? undefined : GROUPS.flatMap((g) => g.items).find((it) => it.key === key);
+  return item?.label ?? "Toán Thực Chiến";
+}
+
 const ITEM = "block no-underline rounded-lg px-3 py-[9px] text-sm min-h-11 box-border flex items-center";
 
 /** Menu trái của giáo viên (GvSidebar.dc.html). */
@@ -46,18 +52,21 @@ export function TeacherSidebar({
   userName,
   logoUrl,
   onLogout,
+  onNavigate,
 }: {
   active: SidebarKey;
   userName?: string;
   logoUrl?: string | null;
   onLogout: () => void;
+  /** Called when a link is clicked (the drawer closes itself). */
+  onNavigate?: () => void;
 }) {
   return (
     <nav
       aria-label="Menu giáo viên"
       className="w-full min-h-[600px] box-border bg-navy text-white px-3.5 py-5 flex flex-col gap-0.5"
     >
-      <Link to="/teacher" className="flex items-center gap-2.5 px-2 pb-[18px] no-underline text-white hover:text-white">
+      <Link to="/teacher" onClick={onNavigate} className="flex items-center gap-2.5 px-2 pb-[18px] no-underline text-white hover:text-white">
         <img src={logoUrl || "/logo-ttc.png"} alt="" className="w-9 h-9 object-contain bg-white rounded-lg" />
         <span className="flex flex-col">
           <span className="text-sm font-bold">Toán Thực Chiến</span>
@@ -73,6 +82,7 @@ export function TeacherSidebar({
               <Link
                 key={it.key}
                 to={it.to}
+                onClick={onNavigate}
                 aria-current={on ? "page" : undefined}
                 className={`${ITEM} ${on ? "bg-navy-2 text-white font-semibold" : "text-side-text font-normal"} hover:text-white`}
               >
