@@ -85,3 +85,13 @@ Ghi chú P3:
 - **Lịch sử (`HsLichSu`):**
   - "Cần ôn thêm" dẫn tới `/?tag=<nhãn>` (trang chủ lọc theo chuyên đề), không dẫn tới `HsOnTap`, vì chưa có chức năng ôn theo chuyên đề.
   - Dòng "Câu đã đánh dấu khó" không bấm được (design để `href="#"`).
+
+## Đợt chỉnh 2026-12-21: thư viện theo khối, máy tính, tự luận
+
+Spec: `../superpowers/specs/2026-12-21-chinh-giao-dien-design.md`. Học sinh giờ có cả thiết kế máy tính (khung 1280) lẫn điện thoại (375px).
+
+| File | Đợt |
+|---|---|
+| `HsLamBaiMayTinh`, `HsDeDuocGiaoMayTinh`, `HsChiTietDeMayTinh`, `HsLichSuMayTinh`, `GvTongQuanDienThoai`, `GvBangDiemDienThoai` | 1 |
+| `HsThuVien`, `HsThuVienMayTinh`, `HsTimKiem`, `HsTimKiemMayTinh`, `HsKhongCoQuyen`, `GvThuVien`, `GvLopKhoi`, `GvXepMuc` | 2 |
+| `HsNopTuLuan`, `HsNopTuLuanMayTinh`, `HsKetQuaTuLuan`, `HsKetQuaTuLuanMayTinh`, `GvHangChoCham`, `GvChamTuLuan`, `GvCaiDatAI` | 3 |
