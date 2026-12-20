@@ -4,10 +4,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AttemptView, Reveal1, StudentItem } from "@ttc/core";
 import { RichContent } from "../../components/RichContent";
 import { AnswerInput } from "../../components/student/AnswerInput";
+import { QuestionGridPanel, type GridCell, type GridTone } from "../../components/student/QuestionGridPanel";
 import { api, ApiError } from "../../lib/api";
 import { hasAnswer, initialAnswers, type Local } from "../../lib/attempt-state";
 import { attachLeaveFlush, bestEffortFlush, createAutosaver, pendingKey, type Autosaver } from "../../lib/autosave";
 import { studentError } from "../../lib/student-errors";
+import { useIsDesktop } from "../../lib/useMediaQuery";
 
 const TYPE_LABEL = { mcq: "Trắc nghiệm", true_false: "Đúng / Sai", short_answer: "Trả lời ngắn" } as const;
 
@@ -66,6 +68,7 @@ export default function Practice() {
 }
 
 function PracticeSession({ view }: { view: AttemptView }) {
+  const wide = useIsDesktop();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const attemptId = view.attempt.id;
@@ -191,11 +194,112 @@ function PracticeSession({ view }: { view: AttemptView }) {
     setIndex((i) => Math.min(total - 1, i + 1));
     mainRef.current?.scrollTo?.({ top: 0 });
   };
+  const goToPosition = (p: number) => {
+    const i = items.findIndex((x) => x.position === p);
+    if (i < 0) return;
+    setError(null);
+    setIndex(i);
+    mainRef.current?.scrollTo?.({ top: 0 });
+    // From lg the page scrolls, not <main>.
+    if (wide) document.documentElement.scrollTo?.({ top: 0 });
+  };
 
   const mainLabel = !reveal ? "Kiểm tra" : isLast ? "Kết thúc ôn tập" : "Câu tiếp theo ›";
   const mainDisabled = busy || (!reveal && !hasAnswer(cur.response));
   const onMain = !reveal ? check : isLast ? finish : goNext;
   const done = checked.size;
+
+  const gridCells: GridCell[] = items.map((it) => {
+    const r = checked.get(it.number);
+    const tone: GridTone = r ? (r.correct ? "correct" : "wrong") : hasAnswer(answers.get(it.number)?.response) ? "done" : "blank";
+    return { position: it.position, tone, label: `Câu ${it.position}${r ? (r.correct ? ", đúng" : ", sai") : ""}` };
+  });
+
+  const question = (
+    <>
+      {group && (
+        <section className="bg-tab rounded-xl px-3.5 py-3 flex flex-col gap-1.5">
+          <span className="text-xs font-semibold text-navy-2">
+            Đoạn dẫn chung · câu {Math.min(...groupRange)}–{Math.max(...groupRange)}
+          </span>
+          <div className="text-sm leading-[1.55]">
+            <RichContent blocks={group.content} />
+          </div>
+        </section>
+      )}
+      <section className="bg-white rounded-xl px-3.5 py-4 flex flex-col gap-3">
+        <span className="text-[13px] font-bold text-navy">
+          Câu {item.position} · {TYPE_LABEL[item.type]}
+        </span>
+        <div className="text-[15px] leading-relaxed">
+          <RichContent blocks={item.content} />
+        </div>
+        <AnswerInput key={item.number} item={item} value={cur.response} disabled={!!reveal} onChange={(r) => update({ response: r })} twoColumns={wide} />
+      </section>
+
+      {reveal && (
+        <section
+          aria-label="Kết quả kiểm tra"
+          className={`rounded-xl border-[1.5px] p-3.5 flex flex-col gap-2.5 ${
+            reveal.correct ? "bg-ok-soft border-ok" : "bg-bad-bg border-bad"
+          }`}
+        >
+          <span className={`flex items-center gap-2 text-[15px] font-extrabold ${reveal.correct ? "text-ok" : "text-bad"}`}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden="true">
+              <path d={reveal.correct ? "M5 12l5 5L20 7" : "M6 6l12 12M18 6L6 18"} />
+            </svg>
+            {reveal.correct ? "Chính xác!" : "Chưa đúng."} Đáp án: {answerText(reveal.answer, item.choices)}
+          </span>
+          {reveal.solution && reveal.solution.length > 0 && (
+            <div className="text-sm leading-[1.65]">
+              <b>Lời giải.</b>
+              <RichContent blocks={reveal.solution} />
+            </div>
+          )}
+          {reveal.videoUrl && (
+            <a href={reveal.videoUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm font-semibold">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="3" />
+                <path d="M10 9l5 3-5 3z" />
+              </svg>
+              Xem video chữa bài
+            </a>
+          )}
+        </section>
+      )}
+      {error && (
+        <p role="alert" className="m-0 text-[13px] text-bad">
+          {error}
+        </p>
+      )}
+    </>
+  );
+
+  const bar = (
+    <div className={wide ? "flex gap-2.5" : "bg-white border-t border-line px-4 pt-2.5 pb-4 flex gap-2.5"}>
+      <button
+        type="button"
+        aria-label="Đánh dấu câu khó"
+        aria-pressed={cur.flagged}
+        onClick={() => update({ flagged: !cur.flagged })}
+        className={`w-13 min-h-13 rounded-xl border flex items-center justify-center ${
+          cur.flagged ? "border-warn-border bg-warn-bg text-warn-ink" : "border-border bg-white text-muted"
+        }`}
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <path d="M5 21V4h11l-2 4 2 4H5" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        disabled={mainDisabled}
+        onClick={() => void onMain()}
+        className={`flex-1 min-h-13 rounded-xl border-none text-white text-base font-bold disabled:opacity-50 ${reveal ? "bg-navy" : "bg-blue"}`}
+      >
+        {mainLabel}
+      </button>
+    </div>
+  );
 
   return (
     <div className="flex-1 flex flex-col bg-bg min-h-0">
@@ -224,87 +328,29 @@ function PracticeSession({ view }: { view: AttemptView }) {
         </div>
       </header>
 
-      <main ref={mainRef} className="flex-1 overflow-auto px-4 py-3.5 flex flex-col gap-3">
-        {group && (
-          <section className="bg-tab rounded-xl px-3.5 py-3 flex flex-col gap-1.5">
-            <span className="text-xs font-semibold text-navy-2">
-              Đoạn dẫn chung · câu {Math.min(...groupRange)}–{Math.max(...groupRange)}
-            </span>
-            <div className="text-sm leading-[1.55]">
-              <RichContent blocks={group.content} />
-            </div>
-          </section>
-        )}
-        <section className="bg-white rounded-xl px-3.5 py-4 flex flex-col gap-3">
-          <span className="text-[13px] font-bold text-navy">
-            Câu {item.position} · {TYPE_LABEL[item.type]}
-          </span>
-          <div className="text-[15px] leading-relaxed">
-            <RichContent blocks={item.content} />
-          </div>
-          <AnswerInput key={item.number} item={item} value={cur.response} disabled={!!reveal} onChange={(r) => update({ response: r })} />
-        </section>
+      {wide ? (
+        <div className="w-full max-w-[1200px] mx-auto flex flex-wrap items-start gap-6 px-7 py-6 box-border">
+          <main ref={mainRef} className="flex-[999_1_560px] min-w-0 flex flex-col gap-3.5">
+            {question}
+            {bar}
+          </main>
+          <QuestionGridPanel
+            cells={gridCells}
+            current={item.position}
+            onPick={goToPosition}
+            top={<span className="text-[13px] font-bold text-navy">{`${done}/${total} câu đã kiểm tra`}</span>}
+            legend="Xanh lá: đúng · Đỏ: sai · Viền xanh: câu hiện tại"
+          />
+        </div>
+      ) : (
+        <>
+          <main ref={mainRef} className="flex-1 overflow-auto px-4 py-3.5 flex flex-col gap-3">
+            {question}
+          </main>
 
-        {reveal && (
-          <section
-            aria-label="Kết quả kiểm tra"
-            className={`rounded-xl border-[1.5px] p-3.5 flex flex-col gap-2.5 ${
-              reveal.correct ? "bg-ok-soft border-ok" : "bg-bad-bg border-bad"
-            }`}
-          >
-            <span className={`flex items-center gap-2 text-[15px] font-extrabold ${reveal.correct ? "text-ok" : "text-bad"}`}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden="true">
-                <path d={reveal.correct ? "M5 12l5 5L20 7" : "M6 6l12 12M18 6L6 18"} />
-              </svg>
-              {reveal.correct ? "Chính xác!" : "Chưa đúng."} Đáp án: {answerText(reveal.answer, item.choices)}
-            </span>
-            {reveal.solution && reveal.solution.length > 0 && (
-              <div className="text-sm leading-[1.65]">
-                <b>Lời giải.</b>
-                <RichContent blocks={reveal.solution} />
-              </div>
-            )}
-            {reveal.videoUrl && (
-              <a href={reveal.videoUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm font-semibold">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <rect x="3" y="5" width="18" height="14" rx="3" />
-                  <path d="M10 9l5 3-5 3z" />
-                </svg>
-                Xem video chữa bài
-              </a>
-            )}
-          </section>
-        )}
-        {error && (
-          <p role="alert" className="m-0 text-[13px] text-bad">
-            {error}
-          </p>
-        )}
-      </main>
-
-      <div className="bg-white border-t border-line px-4 pt-2.5 pb-4 flex gap-2.5">
-        <button
-          type="button"
-          aria-label="Đánh dấu câu khó"
-          aria-pressed={cur.flagged}
-          onClick={() => update({ flagged: !cur.flagged })}
-          className={`w-13 min-h-13 rounded-xl border flex items-center justify-center ${
-            cur.flagged ? "border-warn-border bg-warn-bg text-warn-ink" : "border-border bg-white text-muted"
-          }`}
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <path d="M5 21V4h11l-2 4 2 4H5" />
-          </svg>
-        </button>
-        <button
-          type="button"
-          disabled={mainDisabled}
-          onClick={() => void onMain()}
-          className={`flex-1 min-h-13 rounded-xl border-none text-white text-base font-bold disabled:opacity-50 ${reveal ? "bg-navy" : "bg-blue"}`}
-        >
-          {mainLabel}
-        </button>
-      </div>
+          {bar}
+        </>
+      )}
     </div>
   );
 }

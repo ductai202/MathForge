@@ -4,7 +4,7 @@ import { createMemoryRouter, RouterProvider, type RouteObject } from "react-rout
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AttemptView } from "@ttc/core";
 import { routes } from "../src/router";
-import { guestState, mockApi } from "./helpers";
+import { guestState, mockApi, stubViewport } from "./helpers";
 
 const BASE = "/public/k/hsa-thang12";
 const t = (s: string) => [{ type: "text" as const, text: s }];
@@ -117,4 +117,14 @@ describe("GuestTest /k/:code/test", () => {
     await act(() => vi.advanceTimersByTimeAsync(1500));
     await waitFor(() => expect(router.state.location.pathname).toBe("/k/hsa-thang12/result"));
   });
+});
+
+it("keeps the phone layout for guests even on a wide screen", async () => {
+  localStorage.clear();
+  stubViewport(1280);
+  setup(view());
+  renderGuestTest();
+  expect(await screen.findByText("Câu khách một")).toBeInTheDocument();
+  expect(screen.queryByRole("complementary", { name: "Bảng số câu" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Danh sách câu hỏi" })).toBeInTheDocument();
 });

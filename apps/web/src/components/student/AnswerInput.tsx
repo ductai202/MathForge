@@ -11,6 +11,8 @@ type Props = {
   value: AnswerResponse | null;
   onChange: (r: AnswerResponse | null) => void;
   disabled?: boolean;
+  /** Multiple choice in two columns (wide test screen, design HsLamBaiMayTinh). */
+  twoColumns?: boolean;
 };
 
 const KEY_BTN =
@@ -22,13 +24,13 @@ const KEY_BTN =
  * - true_false: 4 hàng, mỗi hàng nút Đ / S; bấm lại để bỏ chọn.
  * - short_answer: ô nhập kèm phím − / , như design HsOnTap.
  */
-export function AnswerInput({ item, value, onChange, disabled = false }: Props) {
+export function AnswerInput({ item, value, onChange, disabled = false, twoColumns = false }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   if (item.type === "mcq") {
     const picked = value && "choice" in value ? value.choice : null;
     return (
-      <div role="group" aria-label="Phương án" className="flex flex-col gap-2">
+      <div role="group" aria-label="Phương án" className={twoColumns ? "grid grid-cols-2 gap-2.5" : "flex flex-col gap-2"}>
         {(item.choices ?? []).map((c, i) => {
           const on = picked === c.key;
           return (
