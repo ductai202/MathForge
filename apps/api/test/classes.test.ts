@@ -212,7 +212,7 @@ describe("public + me", () => {
     const o = await h.req("GET", "/public/classes/PUB-3");
     expect(o.status).toBe(403);
     expect((await j(o)).error).toBe("registration_closed");
-    expect(await j(await h.req("GET", "/public/config"))).toEqual({ zaloUrl: "https://zalo.me/g/abc" });
+    expect(await j(await h.req("GET", "/public/config"))).toEqual({ zaloUrl: "https://zalo.me/g/abc", turnstileSiteKey: null });
   });
 
   it("join: pending, already_member, rejected re-requests", async () => {

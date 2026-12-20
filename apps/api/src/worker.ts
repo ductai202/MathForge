@@ -1,4 +1,4 @@
-import { createApp } from "./app";
+import { createApp, type AppDeps } from "./app";
 import { finalizeExpired } from "./attempts/finalize";
 import { readWakeSchedule, saveWakeSchedule, shouldWake, warmDb } from "./cron";
 import type { DbHandle } from "./db/client";
@@ -8,7 +8,7 @@ export type WorkerDeps<E> = {
   connect: (env: E) => DbHandle;
   store: (env: E) => BlobStore;
   /** Cấu hình công khai (vd link Zalo) lấy từ env. */
-  config?: (env: E) => { zaloUrl?: string | null };
+  config?: (env: E) => NonNullable<AppDeps["config"]>;
   warm?: typeof warmDb;
   now?: () => Date;
 };

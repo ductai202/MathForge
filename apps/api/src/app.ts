@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import type { TurnstileConfig } from "./auth/turnstile";
 import type { AppEnv } from "./auth/middleware";
 import type { Db } from "./db/client";
 import { cryptoRand } from "./attempts/shuffle";
@@ -30,7 +31,7 @@ export type AppDeps = {
   now?: () => Date;
   /** Mặc định lấy từ `crypto.getRandomValues`; test tiêm vào để cố định kết quả trộn. */
   rand?: () => number;
-  config?: { zaloUrl?: string | null };
+  config?: { zaloUrl?: string | null; turnstile?: TurnstileConfig | null };
 };
 
 export function createApp(deps: AppDeps) {
@@ -46,7 +47,7 @@ export function createApp(deps: AppDeps) {
     c.set("blobs", deps.blobs);
     c.set("now", now);
     c.set("rand", rand);
-    c.set("config", { zaloUrl: deps.config?.zaloUrl ?? null });
+    c.set("config", { zaloUrl: deps.config?.zaloUrl ?? null, turnstile: deps.config?.turnstile ?? null });
     await next();
   });
 

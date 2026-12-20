@@ -16,6 +16,7 @@ import { and, count, eq, isNotNull, sql } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import type { AppEnv } from "../auth/middleware";
 import { LIMITS, blockedFor, clientIp, consume, hit, throttleKey, tooMany } from "../auth/throttle";
+import { requireHuman } from "../auth/turnstile";
 import { randomToken, sha256Hex } from "../auth/tokens";
 import { finalizeExpired } from "../attempts/finalize";
 import { createAttempt, saveAnswers, submitAttempt } from "../attempts/ops";
@@ -194,8 +195,11 @@ guestPublicRoutes.post("/:code/start", async (c) => {
   if (wait !== null) return tooMany(c, wait);
   await finalizeExpired(db, { assignmentId: link.assignmentId }, now);
 
-  const input = parseStart(await readJson(c));
+  const body = await readJson(c);
+  const input = parseStart(body);
   if (!input) return c.json({ error: "invalid_body" }, 400);
+  const notHuman = await requireHuman(c, (body as { turnstileToken?: unknown }).turnstileToken);
+  if (notHuman) return notHuman;
   // Cùng (link, SĐT) chỉ được gọi start 5 lần/giờ: chặn dùng start để dò xem SĐT đã làm link chưa hoặc chiếm lượt đang làm.
   const phoneWait = await consume(
     db,

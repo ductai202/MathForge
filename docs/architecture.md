@@ -247,6 +247,7 @@ Migration chạy **trước** khi code mới lên, nên mỗi migration phải t
 | Mật khẩu | Lưu dạng băm; mật khẩu tạm bắt buộc đổi ở lần đăng nhập đầu |
 | Phân quyền | Kiểm ở từng route theo vai trò và quyền sở hữu |
 | Request | Giới hạn kích thước, chống CSRF, giới hạn tần suất đăng nhập và đăng ký |
+| Chống bot | Turnstile ở form đăng ký và form khách (bật khi đã cấu hình khoá) |
 | Trình duyệt | `nosniff`, chặn nhúng khung |
 | Đề thi | Đáp án không gửi xuống trước khi quy tắc hiển thị cho phép |
 | Chi phí | Chặn tải lên khi R2 gần 10 GB |

@@ -31,6 +31,8 @@ export function guestTooMany(e: unknown): string | null {
 }
 
 const MESSAGES: Record<string, string> = {
+  captcha_failed: "Chưa xác minh được bạn không phải robot. Hãy thử lại.",
+  captcha_unavailable: "Chưa kiểm tra được ô xác minh. Thử lại sau ít phút.",
   link_not_found: "Không tìm thấy link này. Kiểm tra lại đường link thầy gửi.",
   not_found: "Không tìm thấy bài làm này. Mở lại link thầy gửi.",
   link_used: "Link này không còn hiệu lực.",

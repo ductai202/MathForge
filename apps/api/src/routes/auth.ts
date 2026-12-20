@@ -1,3 +1,4 @@
+import { requireHuman } from "../auth/turnstile";
 import { normalizePhone, type Me } from "@ttc/core";
 import { and, eq, ne, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -181,6 +182,9 @@ authRoutes.post("/register", async (c) => {
   const school = parseOptText(body.school, 100);
   const grade = parseOptText(body.grade, 20);
   if (school === "invalid" || grade === "invalid") return c.json({ error: "invalid_body" }, 400);
+
+  const blocked = await requireHuman(c, body.turnstileToken);
+  if (blocked) return blocked;
 
   const db = c.get("db");
   const cls = await findJoinableClass(db, classCode);

@@ -15,13 +15,19 @@ export function useMe() {
   });
 }
 
-/** Cấu hình công khai (link Zalo của thầy). `zaloUrl` null hoặc lỗi thì ẩn nút Zalo. */
-export function useZaloUrl(): string | null {
+type PublicConfig = { zaloUrl: string | null; turnstileSiteKey: string | null };
+
+/** Cấu hình công khai. `zaloUrl` null hoặc lỗi thì ẩn nút Zalo; `turnstileSiteKey` null thì không có ô xác minh. */
+export function usePublicConfig(): PublicConfig | undefined {
   const q = useQuery({
     queryKey: ["public-config"],
-    queryFn: () => api<{ zaloUrl: string | null }>("/public/config"),
+    queryFn: () => api<PublicConfig>("/public/config"),
     retry: false,
     staleTime: 5 * 60_000,
   });
-  return q.data?.zaloUrl ?? null;
+  return q.data;
+}
+
+export function useZaloUrl(): string | null {
+  return usePublicConfig()?.zaloUrl ?? null;
 }

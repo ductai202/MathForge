@@ -110,6 +110,8 @@ Làm **sau lượt deploy đầu** (khi đó Worker `ttc` mới tồn tại). Tr
 |---|---|---|---|
 | `DB_URL` | Có | **Secret** | chuỗi kết nối Neon **pooled** |
 | `ZALO_URL` | Không | **Secret** | link Zalo, ví dụ `https://zalo.me/<số>` |
+| `TURNSTILE_SITE_KEY` | Không | **Secret** | Site key của Turnstile (mục 5.1) |
+| `TURNSTILE_SECRET` | Không | **Secret** | Secret key của Turnstile |
 | `BUCKET` | — | R2 binding | tự khai báo trong `wrangler.jsonc`, không cần đặt |
 
 Bằng web: **Workers & Pages** → `ttc` → **Settings** → **Variables and Secrets** → **Add** → Type **Secret** → nhập tên, giá trị → **Deploy**. **(chưa kiểm** đường bấm)
@@ -122,6 +124,19 @@ pnpm --filter @ttc/api exec wrangler secret put ZALO_URL
 ```
 
 **Để không bị mất ở lần deploy sau:** phải chọn loại **Secret**. Biến thường (Text) đặt trên web **bị `wrangler deploy` ghi đè/xoá** vì file cấu hình là nguồn chuẩn; secret thì được giữ nguyên ([tài liệu](https://developers.cloudflare.com/workers/wrangler/configuration/)). Cách dễ hơn cho Zalo: thầy nhập link ngay trên web ở **Cài đặt**, không cần `ZALO_URL`.
+
+### 5.1. Ô "không phải robot" (Turnstile, miễn phí)
+
+Che form **đăng ký vào lớp** và form **khách làm đề**. Chỉ bật khi Worker có **đủ cả hai** secret ở bảng trên; thiếu một thì hai form chạy như thường.
+
+1. Cloudflare → **Turnstile** → **Add widget**. **(chưa kiểm** đường bấm)
+2. Hostname: địa chỉ web (ví dụ `<worker>.<subdomain>.workers.dev`, và tên miền riêng nếu có). Widget Mode: **Managed**.
+3. Đặt **Site key** vào `TURNSTILE_SITE_KEY`, **Secret key** vào `TURNSTILE_SECRET`, đều loại **Secret** để lần deploy sau không xoá.
+4. Deploy phiên bản code có Turnstile rồi mở `/register`: phải thấy ô xác minh.
+
+Đổi địa chỉ web thì thêm hostname mới vào widget, nếu không khách không gửi được form. Cần tắt gấp: xoá một trong hai secret.
+
+Thử ở máy: đặt hai biến môi trường bằng [khoá thử của Cloudflare](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) rồi chạy `pnpm --filter @ttc/api dev`.
 
 ## 6. Tài khoản giáo viên (tự tạo khi deploy)
 

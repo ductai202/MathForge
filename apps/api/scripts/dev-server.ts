@@ -441,7 +441,14 @@ await seedDemoGuestLink(db as unknown as Db, username);
 const app = createApp({
   db: db as unknown as Db,
   blobs,
-  config: { zaloUrl: process.env.ZALO_URL || null },
+  config: {
+    zaloUrl: process.env.ZALO_URL || null,
+    // Thử Turnstile ở local bằng khoá thử công khai của Cloudflare; bỏ trống thì tắt.
+    turnstile:
+      process.env.TURNSTILE_SITE_KEY && process.env.TURNSTILE_SECRET
+        ? { siteKey: process.env.TURNSTILE_SITE_KEY, secret: process.env.TURNSTILE_SECRET }
+        : null,
+  },
 });
 
 createServer(async (req, res) => {
