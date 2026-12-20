@@ -6,6 +6,7 @@ import { ErrorBox } from "../../components/teacher/ErrorBox";
 import { ApiError, api } from "../../lib/api";
 import { formatDayMonth, formatHistoryScore } from "../../lib/format";
 import { formatPhone, teacherError } from "../../lib/teacher-errors";
+import { TableScroll } from "../../components/TableScroll";
 
 const TH = "px-4 py-3 border-b border-line text-xs text-muted font-semibold";
 const TD = "px-4 py-3 border-b border-line-soft";
@@ -46,7 +47,7 @@ export default function StudentStats() {
         {history.length === 0 ? (
           <span className="text-sm text-muted">Chưa có bài nộp nào.</span>
         ) : (
-          <div className="overflow-x-auto bg-white rounded-xl">
+          <TableScroll className="bg-white rounded-xl" label="Bảng lịch sử làm bài">
             <table className="w-full min-w-[560px] text-sm text-left border-separate border-spacing-0">
               <thead>
                 <tr>
@@ -71,7 +72,7 @@ export default function StudentStats() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
         )}
       </section>
     </>

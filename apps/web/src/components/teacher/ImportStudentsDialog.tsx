@@ -5,6 +5,7 @@ import { formatPhone, teacherError } from "../../lib/teacher-errors";
 import { mapRosterRows, readRosterFile, type RosterCut } from "../../lib/roster";
 import { useDialogFocus } from "../../lib/useDialogFocus";
 import { ErrorBox } from "./ErrorBox";
+import { TableScroll } from "../TableScroll";
 
 const TH = "px-3 py-2 border-b border-line text-xs text-muted font-semibold text-left whitespace-nowrap";
 const TD = "px-3 py-2 border-b border-line-soft align-top";
@@ -342,7 +343,7 @@ export function ImportStudentsDialog({ classId, classCode, onDone }: { classId: 
             <span className="text-sm text-ink-2" role="status">
               {`${okRows.length} hợp lệ · ${errCount} lỗi · ${memRows.length} đã trong lớp`}
             </span>
-            <div className="overflow-auto max-h-[50vh] border border-line rounded-lg">
+            <TableScroll className="overflow-auto max-h-[50vh] border border-line rounded-lg">
               <table className="w-full text-sm border-separate border-spacing-0">
                 <thead className="sticky top-0 bg-white">
                   <tr>
@@ -379,7 +380,7 @@ export function ImportStudentsDialog({ classId, classCode, onDone }: { classId: 
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableScroll>
             {errCount > 0 && (
               <span className="text-xs text-muted">Các dòng lỗi và học sinh đã trong lớp sẽ được bỏ qua. Sửa file rồi chọn lại nếu cần.</span>
             )}
@@ -412,7 +413,7 @@ export function ImportStudentsDialog({ classId, classCode, onDone }: { classId: 
                 {jobs.length > done.length ? ` · ${jobs.length - done.length} dòng chưa tạo được` : ""}
               </span>
             )}
-            <div className="overflow-auto max-h-[50vh] border border-line rounded-lg">
+            <TableScroll className="overflow-auto max-h-[50vh] border border-line rounded-lg">
               <table className="w-full text-sm border-separate border-spacing-0">
                 <thead className="sticky top-0 bg-white">
                   <tr>
@@ -443,7 +444,7 @@ export function ImportStudentsDialog({ classId, classCode, onDone }: { classId: 
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableScroll>
             {!running && done.length > 0 && (
               <div className="bg-warn-bg border border-warn-line rounded-[10px] px-3.5 py-2.5 text-[13px] text-warn-text">
                 Mật khẩu tạm chỉ hiện một lần. Hãy tải file trước khi đóng.

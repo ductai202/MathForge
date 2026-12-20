@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import type { StudentStats } from "@ttc/core";
 import { formatScore, formatSigned } from "../../lib/format";
+import { TableScroll } from "../TableScroll";
 
 const CARD = "bg-white rounded-xl p-3.5 flex flex-col gap-2.5";
 
@@ -84,34 +85,36 @@ export function StudentStatsBlocks({ stats, variant }: { stats: StudentStats; va
           {topics.length === 0 ? (
             <p className="m-0 text-sm text-muted">Chưa có dữ liệu chuyên đề.</p>
           ) : (
-            <table className="w-full text-sm text-left border-separate border-spacing-0">
-              <thead>
-                <tr>
-                  <th scope="col" className="py-2 pr-3 text-xs text-muted font-semibold border-b border-line">Chuyên đề</th>
-                  <th scope="col" className="py-2 pr-3 text-xs text-muted font-semibold border-b border-line text-right">Đúng/Tổng</th>
-                  <th scope="col" className="py-2 text-xs text-muted font-semibold border-b border-line w-[40%]">Tỉ lệ đúng</th>
-                </tr>
-              </thead>
-              <tbody>
-                {topics.map((t) => (
-                  <tr key={t.key}>
-                    <th scope="row" className="py-2 pr-3 font-normal text-left border-b border-line-soft">
-                      {t.tag}
-                      {t.total < 5 && <span className="text-xs text-muted"> · ít dữ liệu</span>}
-                    </th>
-                    <td className="py-2 pr-3 text-right border-b border-line-soft whitespace-nowrap">{t.correct}/{t.total}</td>
-                    <td className="py-2 border-b border-line-soft">
-                      <div className="flex items-center gap-2">
-                        <div aria-hidden="true" className="flex-1 h-2 bg-chip rounded overflow-hidden">
-                          <div className={`h-full ${t.pct < 70 ? "bg-bad" : "bg-blue"}`} style={{ width: `${Math.max(0, Math.min(100, t.pct))}%` }} />
-                        </div>
-                        <span className="font-semibold w-10 text-right">{t.pct}%</span>
-                      </div>
-                    </td>
+            <TableScroll>
+              <table className="w-full text-sm text-left border-separate border-spacing-0">
+                <thead>
+                  <tr>
+                    <th scope="col" className="py-2 pr-3 text-xs text-muted font-semibold border-b border-line">Chuyên đề</th>
+                    <th scope="col" className="py-2 pr-3 text-xs text-muted font-semibold border-b border-line text-right">Đúng/Tổng</th>
+                    <th scope="col" className="py-2 text-xs text-muted font-semibold border-b border-line w-[40%]">Tỉ lệ đúng</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {topics.map((t) => (
+                    <tr key={t.key}>
+                      <th scope="row" className="py-2 pr-3 font-normal text-left border-b border-line-soft">
+                        {t.tag}
+                        {t.total < 5 && <span className="text-xs text-muted"> · ít dữ liệu</span>}
+                      </th>
+                      <td className="py-2 pr-3 text-right border-b border-line-soft whitespace-nowrap">{t.correct}/{t.total}</td>
+                      <td className="py-2 border-b border-line-soft">
+                        <div className="flex items-center gap-2">
+                          <div aria-hidden="true" className="flex-1 h-2 bg-chip rounded overflow-hidden">
+                            <div className={`h-full ${t.pct < 70 ? "bg-bad" : "bg-blue"}`} style={{ width: `${Math.max(0, Math.min(100, t.pct))}%` }} />
+                          </div>
+                          <span className="font-semibold w-10 text-right">{t.pct}%</span>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableScroll>
           )}
         </section>
       )}

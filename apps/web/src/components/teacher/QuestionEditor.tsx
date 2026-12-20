@@ -7,6 +7,7 @@ import { useDialogFocus } from "../../lib/useDialogFocus";
 import { QuestionView, isFlagged } from "../QuestionView";
 import { RichContent } from "../RichContent";
 import { AnswerFields, CHOICES, STATEMENTS, answerDraft, answerPatch, splitList, type AnswerDraft } from "./AnswerFields";
+import { TableScroll } from "../TableScroll";
 
 const LEVELS = ["NB", "TH", "VD", "VDC"];
 const KEEP_ORDER = "Không đổi thứ tự phương án/ý: bài đã làm lưu theo chữ A–D / a–d";
@@ -130,7 +131,7 @@ function BlocksField({ label, blocks, onChange, rows = 2 }: { label: string; blo
           const n = ++tables;
           const name = n === 1 ? label : `${label} (bảng ${n})`;
           return (
-            <div key={i} className="overflow-x-auto">
+            <TableScroll key={i}>
               <table className="border-collapse">
                 <tbody>
                   {b.rows.map((row, r) => (
@@ -156,7 +157,7 @@ function BlocksField({ label, blocks, onChange, rows = 2 }: { label: string; blo
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableScroll>
           );
         }
         return (

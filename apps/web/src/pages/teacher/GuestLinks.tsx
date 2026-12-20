@@ -9,6 +9,7 @@ import type { ExamListItem } from "../../lib/types";
 import { ErrorBox } from "../../components/teacher/ErrorBox";
 import { ExposedDialog, exposedReason } from "../../components/teacher/ExposedDialog";
 import { QrDialog } from "../../components/teacher/QrDialog";
+import { TableScroll } from "../../components/TableScroll";
 
 const LINKS = ["guest-links"] as const;
 const TZ = "Asia/Ho_Chi_Minh";
@@ -243,7 +244,7 @@ export default function GuestLinks() {
       {links.isPending && <span className="text-sm text-muted">Đang tải…</span>}
       {links.data && items.length === 0 && <span className="text-sm text-muted">Chưa có link nào.</span>}
       {items.length > 0 && (
-        <div className="overflow-x-auto bg-white rounded-xl">
+        <TableScroll className="bg-white rounded-xl" label="Danh sách link khách">
           <table className="w-full min-w-[760px] text-sm text-left border-separate border-spacing-0">
             <thead>
               <tr className="text-xs text-muted">
@@ -301,7 +302,7 @@ export default function GuestLinks() {
               })}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       )}
       {exposed && create.variables && (
         <ExposedDialog reason={exposed} onCancel={() => create.reset()} onConfirm={() => create.mutate({ ...create.variables!, force: true })} />

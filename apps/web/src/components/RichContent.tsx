@@ -1,5 +1,6 @@
 import type { Block } from "@ttc/core";
 import { RichText } from "./RichText";
+import { TableScroll } from "./TableScroll";
 
 export const ASSET_BASE = "/api/v1/assets/";
 
@@ -28,7 +29,7 @@ export function RichContent({ blocks, assetBase = ASSET_BASE }: { blocks: Block[
         }
         const headerRows = b.headerRows ?? 0;
         return (
-          <div key={i} className="overflow-x-auto">
+          <TableScroll key={i}>
             <table className="border-collapse text-sm text-center">
               {headerRows > 0 && (
                 <thead>
@@ -61,7 +62,7 @@ export function RichContent({ blocks, assetBase = ASSET_BASE }: { blocks: Block[
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
         );
       })}
     </div>

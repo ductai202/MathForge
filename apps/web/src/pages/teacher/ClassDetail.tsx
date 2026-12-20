@@ -9,6 +9,7 @@ import { TempPasswordDialog } from "../../components/teacher/TempPasswordDialog"
 import { api } from "../../lib/api";
 import { formatDayMonth, formatScore } from "../../lib/format";
 import { formatAvg10, formatPhone, maskPhone, teacherError } from "../../lib/teacher-errors";
+import { TableScroll } from "../../components/TableScroll";
 
 const TH = "px-4 py-3 border-b border-line text-xs text-muted font-semibold";
 const TD = "px-4 py-3 border-b border-line-soft";
@@ -147,7 +148,7 @@ function PendingBlock({ classId, pending }: { classId: string; pending: ClassMem
 function StudentTable({ members, onReset, busyId }: { members: ClassMember[]; onReset: (m: ClassMember) => void; busyId: string | null }) {
   if (members.length === 0) return <span className="text-sm text-muted">Lớp chưa có học sinh nào.</span>;
   return (
-    <div className="overflow-x-auto bg-white rounded-xl">
+    <TableScroll className="bg-white rounded-xl" label="Danh sách học sinh">
       <table className="w-full min-w-[820px] text-sm text-left border-separate border-spacing-0">
         <thead>
           <tr>
@@ -194,7 +195,7 @@ function StudentTable({ members, onReset, busyId }: { members: ClassMember[]; on
           })}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   );
 }
 

@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { api } from "../../lib/api";
 import { formatDate, formatNumber, SOURCE_LABEL } from "../../lib/format";
 import type { ExamListItem } from "../../lib/types";
+import { TableScroll } from "../../components/TableScroll";
 
 type Filter = "all" | "draft" | "published";
 
@@ -122,7 +123,7 @@ export default function Exams() {
         <div className="bg-white rounded-xl p-6 text-sm text-muted">Không có đề nào khớp.</div>
       )}
       {shown.length > 0 && (
-        <div className="overflow-x-auto bg-white rounded-xl shadow-[0_1px_2px_rgba(7,59,82,0.08)]">
+        <TableScroll className="bg-white rounded-xl shadow-[0_1px_2px_rgba(7,59,82,0.08)]" label="Danh sách đề">
           <table className="w-full min-w-[820px] text-sm text-left border-separate border-spacing-0">
             <thead>
               <tr>
@@ -168,7 +169,7 @@ export default function Exams() {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       )}
     </>
   );

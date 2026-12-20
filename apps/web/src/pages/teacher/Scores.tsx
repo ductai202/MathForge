@@ -7,6 +7,7 @@ import { ErrorBox } from "../../components/teacher/ErrorBox";
 import { api } from "../../lib/api";
 import { commonWrongText, formatDayMonthHm, formatScore } from "../../lib/format";
 import { teacherError } from "../../lib/teacher-errors";
+import { TableScroll } from "../../components/TableScroll";
 
 const CARD = "bg-white rounded-xl px-4 py-3.5";
 
@@ -138,7 +139,7 @@ export default function Scores() {
           </div>
 
           <div className="flex gap-5 flex-wrap items-start">
-          <div className="flex-[999_1_500px] min-w-0 overflow-x-auto bg-white rounded-xl max-[720px]:flex-auto">
+          <TableScroll className="flex-[999_1_500px] min-w-0 bg-white rounded-xl max-[720px]:flex-auto" label="Bảng điểm">
             <table className="w-full min-w-[560px] text-sm text-left border-separate border-spacing-0">
               <thead>
                 <tr className="text-xs text-muted">
@@ -181,7 +182,8 @@ export default function Scores() {
                 })()}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
+          <p className="md:hidden m-0 w-full text-xs text-muted">Vuốt ngang trong bảng để xem thêm cột.</p>
           <MostMissed id={id} examId={v.assignment.examId} stats={stats} />
           </div>
         </>

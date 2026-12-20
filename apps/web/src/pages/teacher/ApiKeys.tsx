@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { api } from "../../lib/api";
 import { formatDate } from "../../lib/format";
 import type { ApiKeyItem } from "../../lib/types";
+import { TableScroll } from "../../components/TableScroll";
 
 const KEYS = ["api-keys"] as const;
 const MONO = "font-mono";
@@ -118,7 +119,7 @@ export default function ApiKeys() {
       {list.isPending && <span className="text-sm text-muted">Đang tải…</span>}
       {list.data && items.length === 0 && <span className="text-sm text-muted">Chưa có khoá nào.</span>}
       {items.length > 0 && (
-        <div className="overflow-x-auto bg-white rounded-xl">
+        <TableScroll className="bg-white rounded-xl" label="Danh sách khoá API">
           <table className="w-full min-w-[700px] text-sm text-left border-separate border-spacing-0">
             <thead>
               <tr className="text-xs text-muted">
@@ -182,7 +183,7 @@ export default function ApiKeys() {
               })}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       )}
       {revoke.isError && (
         <div role="alert" className="bg-bad-bg text-bad rounded-lg px-3 py-2.5 text-[13px]">
