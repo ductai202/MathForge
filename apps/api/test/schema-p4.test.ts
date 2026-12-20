@@ -30,7 +30,7 @@ describe("P4 migration on a P3 database", () => {
     const p4 = files.find((f) => f.includes("p4_documents_bank"));
     if (!p4) throw new Error("missing p4_documents_bank migration");
     const client = new PGlite();
-    for (const f of files.filter((x) => x !== p4)) await client.exec(readSql(f));
+    for (const f of files.filter((x) => x < p4)) await client.exec(readSql(f));
     await client.exec(`
       insert into users (id, role, username, display_name, password_hash)
         values ('00000000-0000-0000-0000-000000000001', 'teacher', 'gv', 'Thầy', 'x');
