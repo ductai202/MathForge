@@ -9,6 +9,7 @@ import { assignmentRoutes } from "./routes/assignments";
 import { apiKeyRoutes } from "./routes/api-keys";
 import { assetRoutes } from "./routes/assets";
 import { authRoutes } from "./routes/auth";
+import { catalogRoutes } from "./routes/catalog";
 import { classRoutes } from "./routes/classes";
 import { documentRoutes } from "./routes/documents";
 import { meRoutes } from "./routes/me";
@@ -57,6 +58,7 @@ export function createApp(deps: AppDeps) {
   app.route("/format", formatRoutes);
   app.route("/exams", examRoutes);
   app.route("/classes", classRoutes);
+  app.route("/catalog", catalogRoutes);
   app.route("/assignments", assignmentRoutes);
   app.route("/bank", bankRoutes);
   app.route("/documents", documentRoutes);
