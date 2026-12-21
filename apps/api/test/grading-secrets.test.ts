@@ -22,7 +22,10 @@ describe("API key encryption", () => {
     expect(await aiSecrets("another-secret-0123456789-abcdefghijkl")!.decryptKey(enc, keyAad("t1", "claude"))).toBeNull();
     expect(await s.decryptKey("v1.garbage", keyAad("t1", "claude"))).toBeNull();
     const [v, iv, ct] = enc.split(".");
-    const flipped = `${v}.${iv}.${ct!.slice(0, -2)}${ct!.endsWith("A") ? "B" : "A"}${ct!.slice(-1)}`;
+    // Đổi hẳn ký tự áp chót sang một ký tự khác (nếu trùng thì bản mã không đổi và test sẽ chập chờn).
+    const at = ct!.length - 2;
+    const swap = ct![at] === "A" ? "B" : "A";
+    const flipped = `${v}.${iv}.${ct!.slice(0, at)}${swap}${ct!.slice(at + 1)}`;
     expect(await s.decryptKey(flipped, keyAad("t1", "claude"))).toBeNull();
   });
   it("is disabled without a long enough secret", () => {
