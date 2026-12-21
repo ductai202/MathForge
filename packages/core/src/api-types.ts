@@ -113,7 +113,9 @@ export type StudentDocument = { id: string; title: string; category: string; kin
   pageCount: number | null; videoUrl: string | null; videoMinutes: number | null; audience: string;
   fileUrl: string | null; createdAt: string };
 export type BankQuestion = { id: string; examId: string; examTitle: string; number: number; type: QuestionType;
-  tags: string[]; level: string | null; content: Block[]; groupRange: [number, number] | null; flagged: boolean;
+  tags: string[]; level: string | null; content: Block[]; groupRange: [number, number] | null;
+  /** id mọi câu cùng nhóm, theo number tăng dần; null nếu câu lẻ. */
+  groupMemberIds: string[] | null; flagged: boolean;
   counted: number; pctCorrect: number | null };
 export type BankPage = { total: number; items: BankQuestion[]; nextOffset: number | null };
 export type BankFacets = { totalQuestions: number; totalExams: number;

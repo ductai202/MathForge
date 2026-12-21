@@ -16,7 +16,7 @@ const facets: BankFacets = {
 
 const qn = (id: string, o: Partial<BankQuestion> = {}): BankQuestion => ({
   id, examId: "e1", examTitle: "Đề 01", number: 12, type: "mcq", tags: ["Mũ – logarit"], level: "TH",
-  content: [{ type: "text", text: `Đạo hàm của $y=\\ln(3^x+2)$ là ${id}` }], groupRange: null, flagged: false, counted: 0, pctCorrect: null, ...o,
+  content: [{ type: "text", text: `Đạo hàm của $y=\\ln(3^x+2)$ là ${id}` }], groupRange: null, groupMemberIds: null, flagged: false, counted: 0, pctCorrect: null, ...o,
 });
 
 const page = (items: BankQuestion[], o: Partial<BankPage> = {}): BankPage => ({ total: items.length, items, nextOffset: null, ...o });

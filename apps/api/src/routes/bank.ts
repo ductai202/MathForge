@@ -46,6 +46,6 @@ bankRoutes.post("/compose", teacherOnly, async (c) => {
     now: c.get("now")(),
     rand: c.get("rand"),
   });
-  if (!r.ok) return c.json({ error: "invalid_body" }, 400);
+  if (!r.ok) return c.json({ error: r.error }, 400);
   return c.json({ examId: r.examId, questionCount: r.questionCount }, 201);
 });

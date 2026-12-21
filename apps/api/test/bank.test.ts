@@ -1,7 +1,7 @@
 import { questionSearchText } from "@ttc/core";
 import { and, eq, isNull } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import { orderForCompose } from "../src/bank/compose";
+import { incompleteGroups, orderForCompose } from "../src/bank/compose";
 import { backfillSearchText } from "../src/bank/search-text";
 import { questions } from "../src/db/schema";
 import { rowToQuestion } from "../src/exams/mapping";
@@ -33,6 +33,19 @@ async function imp(cookie: string, b: unknown) {
   return (await j(res)).examId as string;
 }
 const bank = (path: string, cookie = TA.cookie) => h.req("GET", `/bank${path}`, { cookie });
+
+describe("incompleteGroups", () => {
+  it("lists groups with an unselected member, in first-seen order", () => {
+    const members = [
+      { id: "a1", groupId: "A" }, { id: "a2", groupId: "A" },
+      { id: "b1", groupId: "B" }, { id: "b2", groupId: "B" },
+      { id: "c1", groupId: "C" },
+    ];
+    expect(incompleteGroups(new Set(["a1", "a2", "b2", "c1"]), members)).toEqual(["B"]);
+    expect(incompleteGroups(new Set(["a1", "b1", "c1"]), members)).toEqual(["A", "B"]);
+    expect(incompleteGroups(new Set(["a1", "a2", "b1", "b2", "c1"]), members)).toEqual([]);
+  });
+});
 
 describe("orderForCompose", () => {
   it("keeps selection order and pulls selected group members together at the first one", () => {
@@ -203,6 +216,14 @@ describe("GET /bank/questions", () => {
     expect(plain.groupRange).toBeNull();
   });
 
+  it("groupMemberIds lists every member of the group in number order; null otherwise", async () => {
+    const p = await j(await bank("/questions?q=nh%C3%B3m+m%C6%B0%E1%BB%9Di"));
+    const grouped = p.items.find((i: any) => i.number === 10);
+    const rows = (await h.db.select().from(questions).where(eq(questions.examId, Y))).filter((r) => r.number >= 9).sort((a, b) => a.number - b.number);
+    expect(grouped.groupMemberIds).toEqual(rows.map((r) => r.id));
+    expect((await j(await bank("/questions?q=logarit"))).items[0].groupMemberIds).toBeNull();
+  });
+
   it("archived exams are out of scope", async () => {
     const Z = await imp(TA.cookie, bundle("bk-arch", [sa(1, { content: [t("ẩn lưu trữ xyz")] })]));
     expect((await j(await bank("/questions?q=xyz"))).total).toBe(1);
@@ -252,11 +273,11 @@ describe("POST /bank/compose", () => {
     (await h.db.select().from(questions).where(eq(questions.examId, examId))).filter((r) => nums.includes(r.number)).sort((a, b) => nums.indexOf(a.number) - nums.indexOf(b.number)).map((r) => r.id);
 
   it("builds a draft exam: renumbered 1..3, one copied group, valid bundle, publishable without force", async () => {
-    const sel = [...(await ids(X, [2, 3])), ...(await ids(Y, [10]))];
+    const sel = [...(await ids(X, [2, 3])), ...(await ids(Y, [10, 9, 11]))];
     const res = await post({ title: "Đề ghép", questionIds: sel });
     expect(res.status).toBe(201);
     const { examId, questionCount } = await j(res);
-    expect(questionCount).toBe(3);
+    expect(questionCount).toBe(5);
     const full = await j(await h.req("GET", `/exams/${examId}`, { cookie: TA.cookie }));
     expect(full.exam.status).toBe("draft");
     expect(full.exam.source).toBe("web");
@@ -264,9 +285,9 @@ describe("POST /bank/compose", () => {
     expect(full.exam.tags).toEqual([]);
     expect(full.exam.durationMinutes).toBeUndefined();
     expect(full.exam.tfScale).toEqual([0.1, 0.25, 0.5, 1]);
-    expect(full.questions.map((q: any) => q.number)).toEqual([1, 2, 3]);
+    expect(full.questions.map((q: any) => q.number)).toEqual([1, 2, 3, 4, 5]);
     expect(full.groups).toEqual([{ id: "g1", content: [t("Đọc đoạn văn chung")] }]);
-    expect(full.questions[2].groupId).toBe("g1");
+    for (const i of [2, 3, 4]) expect(full.questions[i].groupId).toBe("g1");
     expect(full.questions[0].groupId).toBeNull();
     const { validateBundle } = await import("@ttc/core");
     expect(validateBundle({ format: "ttc-exam/v1", exam: { title: full.exam.title, code: full.exam.code }, groups: full.groups, questions: full.questions }).ok).toBe(true);
@@ -276,16 +297,28 @@ describe("POST /bank/compose", () => {
   });
 
   it("keeps flag tag, pulls the selected group members together, tfScale null when sources differ", async () => {
-    const sel = [...(await ids(Y, [10])), ...(await ids(Y, [1])), ...(await ids(Y, [9])), ...(await ids(big, [1]))];
+    const sel = [...(await ids(Y, [10])), ...(await ids(Y, [1])), ...(await ids(Y, [9])), ...(await ids(Y, [11])), ...(await ids(big, [1]))];
     const res = await post({ title: "Ghép khác tfScale", questionIds: sel });
     expect(res.status).toBe(201);
     const { examId } = await j(res);
     const full = await j(await h.req("GET", `/exams/${examId}`, { cookie: TA.cookie }));
     expect(full.exam.tfScale).toBeUndefined();
-    expect(full.questions.map((q: any) => q.content[0].text)).toEqual(["Câu nhóm chín", "Câu nhóm mười", "Câu số 1", "Phân trang 1"]);
-    expect(full.questions[2].tags).toEqual([" hàm  số", "can-kiem-tra"]);
+    expect(full.questions.map((q: any) => q.content[0].text)).toEqual(["Câu nhóm chín", "Câu nhóm mười", "Câu nhóm mười một", "Câu số 1", "Phân trang 1"]);
+    expect(full.questions[3].tags).toEqual([" hàm  số", "can-kiem-tra"]);
     expect(full.questions[0].groupId).toBe("g1");
     expect(full.questions[1].groupId).toBe("g1");
+    expect(full.questions[2].groupId).toBe("g1");
+  });
+
+  it("rejects a partial group with 400 partial_group and creates nothing", async () => {
+    const { exams } = await import("../src/db/schema");
+    const before = (await h.db.select().from(exams)).length;
+    for (const sel of [await ids(Y, [10]), await ids(Y, [9, 10]), [...(await ids(X, [1])), ...(await ids(Y, [11]))]]) {
+      const res = await post({ title: "Ghép lẻ", questionIds: sel });
+      expect(res.status).toBe(400);
+      expect((await j(res)).error).toBe("partial_group");
+    }
+    expect((await h.db.select().from(exams)).length).toBe(before);
   });
 
   it("rejects archived, unknown, duplicate, empty, over-long and malformed input with 400 invalid_body", async () => {
