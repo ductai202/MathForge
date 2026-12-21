@@ -32,7 +32,7 @@ describe("Login routing", () => {
     const { router } = renderRoute("/login");
     login();
     await waitFor(() => expect(router.state.location.pathname).toBe("/change-password"));
-    expect(await screen.findByRole("heading", { name: "Đặt mật khẩu của bạn" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Đặt mật khẩu của bạn" })).toBeInTheDocument());
   });
 
   it("403 pending_approval shows the Pending screen", async () => {
@@ -40,7 +40,7 @@ describe("Login routing", () => {
     const { router } = renderRoute("/login");
     login();
     await waitFor(() => expect(router.state.location.pathname).toBe("/pending"));
-    expect(await screen.findByRole("heading", { name: "Đã gửi yêu cầu" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Đã gửi yêu cầu" })).toBeInTheDocument());
   });
 });
 
