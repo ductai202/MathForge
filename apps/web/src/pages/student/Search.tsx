@@ -100,7 +100,7 @@ export default function Search() {
             <ul className="list-none m-0 p-0 flex flex-col gap-2">
               {hits.map((h) => (
                 <li key={`${h.type}:${h.itemId ?? h.nodeId}`}>
-                  <Link to={`/library/${h.nodeId}`} className="bg-white rounded-xl p-3 flex flex-col gap-1.5 text-ink no-underline shadow-[0_1px_2px_rgba(7,59,82,0.08)] min-w-0">
+                  <Link to={h.itemId ? `/library/${h.nodeId}?item=${h.itemId}` : `/library/${h.nodeId}`} className="bg-white rounded-xl p-3 flex flex-col gap-1.5 text-ink no-underline shadow-[0_1px_2px_rgba(7,59,82,0.08)] min-w-0">
                     <nav aria-label="Đường dẫn" className="text-xs text-muted break-words">
                       {h.path.join(" › ")}
                     </nav>

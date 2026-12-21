@@ -120,3 +120,17 @@ it("unlocked track without opened nodes says so", async () => {
   renderRoute("/library");
   expect(await screen.findByText("Thầy chưa mở mục nào trong khối này.")).toBeInTheDocument();
 });
+
+it("phone node page: Quay lại goes to /library when there is no history", async () => {
+  mockApi({ "GET /auth/me": { json: { user: student } }, "GET /me/library": { json: tree }, "GET /me/library/nodes/n3": { json: nodeN3 } });
+  const { router } = renderRoute("/library/n3");
+  fireEvent.click(await screen.findByRole("button", { name: "Quay lại" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/library"));
+});
+
+it("highlights the item named in ?item=", async () => {
+  stubViewport(1280);
+  mockApi({ "GET /auth/me": { json: { user: student } }, "GET /me/library": { json: tree }, "GET /me/library/nodes/n3": { json: nodeN3 } });
+  renderRoute("/library/n3?item=i-p1");
+  expect(await screen.findByRole("button", { name: /Luyện nhanh: phương, hướng, độ dài/ })).toHaveAttribute("aria-current", "true");
+});

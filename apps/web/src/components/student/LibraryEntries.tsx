@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import { entryFilter, type LibraryDocument, type LibraryExam, type LibraryFilter, type StudentLibraryNode } from "@ttc/core";
 import { formatDayMonthTime, formatScore, safeHttpUrl } from "../../lib/format";
 import { studentError } from "../../lib/student-errors";
@@ -8,7 +8,9 @@ import { useStartLibraryExam } from "../../lib/library";
 const BADGE = "text-[11px] font-bold rounded-md px-2 py-[3px] text-navy-2 bg-tab whitespace-nowrap";
 const ROW = "bg-white rounded-xl p-3 flex gap-3 items-center text-ink no-underline min-h-11 box-border w-full min-w-0 text-left border-none shadow-[0_1px_2px_rgba(7,59,82,0.08)]";
 
-function DocRow({ d }: { d: LibraryDocument }) {
+const HL = " ring-2 ring-blue";
+
+function DocRow({ d, hl }: { d: LibraryDocument; hl: boolean }) {
   const pdf = d.kind === "pdf";
   const href = pdf ? d.fileUrl : safeHttpUrl(d.videoUrl);
   const sub = pdf
@@ -24,16 +26,17 @@ function DocRow({ d }: { d: LibraryDocument }) {
       <span className="text-[13px] font-semibold text-blue whitespace-nowrap">Đọc ›</span>
     </>
   );
+  const cls = ROW + (hl ? HL : "");
   return href ? (
-    <a href={href} target="_blank" rel="noopener" className={ROW}>
+    <a id={`item-${d.itemId}`} href={href} target="_blank" rel="noopener" className={cls} aria-current={hl || undefined}>
       {body}
     </a>
   ) : (
-    <div className={ROW}>{body}</div>
+    <div id={`item-${d.itemId}`} className={cls} aria-current={hl || undefined}>{body}</div>
   );
 }
 
-function ExamRow({ e, onStart, busy }: { e: LibraryExam; onStart: (e: LibraryExam) => void; busy: boolean }) {
+function ExamRow({ e, onStart, busy, hl }: { e: LibraryExam; onStart: (e: LibraryExam) => void; busy: boolean; hl: boolean }) {
   const meta = `${e.questionCount} câu · ${e.durationMinutes ? `${e.durationMinutes} phút` : "không giới hạn giờ"}`;
   const action = e.current
     ? `${e.current.answered}/${e.questionCount} câu · ${e.purpose === "practice" ? "Ôn tiếp" : "Làm tiếp"} ›`
@@ -41,7 +44,7 @@ function ExamRow({ e, onStart, busy }: { e: LibraryExam; onStart: (e: LibraryExa
       ? `Làm lại › · tốt nhất ${formatScore(e.best.score)}/${formatScore(e.best.maxScore)}`
       : "Bắt đầu ›";
   return (
-    <button type="button" disabled={busy} onClick={() => onStart(e)} className={`${ROW} cursor-pointer`}>
+    <button id={`item-${e.itemId}`} type="button" disabled={busy} onClick={() => onStart(e)} aria-current={hl || undefined} className={`${ROW} cursor-pointer${hl ? HL : ""}`}>
       <span className="flex-1 min-w-0 flex flex-col gap-[3px]">
         <span className="text-sm font-semibold break-words">{e.title}</span>
         <span className="text-xs text-muted">{meta}</span>
@@ -65,6 +68,11 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 /** Mục con, thẻ kiểm tra lấy điểm, tài liệu, ôn theo bài, tự kiểm tra của một mục (HsThuVien / HsThuVienMayTinh). */
 export function LibraryEntries({ node, filter }: { node: StudentLibraryNode; filter: LibraryFilter }) {
   const start = useStartLibraryExam();
+  // Kết quả tìm kiếm trỏ tới `?item=`: tô sáng và cuộn tới đúng dòng.
+  const highlight = useSearchParams()[0].get("item");
+  useEffect(() => {
+    if (highlight) document.getElementById(`item-${highlight}`)?.scrollIntoView?.({ block: "center" });
+  }, [highlight, node.node.id]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const keep = (f: Exclude<LibraryFilter, "all">) => filter === "all" || filter === f;
@@ -121,21 +129,21 @@ export function LibraryEntries({ node, filter }: { node: StudentLibraryNode; fil
       {docs.length > 0 && (
         <Section title="Tài liệu">
           {docs.map((d) => (
-            <DocRow key={d.itemId} d={d} />
+            <DocRow key={d.itemId} d={d} hl={d.itemId === highlight} />
           ))}
         </Section>
       )}
       {practice.length > 0 && (
         <Section title="Ôn theo bài" hint="Làm không giới hạn, xem lời giải ngay">
           {practice.map((e) => (
-            <ExamRow key={e.itemId} e={e} onStart={onStart} busy={busy} />
+            <ExamRow key={e.itemId} e={e} onStart={onStart} busy={busy} hl={e.itemId === highlight} />
           ))}
         </Section>
       )}
       {selftest.length > 0 && (
         <Section title="Tự kiểm tra và thi thử" hint="Máy chấm ngay, không tính vào bảng điểm lớp">
           {selftest.map((e) => (
-            <ExamRow key={e.itemId} e={e} onStart={onStart} busy={busy} />
+            <ExamRow key={e.itemId} e={e} onStart={onStart} busy={busy} hl={e.itemId === highlight} />
           ))}
         </Section>
       )}

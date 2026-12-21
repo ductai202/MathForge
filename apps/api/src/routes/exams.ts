@@ -246,7 +246,12 @@ examRoutes.post("/:id/publish", manage, async (c) => {
 });
 
 async function isAssigned(db: Db, examId: string): Promise<boolean> {
-  const [r] = await db.select({ id: assignments.id }).from(assignments).where(eq(assignments.examId, examId)).limit(1);
+  // Assignment ẩn của thư viện không tính: việc chặn xoá do `exam_in_library` lo.
+  const [r] = await db
+    .select({ id: assignments.id })
+    .from(assignments)
+    .where(and(eq(assignments.examId, examId), sql`${assignments.audience} <> 'library'`))
+    .limit(1);
   return !!r;
 }
 
@@ -269,7 +274,12 @@ examRoutes.delete("/:id", manage, async (c) => {
   if (e.status !== "draft") return c.json({ error: "not_draft" }, 409);
   // Lối tắt 'graded' không có assignment nên `isAssigned` không thấy; khoá ngoại sẽ chặn xoá.
   const [placed] = await db.select({ id: catalogItems.id }).from(catalogItems).where(eq(catalogItems.examId, e.id)).limit(1);
-  if (placed) return c.json({ error: "exam_in_library" }, 409);
+  const [leftover] = await db
+    .select({ id: assignments.id })
+    .from(assignments)
+    .where(and(eq(assignments.examId, e.id), eq(assignments.audience, "library")))
+    .limit(1);
+  if (placed || leftover) return c.json({ error: "exam_in_library" }, 409);
   const gone = await db
     .delete(exams)
     .where(and(eq(exams.id, e.id), eq(exams.status, "draft")))

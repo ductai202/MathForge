@@ -190,6 +190,12 @@ assignmentRoutes.patch("/:id", async (c) => {
   }
   if (dueAt && dueAt <= opensAt) return c.json(bad, 400);
   if (reveal === "after_due" && !dueAt) return c.json(bad, 400);
+  // Mở lại / kéo dài hạn của bài kiểm tra: cùng luật lộ đáp án như lúc tạo.
+  const extends_ = a.mode === "test" && (dueAt === null ? a.dueAt !== null : a.dueAt !== null && dueAt > a.dueAt);
+  if (extends_ && body.force !== true) {
+    const exposed = await findExposure(db, a.examId, c.get("now")(), "test");
+    if (exposed) return c.json({ error: "exam_answers_exposed", reason: exposed }, 409);
+  }
   const [row] = await db.update(assignments).set({ opensAt, dueAt, reveal }).where(eq(assignments.id, a.id)).returning();
   await refreshWake(c);
   return c.json((await summarize(db, [row!]))[0]);

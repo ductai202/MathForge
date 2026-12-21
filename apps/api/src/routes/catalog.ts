@@ -265,7 +265,11 @@ catalogRoutes.post("/items", async (c) => {
   let exam: typeof exams.$inferSelect | null = null;
   let title: string;
   if (body.examId !== undefined) {
-    [exam = null] = await db.select().from(exams).where(eq(exams.id, ref)).limit(1);
+    [exam = null] = await db
+      .select()
+      .from(exams)
+      .where(and(eq(exams.id, ref), eq(exams.createdBy, teacherId)))
+      .limit(1);
     if (!exam) return notFound(c);
     if (exam.status !== "published") return c.json({ error: "exam_not_published" }, 409);
     if (purpose !== "graded" && body.force !== true) {

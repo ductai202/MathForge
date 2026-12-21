@@ -25,7 +25,8 @@ it("searches, lists hits with paths and badges, and links to the node", async ()
   expect(await screen.findByText("3 kết quả · chỉ tìm trong phần lớp của em được xem")).toBeInTheDocument();
   expect(api.to("GET", "/me/library/search")[0]!.search).toBe("?q=vecto&filter=all");
   const link = screen.getByRole("link", { name: /Tóm tắt công thức vectơ/ });
-  expect(link).toHaveAttribute("href", "/library/n5");
+  expect(link).toHaveAttribute("href", "/library/n5?item=i1");
+  expect(screen.getByRole("link", { name: /Chương 4\. Vectơ/ })).toHaveAttribute("href", "/library/n2");
   expect(link).toHaveTextContent("Toán 10 › Sách và tài liệu");
   expect(link).toHaveTextContent("TÓM TẮT");
 });

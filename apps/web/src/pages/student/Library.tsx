@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { LIBRARY_FILTERS, type LibraryFilter, type StudentLibraryNode, type StudentLibraryTree, type Track } from "@ttc/core";
 import { LibraryEntries } from "../../components/student/LibraryEntries";
 import { LibraryNotFound } from "../../components/student/LibraryNotFound";
@@ -126,6 +126,7 @@ function PhoneHeader({ tree, track, onPick }: { tree: StudentLibraryTree; track:
 function Phone({ tree, nodeId, track, onPick }: { tree: StudentLibraryTree; nodeId?: string; track: Track | null; onPick: (t: Track) => void }) {
   const [openIds, setOpenIds] = useState<Set<string>>(new Set());
   const navigate = useNavigate();
+  const location = useLocation();
   const single = useNode(nodeId);
   const tops = track ? topNodes(tree, track) : [];
   if (nodeId) {
@@ -133,7 +134,7 @@ function Phone({ tree, nodeId, track, onPick }: { tree: StudentLibraryTree; node
     return (
       <div className="flex-1 flex flex-col bg-bg min-h-0">
         <header className="bg-white px-2 py-2 flex items-center gap-1 border-b border-line">
-          <button type="button" aria-label="Quay lại" onClick={() => navigate(-1)} className="w-11 h-11 bg-transparent border-none text-navy flex items-center justify-center">
+          <button type="button" aria-label="Quay lại" onClick={() => (location.key === "default" ? navigate("/library", { replace: true }) : navigate(-1))} className="w-11 h-11 bg-transparent border-none text-navy flex items-center justify-center">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <path d="M15 5l-7 7 7 7" />
             </svg>
