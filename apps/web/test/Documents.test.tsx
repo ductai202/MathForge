@@ -4,7 +4,7 @@ import type { ClassSummary, TeacherDocument, TeacherDocumentList } from "@ttc/co
 import { mockApi, renderRoute, teacher, type Handler } from "./helpers";
 
 const doc = (o: Partial<TeacherDocument> = {}): TeacherDocument => ({
-  id: "d1", title: "Tổng hợp công thức mũ – logarit", category: "Công thức", kind: "pdf", bytes: 1_258_291, pageCount: 8,
+  id: "d1", title: "Tổng hợp công thức mũ – logarit", category: "Sách tóm tắt", kind: "pdf", bytes: 1_258_291, pageCount: 8,
   videoUrl: null, videoMinutes: null, visibility: "class", classId: "c1", className: "HSA K25", downloads: 31,
   createdAt: "2026-12-14T03:00:00Z", updatedAt: "2026-12-14T03:00:00Z", ...o,
 });
@@ -13,7 +13,7 @@ const cls = { id: "c1", name: "HSA K25", code: "HSA-K25", selfRegister: true, ar
 
 const items = [
   doc(),
-  doc({ id: "d2", title: "Bài giảng: Thể tích khối chóp", kind: "video", bytes: null, pageCount: null, videoUrl: "https://youtu.be/abc", videoMinutes: 32, visibility: "public", classId: null, className: null, downloads: 0, category: "Lý thuyết" }),
+  doc({ id: "d2", title: "Bài giảng: Thể tích khối chóp", kind: "video", bytes: null, pageCount: null, videoUrl: "https://youtu.be/abc", videoMinutes: 32, visibility: "public", classId: null, className: null, downloads: 0, category: "Sách lý thuyết" }),
 ];
 
 function setup(extra: Record<string, Handler> = {}) {
@@ -54,12 +54,12 @@ describe("Teacher Documents", () => {
     pick(f);
     const dialog = await screen.findByRole("dialog", { name: "Đăng tài liệu PDF" });
     expect(within(dialog).getByLabelText("Tên tài liệu")).toHaveValue("Chuyên đề hàm số");
-    fireEvent.change(within(dialog).getByLabelText("Nhóm"), { target: { value: "Công thức" } });
+    fireEvent.change(within(dialog).getByLabelText("Nhóm"), { target: { value: "Sách tóm tắt" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Lưu" }));
     await waitFor(() => expect(api.to("POST", "/documents/pdf")).toHaveLength(1));
     const req = api.to("POST", "/documents/pdf")[0]!;
     expect(req.search).toBe(
-      `?title=${encodeURIComponent("Chuyên đề hàm số")}&category=C%C3%B4ng%20th%E1%BB%A9c&visibility=class&classId=c1&pageCount=2`,
+      `?title=${encodeURIComponent("Chuyên đề hàm số")}&category=${encodeURIComponent("Sách tóm tắt")}&visibility=class&classId=c1&pageCount=2`,
     );
     expect(req.body).toBe(f);
     expect(req.headers.get("Content-Type")).toBe("application/pdf");
@@ -113,7 +113,7 @@ describe("Teacher Documents", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Lưu" }));
     await waitFor(() => expect(api.to("POST", "/documents/video")).toHaveLength(1));
     expect(api.to("POST", "/documents/video")[0]!.body).toEqual({
-      title: "Bài giảng mới", category: "Lý thuyết", visibility: "class", classId: "c1", videoUrl: "https://youtu.be/xyz", videoMinutes: 32,
+      title: "Bài giảng mới", category: "Sách lý thuyết", visibility: "class", classId: "c1", videoUrl: "https://youtu.be/xyz", videoMinutes: 32,
     });
   });
 

@@ -1,5 +1,6 @@
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import type { AuthUser } from "../auth/session";
+import { canReadDocumentViaLibrary } from "../catalog/access";
 import type { Db } from "../db/client";
 import { classMembers, classes, documents } from "../db/schema";
 
@@ -21,7 +22,7 @@ export function studentDocumentsWhere(studentId: string): SQL {
 
 /**
  * `public` luôn đúng; còn lại cần đăng nhập: giáo viên chủ tài liệu, hoặc học sinh thoả
- * `studentDocumentsWhere`. Giáo viên khác luôn sai (route trả 404, không trả 403).
+ * `studentDocumentsWhere` hoặc thấy tài liệu trong thư viện. Giáo viên khác luôn sai (route trả 404, không trả 403).
  */
 export async function canReadDocument(
   db: Db,
@@ -37,5 +38,5 @@ export async function canReadDocument(
     .from(documents)
     .where(and(eq(documents.id, doc.id), studentDocumentsWhere(user.id)))
     .limit(1);
-  return rows.length > 0;
+  return rows.length > 0 || canReadDocumentViaLibrary(db, user.id, doc.id);
 }

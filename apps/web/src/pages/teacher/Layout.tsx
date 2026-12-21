@@ -18,6 +18,7 @@ function activeKey(pathname: string): SidebarKey {
   if (pathname.startsWith("/teacher/huong-dan")) return "huongdan";
   if (pathname.startsWith("/teacher/bank")) return "nganhang";
   if (pathname.startsWith("/teacher/docs")) return "tailieu";
+  if (pathname.startsWith("/teacher/library")) return "thuvien";
   if (pathname.startsWith("/teacher/api-keys")) return "api";
   if (pathname.startsWith("/teacher/guest-links")) return "link";
   if (pathname.startsWith("/teacher/guests")) return "khach";

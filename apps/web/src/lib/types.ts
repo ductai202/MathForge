@@ -29,6 +29,7 @@ export type ExamDetail = {
     description?: string | null;
     createdAt?: string;
     publishedAt?: string | null;
+    catalogPath?: string[] | null;
   };
   groups: { id: string; content: Block[] }[];
   questions: QuestionInput[];

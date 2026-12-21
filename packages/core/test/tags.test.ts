@@ -90,6 +90,6 @@ describe("limits", () => {
     // mức chặn (95%) phải nằm dưới 10 GB (10^10 byte) miễn phí của R2
     expect(STORAGE_QUOTA_BYTES * 0.95).toBeLessThan(10_000_000_000);
     expect(ROSTER_MAX_ROWS).toBe(300);
-    expect(DOC_CATEGORIES).toEqual(["Lý thuyết", "Đề + đáp án", "Công thức", "Khác"]);
+    expect(DOC_CATEGORIES).toEqual(["Sách lý thuyết", "Sách tóm tắt", "Chuyên đề ôn", "Đề thi"]);
   });
 });

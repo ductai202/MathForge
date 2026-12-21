@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from "react-router";
 import { DesktopHeader } from "../../components/student/DesktopHeader";
+import { LibraryAside } from "../../components/student/LibraryAside";
 import { DesktopShell } from "../../components/student/DesktopShell";
 import { TabBar } from "../../components/student/TabBar";
 import { ApiError, errorMessage } from "../../lib/api";
@@ -11,7 +12,9 @@ function Centered({ children }: { children: React.ReactNode }) {
 }
 
 /** Màn toàn màn hình (chi tiết đề, làm bài, ôn tập): design không có thanh tab. */
-const FULL_SCREEN = /^\/(assignments|attempts|practice)\//;
+const FULL_SCREEN = /^\/(assignments|attempts|practice)\/|^\/search\/?$/;
+/** Thư viện ở bố cục máy tính có thanh danh mục bên trái. */
+const LIBRARY = /^\/library(\/|$)/;
 /** Test/practice screens have their own header, so no app header from `lg` (the result page is not one). */
 const SESSION = /^\/(attempts|practice)\/[^/]+\/?$/;
 
@@ -38,6 +41,7 @@ export default function StudentLayout() {
     <DesktopShell
       mode={!desktop ? "phone" : SESSION.test(pathname) ? "session" : "desktop"}
       header={desktop && !SESSION.test(pathname) ? <DesktopHeader userName={user.displayName} /> : null}
+      aside={desktop && LIBRARY.test(pathname) ? <LibraryAside /> : null}
       footer={!desktop && !FULL_SCREEN.test(pathname) ? <TabBar /> : null}
     >
       <Outlet />

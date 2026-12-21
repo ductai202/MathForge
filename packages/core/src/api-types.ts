@@ -1,3 +1,4 @@
+import type { CatalogPurpose, ClassGrade, LibraryFilter, Track } from "./catalog";
 import type { Block } from "./content";
 import type { QuestionInput } from "./format";
 import type { AnswerResponse } from "./grading";
@@ -31,7 +32,7 @@ export type StudentAssignmentDetail = StudentAssignment & { description: string 
 export type HistoryItem = { attemptId: string; examTitle: string; mode: AssignmentMode; score: number; maxScore: number; submittedAt: string;
   durationMinutes: number; scale: number | null };
 export type ClassSummary = { id: string; name: string; code: string; selfRegister: boolean; archivedAt: string | null;
-  studentCount: number; pendingCount: number; openAssignments: number; avg10: number | null };
+  studentCount: number; pendingCount: number; openAssignments: number; avg10: number | null; grade: ClassGrade | null };
 export type ClassMember = { userId: string; name: string; username: string; phone: string | null; school: string | null;
   grade: string | null; status: "pending" | "active" | "rejected"; lastLoginAt: string | null; requestedAt: string;
   submittedCount: number; avg10: number | null; resetRequested: boolean };
@@ -114,3 +115,26 @@ export type RosterRow = { name: string; phone?: string; school?: string; grade?:
 export type RosterCheck = { index: number; status: "ok" | "error" | "already_member"; phone: string | null;
   error?: "missing_name" | "name_too_long" | "invalid_phone" | "duplicate_in_file" | "phone_exists";
   dupOf?: number; username?: string };
+export type CatalogNode = { id: string; parentId: string | null; track: Track; title: string; sortOrder: number;
+  itemCount: number; openClassIds: string[] };
+export type CatalogItem = { id: string; nodeId: string; kind: "exam" | "document"; examId: string | null; documentId: string | null;
+  title: string; purpose: CatalogPurpose | null; category: string | null; badge: string; sortOrder: number };
+export type CatalogNodeClass = { classId: string; name: string; grade: ClassGrade; opened: boolean };
+/** `path` gồm nhãn khối ở đầu. */
+export type ClassCatalogEntry = { nodeId: string; track: Track; path: string[]; depth: number; opened: boolean };
+/** `opened=false` là mục cha chỉ để dựng cây (không bấm vào được). */
+export type StudentCatalogNode = { id: string; parentId: string | null; track: Track; title: string; sortOrder: number;
+  opened: boolean; counts: { documents: number; practice: number; selftest: number } };
+export type StudentLibraryTree = { tracks: { track: Track; label: string; unlocked: boolean }[]; nodes: StudentCatalogNode[] };
+export type LibraryDocument = { itemId: string; documentId: string; title: string; category: string; badge: string; kind: DocKind;
+  pageCount: number | null; videoUrl: string | null; videoMinutes: number | null; fileUrl: string | null };
+export type LibraryExam = { itemId: string; examId: string; title: string; purpose: "practice" | "selftest"; badge: string;
+  questionCount: number; durationMinutes: number | null; current: { attemptId: string; answered: number } | null;
+  best: { attemptId: string; score: number; maxScore: number } | null };
+export type StudentLibraryNode = { node: { id: string; track: Track; title: string; path: string[] }; children: StudentCatalogNode[];
+  graded: StudentAssignment[]; documents: LibraryDocument[]; practice: LibraryExam[]; selftest: LibraryExam[] };
+export type LibraryItemView = { nodeId: string; path: string[] } &
+  ({ kind: "document"; document: LibraryDocument } | { kind: "exam"; exam: LibraryExam });
+export type LibrarySearchHit = { type: "node" | "item"; nodeId: string; itemId: string | null; title: string; path: string[];
+  badge: string; filter: Exclude<LibraryFilter, "all"> };
+export type LibrarySearchResult = { q: string; hits: LibrarySearchHit[] };

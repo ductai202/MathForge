@@ -2,20 +2,21 @@ import { useRef } from "react";
 import { ApiError } from "../../lib/api";
 import { useDialogFocus } from "../../lib/useDialogFocus";
 
-export type ExposedReason = "guest_link" | "practice" | "test";
+export type ExposedReason = "guest_link" | "practice" | "test" | "library";
 
 const TEXT: Record<ExposedReason, string> = {
   guest_link:
     "Đề này đang có link khách hiển thị đáp án/câu hỏi cho bất kỳ ai. Học sinh có thể xem đáp án trước khi bài kiểm tra kết thúc.",
   practice: "Đề này đang giao dạng luyện tập, học sinh xem được đáp án ngay.",
   test: "Đề này đang có bài kiểm tra hoặc link khách đang mở, nên người khác có thể xem đáp án sớm.",
+  library: "Đề này đang nằm trong thư viện (ôn tập hoặc thi thử), học sinh làm và xem được đáp án bất cứ lúc nào.",
 };
 
 /** Lý do khi API trả 409 `exam_answers_exposed`; lỗi khác thì null. */
 export function exposedReason(e: unknown): ExposedReason | null {
   if (!(e instanceof ApiError) || e.status !== 409 || e.code !== "exam_answers_exposed") return null;
   const r = (e.body as { reason?: unknown } | null)?.reason;
-  return r === "guest_link" || r === "practice" || r === "test" ? r : "test";
+  return r === "guest_link" || r === "practice" || r === "test" || r === "library" ? r : "test";
 }
 
 /** Hộp thoại xác nhận khi đề có thể bị lộ đáp án; "Huỷ" nhận focus mặc định. */

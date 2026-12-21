@@ -72,7 +72,7 @@ function record(res: Response) {
   }
 }
 
-const baseQuery = { title: "Tài liệu", category: "Lý thuyết", visibility: "public" };
+const baseQuery = { title: "Tài liệu", category: "Sách lý thuyết", visibility: "public" };
 
 function uploadPdf(
   cookie: string | undefined,
@@ -351,7 +351,7 @@ describe("POST /documents/pdf", () => {
     const d = await j(res);
     expect(d).toMatchObject({
       title: "Tài liệu",
-      category: "Lý thuyết",
+      category: "Sách lý thuyết",
       kind: "pdf",
       bytes: pdf.length,
       pageCount: 12,
@@ -706,7 +706,7 @@ describe("teacher management", () => {
     expect(sameBytes(new Uint8Array(await (await getFile(d.id)).arrayBuffer()), orig)).toBe(true);
     const v = await call("POST", "/documents/video", {
       cookie: tA.cookie,
-      body: { title: "Video", category: "Khác", visibility: "public", videoUrl: "https://youtu.be/abc" },
+      body: { title: "Video", category: "Chuyên đề ôn", visibility: "public", videoUrl: "https://youtu.be/abc" },
     });
     const vid = (await j(v)).id;
     const r = await uploadPdf(tA.cookie, minimalPdf(), {}, { method: "PUT", path: `/documents/${vid}/file` });
@@ -739,7 +739,7 @@ describe("teacher management", () => {
     expect(row!.title.startsWith("Chương")).toBe(true);
     const v = await call("POST", "/documents/video", {
       cookie: tA.cookie,
-      body: { title: "V\u0001ideo", category: "Khác", visibility: "public", videoUrl: " https://YOUTU.BE/abc?t=1 " },
+      body: { title: "V\u0001ideo", category: "Chuyên đề ôn", visibility: "public", videoUrl: " https://YOUTU.BE/abc?t=1 " },
     });
     expect(v.status).toBe(201);
     const vb = await j(v);
@@ -764,20 +764,20 @@ describe("teacher management", () => {
   it("video: non-YouTube 400 invalid_body; youtu.be 201 and its /file is 404", async () => {
     const bad = await call("POST", "/documents/video", {
       cookie: tA.cookie,
-      body: { title: "V", category: "Khác", visibility: "public", videoUrl: "https://evil.com/watch?v=1" },
+      body: { title: "V", category: "Chuyên đề ôn", visibility: "public", videoUrl: "https://evil.com/watch?v=1" },
     });
     expect(bad.status).toBe(400);
     expect(await j(bad)).toEqual({ error: "invalid_body" });
     for (const extra of [{ videoMinutes: 0 }, { videoMinutes: 601 }, { videoMinutes: 2.5 }, { classId: classA1 }]) {
       const r = await call("POST", "/documents/video", {
         cookie: tA.cookie,
-        body: { title: "V", category: "Khác", visibility: "public", videoUrl: "https://youtu.be/abc", ...extra },
+        body: { title: "V", category: "Chuyên đề ôn", visibility: "public", videoUrl: "https://youtu.be/abc", ...extra },
       });
       expect(r.status, JSON.stringify(extra)).toBe(400);
     }
     const ok = await call("POST", "/documents/video", {
       cookie: tA.cookie,
-      body: { title: "Bài giảng", category: "Lý thuyết", visibility: "class", classId: classA2, videoUrl: "https://youtu.be/abc", videoMinutes: 25 },
+      body: { title: "Bài giảng", category: "Sách lý thuyết", visibility: "class", classId: classA2, videoUrl: "https://youtu.be/abc", videoMinutes: 25 },
     });
     expect(ok.status).toBe(201);
     const v = await j(ok);
@@ -787,7 +787,7 @@ describe("teacher management", () => {
     expect(mine.find((d: any) => d.id === v.id)).toMatchObject({ fileUrl: null, videoUrl: "https://youtu.be/abc" });
     const b = await call("POST", "/documents/video", {
       cookie: tA.cookie,
-      body: { title: "V", category: "Khác", visibility: "class", classId: classB1, videoUrl: "https://youtu.be/abc" },
+      body: { title: "V", category: "Chuyên đề ôn", visibility: "class", classId: classB1, videoUrl: "https://youtu.be/abc" },
     });
     expect(b.status).toBe(400);
     expect((await call("POST", "/documents/video", { cookie: viewers.active, body: {} })).status).toBe(403);
@@ -822,11 +822,11 @@ describe("teacher management", () => {
     h.clock.now = new Date(h.clock.now.getTime() + 60_000);
     const r = await call("PATCH", `/documents/${d.id}`, {
       cookie: tA.cookie,
-      body: { title: "Đổi tên", category: "Công thức", visibility: "class", classId: classA1 },
+      body: { title: "Đổi tên", category: "Sách tóm tắt", visibility: "class", classId: classA1 },
     });
     expect(r.status).toBe(200);
     const u = await j(r);
-    expect(u).toMatchObject({ title: "Đổi tên", category: "Công thức", visibility: "class", classId: classA1, className: "Luyện thi A1" });
+    expect(u).toMatchObject({ title: "Đổi tên", category: "Sách tóm tắt", visibility: "class", classId: classA1, className: "Luyện thi A1" });
     expect(Date.parse(u.updatedAt)).toBe(h.clock.now.getTime());
     expect((await getFile(d.id)).status).toBe(404);
     // về "students": classId tự bỏ
@@ -854,7 +854,7 @@ describe("teacher management", () => {
     const v = await j(
       await call("POST", "/documents/video", {
         cookie: tA.cookie,
-        body: { title: "V2", category: "Khác", visibility: "public", videoUrl: "https://youtu.be/v2" },
+        body: { title: "V2", category: "Chuyên đề ôn", visibility: "public", videoUrl: "https://youtu.be/v2" },
       }),
     );
     expect(

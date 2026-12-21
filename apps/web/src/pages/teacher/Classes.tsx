@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
-import type { ClassSummary } from "@ttc/core";
+import { CLASS_GRADES, GRADE_LABELS, type ClassGrade, type ClassSummary } from "@ttc/core";
 import { ErrorBox } from "../../components/teacher/ErrorBox";
 import { api } from "../../lib/api";
 import { formatAvg10, teacherError } from "../../lib/teacher-errors";
@@ -37,6 +37,7 @@ function ClassCard({ c }: { c: ClassSummary }) {
       <span className="text-[13px] text-muted">
         Mã lớp: <b className={`tracking-[0.05em] ${archived ? "" : "text-ink"}`}>{c.code}</b>
         {archived && " · đã khoá đăng ký"}
+        {c.grade && ` · ${GRADE_LABELS[c.grade]}`}
       </span>
       <div className="grid grid-cols-3 gap-2 border-t border-line-soft pt-3 text-ink">
         <Stat value={String(c.studentCount)} label="học sinh" />
@@ -53,14 +54,16 @@ export default function Classes() {
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [selfRegister, setSelfRegister] = useState(true);
+  const [grade, setGrade] = useState<ClassGrade | "">("");
   const list = useQuery({ queryKey: CLASSES_KEY, queryFn: () => api<ClassSummary[]>("/classes") });
 
   const create = useMutation({
-    mutationFn: (b: { name: string; code: string; selfRegister: boolean }) => api<ClassSummary>("/classes", { method: "POST", json: b }),
+    mutationFn: (b: { name: string; code: string; selfRegister: boolean; grade: ClassGrade | null }) => api<ClassSummary>("/classes", { method: "POST", json: b }),
     onSuccess: () => {
       setName("");
       setCode("");
       setSelfRegister(true);
+      setGrade("");
       qc.invalidateQueries({ queryKey: CLASSES_KEY });
       qc.invalidateQueries({ queryKey: ["teacher-overview"] });
     },
@@ -101,7 +104,7 @@ export default function Classes() {
           className="flex flex-col gap-3.5"
           onSubmit={(e) => {
             e.preventDefault();
-            if (canCreate) create.mutate({ name: name.trim(), code: code.trim().toUpperCase(), selfRegister });
+            if (canCreate) create.mutate({ name: name.trim(), code: code.trim().toUpperCase(), selfRegister, grade: grade || null });
           }}
         >
           <div className="flex gap-3 flex-wrap">
@@ -122,6 +125,15 @@ export default function Classes() {
               />
             </label>
           </div>
+          <label className="flex flex-col gap-1.5 text-[13px] font-semibold min-w-0">
+            Khối
+            <select value={grade} onChange={(e) => setGrade(e.target.value as ClassGrade | "")} className="h-[42px] border border-border rounded-lg px-2 text-sm font-normal max-w-full min-w-0">
+              <option value="">Chưa chọn</option>
+              {CLASS_GRADES.map((g) => (
+                <option key={g} value={g}>{GRADE_LABELS[g]}</option>
+              ))}
+            </select>
+          </label>
           <label className="flex gap-2.5 items-center text-sm">
             <input type="checkbox" checked={selfRegister} onChange={(e) => setSelfRegister(e.target.checked)} className="w-[18px] h-[18px]" />
             Cho học sinh tự đăng ký bằng mã lớp (thầy duyệt)

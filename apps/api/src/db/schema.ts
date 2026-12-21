@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   customType,
+  foreignKey,
   index,
   integer,
   numeric,
@@ -102,6 +103,8 @@ export const exams = pgTable(
       .references(() => users.id),
     createdAt: ts("created_at").notNull().defaultNow(),
     publishedAt: ts("published_at"),
+    /** Đường dẫn gợi ý trong thư viện lúc nhập đề (`exam.catalog`). */
+    catalogPath: text("catalog_path").array(),
   },
   (t) => [
     check("exams_status_check", sql`${t.status} in ('draft','published','archived')`),
@@ -161,8 +164,10 @@ export const classes = pgTable("classes", {
   code: text("code").notNull().unique(),
   selfRegister: boolean("self_register").notNull().default(true),
   archivedAt: ts("archived_at"),
+  /** Khối của lớp; null = chưa chọn, chưa thấy thư viện. */
+  grade: text("grade"),
   createdAt: ts("created_at").notNull().defaultNow(),
-});
+}, (t) => [check("classes_grade_check", sql`${t.grade} is null or ${t.grade} in ('10','11','12','hsa')`)]);
 
 export const classMembers = pgTable(
   "class_members",
@@ -202,14 +207,14 @@ export const assignments = pgTable(
     shuffleQuestions: boolean("shuffle_questions").notNull().default(false),
     shuffleChoices: boolean("shuffle_choices").notNull().default(false),
     reveal: text("reveal").notNull().default("after_submit"),
-    /** 'students': giao cho lớp/học sinh qua assignment_targets. 'guests': assignment ẩn của một link khách, không có target. */
+    /** 'students': giao cho lớp/học sinh qua assignment_targets. 'guests' / 'library': assignment ẩn của một link khách / một mục thư viện, không có target. */
     audience: text("audience").notNull().default("students"),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [
     check("assignments_mode_check", sql`${t.mode} in ('test','practice')`),
     check("assignments_reveal_check", sql`${t.reveal} in ('after_submit','after_due','never')`),
-    check("assignments_audience_check", sql`${t.audience} in ('students','guests')`),
+    check("assignments_audience_check", sql`${t.audience} in ('students','guests','library')`),
   ],
 );
 
@@ -403,4 +408,77 @@ export const documents = pgTable(
     ),
     check("documents_visibility_class_check", sql`(${t.visibility} = 'class') = (${t.classId} is not null)`),
   ],
+);
+
+/** Cây mục thư viện của giáo viên. Mục con luôn cùng khối với mục cha (FK ghép). */
+export const catalogNodes = pgTable(
+  "catalog_nodes",
+  {
+    id: id(),
+    teacherId: uuid("teacher_id")
+      .notNull()
+      .references(() => users.id),
+    parentId: uuid("parent_id"),
+    track: text("track").notNull(),
+    title: text("title").notNull(),
+    searchText: text("search_text").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique("catalog_nodes_sibling_title").on(t.teacherId, t.track, t.parentId, t.searchText).nullsNotDistinct(),
+    unique("catalog_nodes_id_track").on(t.id, t.track),
+    foreignKey({ name: "catalog_nodes_parent_track_fk", columns: [t.parentId, t.track], foreignColumns: [t.id, t.track] })
+      .onDelete("restrict"),
+    index("catalog_nodes_teacher_track_idx").on(t.teacherId, t.track),
+    index("catalog_nodes_parent_idx").on(t.parentId),
+    check("catalog_nodes_track_check", sql`${t.track} in ('toan10','toan11','toan12','thptqg','hsa')`),
+  ],
+);
+
+/** Một đề hoặc một tài liệu đặt trong mục. Đề ôn tập / thi thử có assignment ẩn (audience 'library'). */
+export const catalogItems = pgTable(
+  "catalog_items",
+  {
+    id: id(),
+    nodeId: uuid("node_id")
+      .notNull()
+      .references(() => catalogNodes.id, { onDelete: "restrict" }),
+    examId: uuid("exam_id").references(() => exams.id, { onDelete: "restrict" }),
+    documentId: uuid("document_id").references(() => documents.id, { onDelete: "cascade" }),
+    assignmentId: uuid("assignment_id")
+      .unique()
+      .references(() => assignments.id, { onDelete: "restrict" }),
+    purpose: text("purpose"),
+    searchText: text("search_text").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique("catalog_items_node_exam").on(t.nodeId, t.examId),
+    unique("catalog_items_node_document").on(t.nodeId, t.documentId),
+    index("catalog_items_exam_idx").on(t.examId),
+    index("catalog_items_document_idx").on(t.documentId),
+    check("catalog_items_one_check", sql`(${t.examId} is null) <> (${t.documentId} is null)`),
+    check("catalog_items_purpose_check", sql`${t.purpose} is null or ${t.purpose} in ('practice','selftest','graded')`),
+    check(
+      "catalog_items_kind_check",
+      sql`(${t.documentId} is not null and ${t.purpose} is null and ${t.assignmentId} is null) or (${t.examId} is not null and ${t.purpose} is not null and ((${t.purpose} = 'graded') = (${t.assignmentId} is null)))`,
+    ),
+  ],
+);
+
+/** Mục được mở cho lớp (mở một mục là mở cả cây con). */
+export const classCatalogAccess = pgTable(
+  "class_catalog_access",
+  {
+    classId: uuid("class_id")
+      .notNull()
+      .references(() => classes.id, { onDelete: "cascade" }),
+    nodeId: uuid("node_id")
+      .notNull()
+      .references(() => catalogNodes.id, { onDelete: "cascade" }),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.classId, t.nodeId] }), index("class_catalog_access_node_idx").on(t.nodeId)],
 );

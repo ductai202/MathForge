@@ -7,12 +7,12 @@ describe("StudentLayout", () => {
     mockApi({ "GET /auth/me": { json: { user: student } } });
     renderRoute("/");
     const nav = await screen.findByRole("navigation", { name: "Điều hướng chính" });
-    expect(nav).toHaveTextContent("Trang chủ");
+    expect(nav).toHaveTextContent("Đề được giao");
     expect(within(nav).getByRole("link", { name: "Kết quả" })).toHaveAttribute("href", "/history");
     expect(within(nav).getByRole("link", { name: "Tài khoản" })).toHaveAttribute("href", "/me");
-    expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual(["Trang chủ", "Kết quả", "Tài liệu", "Tài khoản"]);
-    expect(within(nav).getByRole("link", { name: "Tài liệu" })).toHaveAttribute("href", "/docs");
-    expect(within(nav).getByRole("link", { name: "Trang chủ" })).toHaveClass("font-bold");
+    expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual(["Thư viện", "Đề được giao", "Kết quả", "Tài khoản"]);
+    expect(within(nav).getByRole("link", { name: "Thư viện" })).toHaveAttribute("href", "/library");
+    expect(within(nav).getByRole("link", { name: "Đề được giao" })).toHaveClass("font-bold");
   });
 
   it("redirects 401 to /login", async () => {
@@ -50,7 +50,7 @@ describe("StudentLayout on desktop (>= lg)", () => {
     mockApi({ "GET /auth/me": { json: { user: student } }, "GET /me/assignments": { json: [] } });
     const { container } = renderRoute("/");
     const nav = await screen.findByRole("navigation", { name: "Điều hướng chính" });
-    expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual(["Đề được giao", "Kết quả", "Tài liệu", "NA"]);
+    expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual(["Thư viện", "Đề được giao", "Kết quả", "NA"]);
     expect(within(nav).getByRole("link", { name: "Đề được giao" })).toHaveClass("font-bold");
     expect(within(nav).getByRole("link", { name: "Tài khoản" })).toHaveAttribute("href", "/me");
     expect(screen.getAllByRole("navigation", { name: "Điều hướng chính" })).toHaveLength(1);
@@ -80,7 +80,7 @@ describe("StudentLayout on desktop (>= lg)", () => {
     mockApi({ "GET /auth/me": { json: { user: student } }, "GET /me/assignments": { json: [] } });
     const { container } = renderRoute("/");
     const nav = await screen.findByRole("navigation", { name: "Điều hướng chính" });
-    expect(within(nav).getByRole("link", { name: "Trang chủ" })).toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: "Đề được giao" })).toBeInTheDocument();
     expect(container.querySelector('[data-layout="desktop"]')).toBeNull();
   });
 

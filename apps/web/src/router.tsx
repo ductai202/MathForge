@@ -37,9 +37,12 @@ const Settings = page(() => import("./pages/teacher/Settings"));
 const Bank = page(() => import("./pages/teacher/Bank"));
 const Documents = page(() => import("./pages/teacher/Documents"));
 const StudentDocuments = page(() => import("./pages/student/Documents"));
+const Library = page(() => import("./pages/teacher/Library"));
 const GuestLinks = page(() => import("./pages/teacher/GuestLinks"));
 const Guests = page(() => import("./pages/teacher/Guests"));
 const AssignmentDetail = page(() => import("./pages/student/AssignmentDetail"));
+const StudentLibrary = page(() => import("./pages/student/Library"));
+const Search = page(() => import("./pages/student/Search"));
 const History = page(() => import("./pages/student/History"));
 const Account = page(() => import("./pages/student/Account"));
 const TakeTest = page(() => import("./pages/student/TakeTest"));
@@ -69,6 +72,9 @@ const childRoutes: RouteObject[] = [
       { path: "attempts/:id", element: <TakeTest /> },
       { path: "attempts/:id/result", element: <Result /> },
       { path: "practice/:id", element: <Practice /> },
+      { path: "library", element: <StudentLibrary /> },
+      { path: "library/:nodeId", element: <StudentLibrary /> },
+      { path: "search", element: <Search /> },
       { path: "history", element: <History /> },
       { path: "docs", element: <StudentDocuments /> },
       { path: "me", element: <Account /> },
@@ -85,6 +91,7 @@ const childRoutes: RouteObject[] = [
       { path: "huong-dan", element: <Guide /> },
       { path: "bank", element: <Bank /> },
       { path: "docs", element: <Documents /> },
+      { path: "library", element: <Library /> },
       { path: "classes", element: <Classes /> },
       { path: "classes/:id", element: <ClassDetail /> },
       { path: "students/:id", element: <StudentStats /> },

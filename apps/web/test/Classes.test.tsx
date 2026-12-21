@@ -5,14 +5,14 @@ import { mockApi, renderRoute, teacher } from "./helpers";
 
 const cls = (o: Partial<ClassSummary> = {}): ClassSummary => ({
   id: "c1", name: "Luyện thi HSA K25", code: "HSA-K25", selfRegister: true, archivedAt: null,
-  studentCount: 38, pendingCount: 3, openAssignments: 2, avg10: 7.1, ...o,
+  studentCount: 38, pendingCount: 3, openAssignments: 2, avg10: 7.1, grade: null, ...o,
 });
 
 function setup() {
   return mockApi({
     "GET /auth/me": { json: { user: teacher } },
     "GET /classes": {
-      json: [cls(), cls({ id: "c3", name: "HSA K24 (đã kết thúc)", code: "HSA-K24", archivedAt: "2026-06-01T00:00:00Z", pendingCount: 0, studentCount: 41, openAssignments: 0, avg10: 7.5 })],
+      json: [cls(), cls({ id: "c3", name: "HSA K24 (đã kết thúc)", code: "HSA-K24", archivedAt: "2026-06-01T00:00:00Z", pendingCount: 0, studentCount: 41, openAssignments: 0, avg10: 7.5, grade: null })],
     },
   });
 }
@@ -31,6 +31,19 @@ describe("Teacher Classes", () => {
     expect(screen.getByText("1 lớp đang mở · 38 học sinh đang học")).toBeInTheDocument();
   });
 
+  it("sends the chosen grade when creating a class", async () => {
+    const api = setup();
+    api.set("POST /classes", { status: 201, json: cls({ id: "c9" }) });
+    renderRoute("/teacher/classes");
+    await screen.findByText("Luyện thi HSA K25");
+    fireEvent.change(screen.getByLabelText("Tên lớp"), { target: { value: "10A1" } });
+    fireEvent.change(screen.getByLabelText("Mã lớp"), { target: { value: "ten01" } });
+    fireEvent.change(screen.getByLabelText("Khối"), { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Tạo lớp" }));
+    await waitFor(() => expect(api.to("POST", "/classes")).toHaveLength(1));
+    expect(api.to("POST", "/classes")[0]!.body).toMatchObject({ code: "TEN01", grade: "10" });
+  });
+
   it("creates a class with selfRegister true and uppercases the code", async () => {
     const api = setup();
     api.set("POST /classes", { status: 201, json: cls({ id: "c9" }) });
@@ -41,7 +54,7 @@ describe("Teacher Classes", () => {
     expect(screen.getByLabelText("Cho học sinh tự đăng ký bằng mã lớp (thầy duyệt)")).toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "Tạo lớp" }));
     await waitFor(() => expect(api.to("POST", "/classes")).toHaveLength(1));
-    expect(api.to("POST", "/classes")[0]!.body).toEqual({ name: "Luyện thi THPT 2027", code: "THPT-27", selfRegister: true });
+    expect(api.to("POST", "/classes")[0]!.body).toEqual({ name: "Luyện thi THPT 2027", code: "THPT-27", selfRegister: true, grade: null });
   });
 
   it("shows 'Mã lớp đã tồn tại' on 409", async () => {

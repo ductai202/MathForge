@@ -4,7 +4,8 @@ import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
 import type { Db } from "../db/client";
 import { regradeQuestion } from "../attempts/regrade";
-import { assignments, exams, questionGroups, questions } from "../db/schema";
+import { syncExamLibrary } from "../catalog/items";
+import { assignments, catalogItems, exams, questionGroups, questions } from "../db/schema";
 import {
   FLAG_TAG,
   assetIssues,
@@ -55,6 +56,7 @@ examRoutes.post("/import", importer, async (c) => {
     durationMinutes: m.durationMinutes ?? null,
     scale: m.scale ?? null,
     tfScale: m.tfScale ?? null,
+    catalogPath: m.catalog ?? null, // chỉ là gợi ý, không tự xếp
     createdBy: user.id,
     publishedAt: null,
   };
@@ -99,6 +101,7 @@ examRoutes.post("/import", importer, async (c) => {
     throw e;
   }
   if ("conflict" in outcome) return c.json({ error: "code_exists", examId: outcome.conflict }, 409);
+  if (replace) await syncExamLibrary(db, outcome.examId);
   return c.json({ examId: outcome.examId, status: "draft", questionCount: bundle.questions.length }, 201);
 });
 
@@ -155,6 +158,7 @@ function examMeta(e: typeof exams.$inferSelect) {
     source: e.source,
     createdAt: e.createdAt,
     publishedAt: e.publishedAt,
+    catalogPath: e.catalogPath,
   };
   if (e.durationMinutes != null) out.durationMinutes = e.durationMinutes;
   if (e.description != null) out.description = e.description;
@@ -219,6 +223,7 @@ examRoutes.patch("/:id", manage, async (c) => {
   if (issues.length) return c.json({ error: "invalid_body", issues }, 400);
   if (Object.keys(set).length === 0) return c.json({ error: "invalid_body", issues: [{ path: "", message: "không có trường nào để sửa" }] }, 400);
   const [updated] = await db.update(exams).set(set).where(eq(exams.id, e.id)).returning();
+  if (set.title !== undefined || set.durationMinutes !== undefined) await syncExamLibrary(db, e.id);
   return c.json({ exam: examMeta(updated!) });
 });
 
@@ -241,7 +246,12 @@ examRoutes.post("/:id/publish", manage, async (c) => {
 });
 
 async function isAssigned(db: Db, examId: string): Promise<boolean> {
-  const [r] = await db.select({ id: assignments.id }).from(assignments).where(eq(assignments.examId, examId)).limit(1);
+  // Assignment ẩn của thư viện không tính: việc chặn xoá do `exam_in_library` lo.
+  const [r] = await db
+    .select({ id: assignments.id })
+    .from(assignments)
+    .where(and(eq(assignments.examId, examId), sql`${assignments.audience} <> 'library'`))
+    .limit(1);
   return !!r;
 }
 
@@ -262,6 +272,14 @@ examRoutes.delete("/:id", manage, async (c) => {
   if (!e) return c.json({ error: "not_found" }, 404);
   if (await isAssigned(db, e.id)) return c.json({ error: "exam_assigned" }, 409);
   if (e.status !== "draft") return c.json({ error: "not_draft" }, 409);
+  // Lối tắt 'graded' không có assignment nên `isAssigned` không thấy; khoá ngoại sẽ chặn xoá.
+  const [placed] = await db.select({ id: catalogItems.id }).from(catalogItems).where(eq(catalogItems.examId, e.id)).limit(1);
+  const [leftover] = await db
+    .select({ id: assignments.id })
+    .from(assignments)
+    .where(and(eq(assignments.examId, e.id), eq(assignments.audience, "library")))
+    .limit(1);
+  if (placed || leftover) return c.json({ error: "exam_in_library" }, 409);
   const gone = await db
     .delete(exams)
     .where(and(eq(exams.id, e.id), eq(exams.status, "draft")))

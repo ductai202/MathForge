@@ -1,3 +1,4 @@
+import { PlaceInCatalog } from "../../components/teacher/PlaceInCatalog";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -445,7 +446,13 @@ export default function ExamPreview() {
           })}
         </div>
 
-        <aside className="flex-[1_1_260px] max-w-[300px] flex flex-col gap-3.5">
+        <aside className="flex-[1_1_260px] max-w-[300px] min-w-0 flex flex-col gap-3.5">
+          <PlaceInCatalog
+            target={{ examId: id }}
+            suggestedPath={exam.catalogPath}
+            published={status === "published"}
+            onPublish={async (force) => void (await publish.mutateAsync(force))}
+          />
           <section className="bg-white rounded-xl p-4 flex flex-col gap-2.5">
             <h2 className="m-0 text-sm text-navy">Câu hỏi</h2>
             <div className="grid grid-cols-[repeat(10,minmax(0,1fr))] gap-1 text-[11px] font-semibold text-center">

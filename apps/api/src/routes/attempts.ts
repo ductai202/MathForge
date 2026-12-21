@@ -3,6 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
 import { finalizeAssignmentExpired, finalizeAttempt, finalizeExpired, isExpired } from "../attempts/finalize";
+import { visibleItemsWhere } from "../catalog/access";
 import { saveAnswers, submitAttempt, validResponse } from "../attempts/ops";
 import { buildResult } from "../attempts/result";
 import { buildAttemptView, loadExamQuestions, toReveal } from "../attempts/view";
@@ -25,7 +26,16 @@ async function ownAttempt(db: Db, id: string, studentId: string) {
     .from(attempts)
     .where(and(eq(attempts.id, id), eq(attempts.studentId, studentId)))
     .limit(1);
-  return a;
+  if (!a || a.status !== "in_progress") return a;
+  // Lượt đang làm trong thư viện chỉ tiếp tục được khi em còn thấy mục chứa đề (bài đã nộp thì vẫn xem lại được).
+  const [lib] = await db
+    .select({
+      visible: sql<boolean>`exists (select 1 from catalog_items where catalog_items.assignment_id = ${a.assignmentId} and ${visibleItemsWhere(studentId)})`,
+    })
+    .from(assignments)
+    .where(and(eq(assignments.id, a.assignmentId), eq(assignments.audience, "library")))
+    .limit(1);
+  return lib && !lib.visible ? undefined : a;
 }
 
 attemptRoutes.get("/:id", studentOnly, async (c) => {
