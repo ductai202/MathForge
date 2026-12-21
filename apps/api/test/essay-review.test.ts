@@ -134,6 +134,20 @@ describe("student result", () => {
     expect(JSON.stringify(r)).not.toContain("rubric");
     expect(JSON.stringify(r)).not.toContain("Lời giải tham khảo");
   });
+  it("awaiting: an essay already confirmed is still hidden from the student until every essay is", async () => {
+    const a = await fx.startAttempt(fx.s.cookie);
+    await h.req("PUT", `/attempts/${a}/answers`, { cookie: fx.s.cookie, body: { answers: [{ number: 2, response: { essay: "bài 2" } }, { number: 3, response: { essay: "bài 3" } }] } });
+    await h.req("POST", `/attempts/${a}/submit`, { cookie: fx.s.cookie });
+    expect((await confirm(a, 2, [0.75, 0.75, 0.5], "Tốt lắm")).status).toBe(200);
+    const r = await j(await h.req("GET", `/attempts/${a}/result`, { cookie: fx.s.cookie }));
+    expect(r.attempt).toMatchObject({ status: "awaiting_review", score: null });
+    expect(r.questions.map((q: any) => q.essay.review)).toEqual([null, null]);
+    expect(JSON.stringify(r)).not.toContain("Tốt lắm");
+    expect(r.questions.every((q: any) => q.points === 0 && q.correct === false)).toBe(true);
+    // Giáo viên vẫn thấy đủ.
+    const t = await j(await h.req("GET", `/attempts/${a}/result`, { cookie: fx.t.cookie }));
+    expect(t.questions.find((q: any) => q.number === 2).essay.review).toMatchObject({ points: 2, comment: "Tốt lắm" });
+  });
   it("confirmed: steps with rubric text, points and the teacher comment", async () => {
     const { a } = await submitWithEssay();
     await confirm(a, 2, [0.75, 0.75, 0.25], "Em nhớ ghi dấu vectơ ở kết luận.");
@@ -193,17 +207,17 @@ describe("teacher queue", () => {
     expect(d.position).toEqual({ index: 2, total: 2, prev: { attemptId: second.a, number: 2 }, next: null });
     expect(d).toMatchObject({ aiAvailable: false, studentName: "Nguyễn Văn Bí Mật", className: "Lớp 10A9 Bí Mật", review: { status: "pending" }, ai: { status: "none", error: null } });
   });
-  it("rubric is editable until the first review exists", async () => {
+  it("rubric is editable until any attempt exists (even one still in progress)", async () => {
     const edit = (steps: unknown) => h.req("PATCH", `/exams/${fx.examId}/questions/3`, { cookie: fx.t.cookie, body: { rubric: steps } });
     const r = await edit([{ text: "a", points: 0.5 }, { text: "b", points: 0.5 }]);
     expect(r.status).toBe(200);
     expect((await j(r)).question).toMatchObject({ points: 1, rubric: [{ points: 0.5 }, { points: 0.5 }] });
     expect((await h.req("PATCH", `/exams/${fx.examId}/questions/1`, { cookie: fx.t.cookie, body: { rubric: [{ text: "a", points: 1 }] } })).status).toBe(400);
     expect((await h.req("PATCH", `/exams/${fx.examId}/questions/2`, { cookie: fx.t.cookie, body: { answer: "A" } })).status).toBe(400);
-    const a = await fx.startAttempt(fx.s.cookie);
-    await h.req("PUT", `/attempts/${a}/answers`, { cookie: fx.s.cookie, body: { answers: [{ number: 3, response: { essay: "x" } }] } });
-    await h.req("POST", `/attempts/${a}/submit`, { cookie: fx.s.cookie });
-    expect(await j(await edit([{ text: "a", points: 1 }]))).toEqual({ error: "rubric_locked" });
+    await fx.startAttempt(fx.s.cookie); // đang làm dở, chưa có review nào
+    const locked = await edit([{ text: "a", points: 1 }]);
+    expect([locked.status, await j(locked)]).toEqual([409, { error: "rubric_locked" }]);
+    expect((await h.req("PATCH", `/exams/${fx.examId}/questions/2`, { cookie: fx.t.cookie, body: { rubric: [{ text: "z", points: 2 }] } })).status).toBe(409);
   });
 });
 

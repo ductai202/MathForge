@@ -10,8 +10,9 @@ export function blocksToText(
   blocks: Block[],
   origin: string | null,
   opts: { firstImage?: number; images?: boolean } = {},
-): { text: string; imageUrls: string[] } {
+): { text: string; imageUrls: string[]; imageIds: string[] } {
   const imageUrls: string[] = [];
+  const imageIds: string[] = [];
   const lines: string[] = [];
   const first = opts.firstImage ?? 1;
   for (const b of blocks) {
@@ -22,11 +23,12 @@ export function blocksToText(
       if (opts.images === false || !m || !origin) lines.push("[Hình]");
       else {
         imageUrls.push(`${origin}/api/v1/assets/${m[1]}`);
+        imageIds.push(m[1]!);
         lines.push(`[Hình ${first + imageUrls.length - 1}]`);
       }
     }
   }
-  return { text: lines.join("\n"), imageUrls };
+  return { text: lines.join("\n"), imageUrls, imageIds };
 }
 
 export const SYSTEM_PROMPT = [

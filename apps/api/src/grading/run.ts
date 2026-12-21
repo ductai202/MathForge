@@ -1,15 +1,16 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { AI_ERROR_MESSAGES, type AiErrorCode, type Block, type EssayRef, type EssayReviewView, type RubricStep } from "@ttc/core";
 import type { Db } from "../db/client";
-import { assignments, attemptAnswers, attempts, essayImages, essayReviews, questionGroups, questions } from "../db/schema";
+import { assets, assignments, attemptAnswers, attempts, essayImages, essayReviews, questionGroups, questions } from "../db/schema";
 import { essayReview } from "../essays/review";
 import { gradePrompt, blocksToText, SYSTEM_PROMPT } from "./prompt";
 import { PROVIDERS } from "./providers";
-import { TIMEOUT_MS, type GradeInput } from "./providers/types";
+import { redact, TIMEOUT_MS, type GradeInput } from "./providers/types";
 import { publicHttpsOrigin, signedImageUrl, type AiContext, type AiSecrets } from "./secrets";
 import { aiAvailable, providerConfig } from "./settings";
 
-const RUNNING_STALE_MS = 2 * 60_000;
+/** Một lần chạy "running" coi là bỏ dở sau khoảng này; phải dài hơn thời gian tối đa của một lần gọi nhà cung cấp. */
+export const runningStaleMs = (maxRetries: number) => TIMEOUT_MS * (maxRetries + 1) + 30_000;
 
 /**
  * Nơi DUY NHẤT dựng payload gửi AI. Chỉ đọc: câu hỏi, đoạn dẫn, thang chấm, lời giải, chữ học sinh gõ và id ảnh.
@@ -45,6 +46,9 @@ export async function buildGradeInput(
   const solution = r.q.solution == null ? null : blocksToText(r.q.solution as Block[], deps.origin, { images: false });
   const rubric = (r.q.rubric as RubricStep[] | null) ?? [];
   const questionImageUrls = [...(group?.imageUrls ?? []), ...question.imageUrls];
+  const ids = [...(group?.imageIds ?? []), ...question.imageIds];
+  const mimeRows = ids.length ? await db.select({ id: assets.id, mime: assets.mime }).from(assets).where(inArray(assets.id, ids)) : [];
+  const questionImageMimes = ids.map((i) => mimeRows.find((m) => m.id === i)?.mime ?? "");
 
   if ((questionImageUrls.length > 0 || imgs.length > 0) && !deps.origin) return { ok: false, code: "image_url_not_public" };
 
@@ -66,6 +70,7 @@ export async function buildGradeInput(
         answerImageCount: answerImageUrls.length,
       }),
       questionImageUrls,
+      questionImageMimes,
       answerImageUrls,
       maxes: rubric.map((s) => s.points),
     },
@@ -86,7 +91,7 @@ export async function runAiGrade(
   if (!current) return { error: "not_found" };
   if (current.review.status === "confirmed") return { error: "already_confirmed" };
   const now = ctx.now();
-  const staleBefore = new Date(now.getTime() - RUNNING_STALE_MS);
+  const staleBefore = new Date(now.getTime() - runningStaleMs(ctx.ai.maxRetries));
   const [row] = await db
     .select({ s: essayReviews.aiStatus, at: essayReviews.aiRequestedAt })
     .from(essayReviews)
@@ -97,7 +102,9 @@ export async function runAiGrade(
   const cfg = await providerConfig(db, secrets, teacherId);
 
   const key = and(eq(essayReviews.attemptId, ref.attemptId), eq(essayReviews.questionNumber, ref.number));
-  const store = async (e: { code: AiErrorCode; message?: string; refused?: boolean; model?: string | null; provider?: string | null }) => {
+  // Kết quả muộn không được ghi đè: dòng phải còn chờ chấm và vẫn là lần chạy này (không bị lần chạy sau thay thế).
+  const mine = () => and(key, sql`${essayReviews.status} = 'pending'`, eq(essayReviews.aiStatus, "running"), eq(essayReviews.aiRequestedAt, now));
+  const store = async (e: { code: AiErrorCode; claimed?: boolean; apiKey?: string; message?: string; refused?: boolean; model?: string | null; provider?: string | null }) => {
     await db
       .update(essayReviews)
       .set({
@@ -105,12 +112,12 @@ export async function runAiGrade(
         aiSteps: null,
         aiNote: null,
         aiErrorCode: e.code,
-        aiErrorMessage: e.message ?? AI_ERROR_MESSAGES[e.code],
+        aiErrorMessage: redact(e.message ?? AI_ERROR_MESSAGES[e.code], e.apiKey ?? "").slice(0, 500),
         aiProvider: e.provider ?? null,
         aiModel: e.model ?? null,
         aiFinishedAt: ctx.now(),
       })
-      .where(key);
+      .where(e.claimed === false ? and(key, sql`${essayReviews.status} = 'pending'`) : mine());
   };
   const reply = async () => {
     const view = await essayReview(db, teacherId, ref, { available });
@@ -119,7 +126,7 @@ export async function runAiGrade(
 
   if ("error" in cfg) {
     if (cfg.error !== "key_unreadable") return { error: cfg.error };
-    await store({ code: "key_unreadable" });
+    await store({ code: "key_unreadable", claimed: false });
     return reply();
   }
 
@@ -151,10 +158,10 @@ export async function runAiGrade(
           aiStatus: "suggested", aiSteps: result.output.steps, aiNote: result.output.note || null, aiProvider: cfg.provider,
           aiModel: result.model, aiErrorCode: null, aiErrorMessage: null, aiFinishedAt: ctx.now(),
         })
-        .where(key);
+        .where(mine());
     } else {
       console.warn("ai_grade_failed", { provider: cfg.provider, code: result.error.code, status: result.error.status });
-      await store({ code: result.error.code, message: result.error.message, refused: result.error.code === "refused", provider: cfg.provider, model: cfg.model });
+      await store({ code: result.error.code, apiKey: cfg.apiKey, message: result.error.message, refused: result.error.code === "refused", provider: cfg.provider, model: cfg.model });
     }
   } catch {
     // Không để dòng kẹt ở `running`; không log nội dung lỗi (có thể chứa payload).

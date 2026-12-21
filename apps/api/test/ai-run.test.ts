@@ -165,4 +165,38 @@ describe("AI grading run", () => {
     expect((await j(await run(a))).ai).toMatchObject({ status: "error", error: { code: "key_unreadable" } });
     expect(fetchLog.calls).toHaveLength(0);
   });
+
+  it("a late result cannot overwrite a review the teacher confirmed meanwhile", async () => {
+    const { a } = await submitWithEssay();
+    handler = async (r) => {
+      expect((await put(`/teacher/essays/${a}/2`, { steps: [0.5, 0.5, 0.5], comment: "chấm tay" })).status).toBe(200);
+      return validFor(r.url);
+    };
+    const view = await j(await run(a));
+    expect(view.review).toMatchObject({ status: "confirmed", points: 1.5, comment: "chấm tay" });
+    expect(view.ai.steps).toBeNull();
+    expect(view.ai.status).not.toBe("suggested");
+    const [row] = await h.db.select().from(essayReviews).where(eq(essayReviews.attemptId, a));
+    expect([row!.aiSteps, row!.points]).toEqual([null, 1.5]);
+  });
+
+  it("treats a run as still running for longer than the provider timeout, then takes over", async () => {
+    const { a } = await submitWithEssay();
+    await h.db.update(essayReviews).set({ aiStatus: "running", aiRequestedAt: h.clock.now }).where(eq(essayReviews.attemptId, a));
+    h.clock.now = new Date(h.clock.now.getTime() + 100_000); // > 90 s timeout, still inside timeout + margin
+    expect((await run(a)).status).toBe(409);
+    h.clock.now = new Date(h.clock.now.getTime() + 30_000);
+    expect((await run(a)).status).toBe(200);
+  });
+
+  it("stored error messages carry no key echo and no signed image URL", async () => {
+    const { a } = await submitWithEssay();
+    handler = () => json(400, { type: "error", error: { type: "invalid_request_error", message: `Cannot fetch https://ttc.example.com/api/v1/essay-images/0b1d2c3e-0000-4000-8000-000000000000/signed?exp=1&sig=SECRETSIG for key sk-ant-api03-ZZZZZZZZZZZZ ending ...7Q2F` } });
+    const v = await j(await run(a));
+    expect(v.ai).toMatchObject({ status: "error", error: { code: "bad_request" } });
+    const text = JSON.stringify(v);
+    for (const leak of ["SECRETSIG", "essay-images/0b1d", "sk-ant-api03", "7Q2F", FAKE_KEY]) expect(text).not.toContain(leak);
+    const [row] = await h.db.select().from(essayReviews).where(eq(essayReviews.attemptId, a));
+    expect(`${row!.aiErrorMessage}`).not.toContain("SECRETSIG");
+  });
 });

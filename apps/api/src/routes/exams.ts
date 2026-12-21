@@ -5,7 +5,7 @@ import { requireUser, type AppEnv } from "../auth/middleware";
 import type { Db } from "../db/client";
 import { regradeQuestion } from "../attempts/regrade";
 import { syncExamLibrary } from "../catalog/items";
-import { assignments, attempts, catalogItems, essayReviews, exams, questionGroups, questions } from "../db/schema";
+import { assignments, attempts, catalogItems, exams, questionGroups, questions } from "../db/schema";
 import {
   FLAG_TAG,
   assetIssues,
@@ -340,13 +340,12 @@ examRoutes.patch("/:id/questions/:number", manage, async (c) => {
     }
 
     if (row.type === "essay" && "rubric" in body) {
-      // Đã có bài làm của câu này (kể cả đã xác nhận) thì không đổi thang chấm nữa.
+      // Đã có bất kỳ bài làm nào của đề (kể cả đang làm dở) thì không đổi thang chấm nữa.
       const [used] = await tx
         .select({ n: sql<number>`count(*)::int` })
-        .from(essayReviews)
-        .innerJoin(attempts, eq(attempts.id, essayReviews.attemptId))
+        .from(attempts)
         .innerJoin(assignments, eq(assignments.id, attempts.assignmentId))
-        .where(and(eq(assignments.examId, e.id), eq(essayReviews.questionNumber, num)));
+        .where(eq(assignments.examId, e.id));
       if (used!.n > 0) return { locked: true as const };
     }
 

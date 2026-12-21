@@ -4,6 +4,12 @@ import { errorMessageOf, fail, httpError, MAX_OUTPUT_TOKENS, parseGrade, thrownE
 const BASE = "https://generativelanguage.googleapis.com/v1beta";
 const REFUSED = new Set(["SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "IMAGE_SAFETY", "IMAGE_PROHIBITED_CONTENT", "RECITATION"]);
 
+/** Dự phòng khi không biết mime của ảnh đề: theo đuôi URL, mặc định PNG (ảnh đề thường là PNG). */
+function mimeFromUrl(url: string): string {
+  const ext = /\.([a-z0-9]+)(?:[?#]|$)/i.exec(url)?.[1]?.toLowerCase();
+  return ext === "jpg" || ext === "jpeg" ? "image/jpeg" : ext === "webp" ? "image/webp" : ext === "gif" ? "image/gif" : "image/png";
+}
+
 const modelPath = (model: string) => encodeURIComponent(model.replace(/^models\//, ""));
 
 type GeminiRes = {
@@ -16,15 +22,15 @@ type GeminiRes = {
 export const gemini: GradingProvider = {
   id: "gemini",
   async grade(input, cfg) {
-    // Ảnh tải bằng URL https (file_data); nhà cung cấp tự suy ra mime nếu sai, JPEG là mime của ảnh bài làm.
-    const img = (url: string, mime: string) => ({ file_data: { mime_type: mime, file_uri: url } });
+    // Ảnh tải bằng URL https qua `fileData` (tên trường camelCase theo API reference của Gemini).
+    const img = (url: string, mime: string) => ({ fileData: { mimeType: mime, fileUri: url } });
     const body = {
       systemInstruction: { parts: [{ text: input.system }] },
       contents: [
         {
           role: "user",
           parts: [
-            ...input.questionImageUrls.map((u) => img(u, "image/png")),
+            ...input.questionImageUrls.map((u, i) => img(u, input.questionImageMimes?.[i] || mimeFromUrl(u))),
             { text: input.text },
             ...input.answerImageUrls.map((u) => img(u, "image/jpeg")),
           ],

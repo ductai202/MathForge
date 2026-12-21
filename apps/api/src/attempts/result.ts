@@ -92,7 +92,8 @@ export async function buildResult(db: Db, attemptId: string, viewer: Viewer, now
       const essay: EssayResult = {
         text: response && "essay" in response ? response.essay : "",
         images,
-        review: confirmed
+        // Bài còn chờ chấm: học sinh chưa được thấy điểm/bước/nhận xét, kể cả câu đã xác nhận.
+        review: confirmed && !(awaiting && !isTeacher)
           ? { points, maxPoints: q.points, steps: rubric.map((s, i) => ({ text: s.text, max: s.points, points: steps[i] ?? 0 })), comment: rev!.comment }
           : null,
       };

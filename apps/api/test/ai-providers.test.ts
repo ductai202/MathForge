@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AI_GRADE_JSON_SCHEMA } from "@ttc/core";
 import { PROVIDERS } from "../src/grading/providers";
+import { redact } from "../src/grading/providers/types";
 import { fakeFetch, json } from "./fake-fetch";
 
 const KEY = "sk-FAKE-not-a-real-key-000000007Q2F";
@@ -75,6 +76,13 @@ describe("openai", () => {
 });
 
 describe("gemini", () => {
+  it("uses the question image mime when known, else guesses from the URL extension", async () => {
+    const f = fakeFetch(() => json(200, { candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(grade) }] } }] }));
+    await PROVIDERS.gemini.grade({ ...input, questionImageUrls: ["https://x.example.com/a", "https://x.example.com/b.jpg?v=1"], questionImageMimes: ["image/webp", ""] }, cfg(f, "gemini-test"));
+    const parts = JSON.parse(f.calls[0]!.body).contents[0].parts;
+    expect(parts[0].fileData.mimeType).toBe("image/webp");
+    expect(parts[1].fileData.mimeType).toBe("image/jpeg");
+  });
   const ok = (text: string) => json(200, { candidates: [{ content: { role: "model", parts: [{ text }] }, finishReason: "STOP" }], modelVersion: "gemini-test" });
   it("posts generateContent with the key in a header and file_data URLs", async () => {
     const f = fakeFetch(() => ok(JSON.stringify(grade)));
@@ -85,7 +93,8 @@ describe("gemini", () => {
     expect(call.headers["x-goog-api-key"]).toBe(KEY);
     const body = JSON.parse(call.body);
     expect(body.generationConfig.responseFormat.text).toEqual({ mimeType: "APPLICATION_JSON", schema: AI_GRADE_JSON_SCHEMA });
-    expect(body.contents[0].parts).toContainEqual({ file_data: { mime_type: "image/jpeg", file_uri: input.answerImageUrls[0] } });
+    expect(body.contents[0].parts).toContainEqual({ fileData: { mimeType: "image/jpeg", fileUri: input.answerImageUrls[0] } });
+    expect(JSON.stringify(body)).not.toContain("file_data");
   });
   it("maps blocked prompts, safety stops, max tokens and errors", async () => {
     const run = async (res: Response) => PROVIDERS.gemini.grade(input, cfg(fakeFetch(() => res), "gemini-test"));
@@ -93,5 +102,16 @@ describe("gemini", () => {
     expect(await run(json(200, { candidates: [{ finishReason: "SAFETY", content: { parts: [] } }] }))).toMatchObject({ ok: false, error: { code: "refused" } });
     expect(await run(json(200, { candidates: [{ finishReason: "MAX_TOKENS", content: { parts: [{ text: "{" }] } }] }))).toMatchObject({ ok: false, error: { code: "bad_output" } });
     expect(await run(json(403, { error: { code: 403, message: "API key not valid", status: "PERMISSION_DENIED" } }))).toMatchObject({ ok: false, error: { code: "auth_failed" } });
+  });
+});
+
+describe("redact", () => {
+  it("masks key echoes, partial keys and signed image URLs", () => {
+    const key = "sk-FAKE-not-a-real-key-000000007Q2F";
+    const text = `bad ${key}; prefix sk-FAKE-no; tail …7Q2F; other sk-ant-api03-ABCDEFGH; AIzaSyA1B2C3D4E5F6G7H8; Bearer abcdef123456; https://ttc.example.com/api/v1/essay-images/x/signed?exp=1&sig=zz done`;
+    const out = redact(text, key);
+    for (const leak of [key, "sk-FAKE", "7Q2F", "sk-ant", "AIzaSy", "abcdef123456", "sig=zz"]) expect(out, leak).not.toContain(leak);
+    expect(out).toContain("done");
+    expect(redact("plain text", key)).toBe("plain text");
   });
 });

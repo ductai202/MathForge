@@ -29,6 +29,8 @@ export const LIMITS = {
   guestStartPhone: { prefix: "guest:start:phone", max: 5, windowMs: 60 * MIN },
   /** Mỗi lần gọi start của link khách, theo IP (60 vì cả lớp thường chung một IP). */
   guestStart: { prefix: "guest:start:ip", max: 60, windowMs: 60 * MIN },
+  /** Số ảnh tự luận một học sinh tải lên trong 24 giờ (xoá ảnh không hoàn lại lượt). */
+  essayUpload: { prefix: "essay:up:user", max: 60, windowMs: 24 * 60 * MIN },
   /** "Gọi lại tư vấn cho tôi", theo IP. */
   guestCallback: { prefix: "guest:cb:ip", max: 10, windowMs: 60 * MIN },
 } as const;

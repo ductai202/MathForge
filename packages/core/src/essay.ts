@@ -3,6 +3,10 @@ import { z } from "zod";
 export const ESSAY_MAX_IMAGES = 4;
 export const ESSAY_IMAGE_MAX_EDGE = 1600;
 export const ESSAY_IMAGE_MAX_BYTES = 1_500_000;
+/** Trần cho cả một bài làm (mọi câu) và số ảnh một học sinh được tải lên trong 24 giờ. */
+export const ESSAY_ATTEMPT_MAX_IMAGES = 12;
+export const ESSAY_ATTEMPT_MAX_BYTES = 8_000_000;
+export const ESSAY_DAILY_MAX_UPLOADS = 60;
 export const ESSAY_TEXT_MAX = 5000;
 export const RUBRIC_MAX_STEPS = 10;
 export const POINT_STEP = 0.25;

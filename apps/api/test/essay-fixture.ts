@@ -3,17 +3,19 @@ import { j, seedClass, seedStudent } from "./helpers";
 
 export type EssayFx = Awaited<ReturnType<typeof seedEssayExam>>;
 
-/** JPEG tối thiểu hợp lệ (SOI + APP0 + SOF0 + EOI), đệm thêm byte sau EOI tới `bytes` nếu cần. */
+/** JPEG tối thiểu hợp lệ (SOI, APP0, SOF0, SOS + dữ liệu quét, EOI ở cuối); `bytes` đệm thêm trong dữ liệu quét. */
 export function jpeg(width: number, height: number, bytes = 0): Uint8Array {
   const head = [
     0xff, 0xd8,
     0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00,
     0xff, 0xc0, 0x00, 0x11, 0x08, (height >> 8) & 255, height & 255, (width >> 8) & 255, width & 255, 0x03,
     0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01,
-    0xff, 0xd9,
+    0xff, 0xda, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3f, 0x00,
   ];
-  const out = new Uint8Array(Math.max(bytes, head.length));
+  const scan = 4;
+  const out = new Uint8Array(Math.max(bytes, head.length + scan + 2));
   out.set(head);
+  out.set([0xff, 0xd9], out.length - 2);
   return out;
 }
 

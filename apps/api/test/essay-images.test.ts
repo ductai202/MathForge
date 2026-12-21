@@ -1,8 +1,8 @@
 import { STORAGE_QUOTA_BYTES } from "@ttc/core";
 import { beforeEach, describe, expect, it } from "vitest";
-import { jpegSize } from "../src/essays/images";
+import { jpegSize, purgeEssayBlobs } from "../src/essays/images";
 import { aiSecrets } from "../src/grading/secrets";
-import { documents } from "../src/db/schema";
+import { documents, essayImages } from "../src/db/schema";
 import { seedEssayExam, type EssayFx } from "./essay-fixture";
 import { createHarness, type Harness } from "./harness";
 import { j } from "./helpers";
@@ -31,6 +31,20 @@ describe("jpegSize", () => {
     expect(jpegSize(fx.jpeg(10, 10).slice(0, 25))).toBeNull();
     expect(jpegSize(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))).toBeNull();
     expect(jpegSize(new Uint8Array([0xff, 0xd8, 0xff]))).toBeNull();
+  });
+  it("is strict: needs SOS, EOI as the very last bytes, and no trailing data", () => {
+    const ok = fx.jpeg(50, 40, 64);
+    expect(jpegSize(ok)).toEqual({ width: 50, height: 40 });
+    const trailing = new Uint8Array(ok.length + 3);
+    trailing.set(ok);
+    expect(jpegSize(trailing)).toBeNull(); // bytes after EOI
+    expect(jpegSize(ok.slice(0, ok.length - 2))).toBeNull(); // no EOI
+    const noScan = new Uint8Array([...ok.slice(0, ok.indexOf(0xda) - 1), 0xff, 0xd9]);
+    expect(jpegSize(noScan)).toBeNull(); // SOF but no SOS
+    const early = new Uint8Array(ok);
+    early[early.length - 8] = 0xff;
+    early[early.length - 7] = 0xd9; // EOI in the middle of the scan data
+    expect(jpegSize(early)).toBeNull();
   });
 });
 
@@ -143,4 +157,50 @@ describe("signed image URLs", () => {
 
 it("guest links refuse exams with essays", async () => {
   expect(await j(await h.req("POST", "/guest-links", { cookie: fx.t.cookie, body: { examId: fx.examId, name: "x", kind: "public", expiresAt: "2027-01-01T00:00:00Z", showAnswers: false } }))).toEqual({ error: "exam_has_essay" });
+});
+
+describe("essay image caps and cleanup", () => {
+  it("caps images per attempt (12) and bytes per attempt (8 MB)", async () => {
+    const a = await fx.startAttempt(fx.s.cookie);
+    const rows = [4, 5, 6].flatMap((n) => [1, 2, 3, 4].map((position) => ({ attemptId: a, questionNumber: n, position, r2Key: `essay/${a}/seed-${n}-${position}.jpg`, bytes: 1000, width: 10, height: 10 })));
+    await h.db.insert(essayImages).values(rows);
+    expect(await j(await put(fx.s.cookie, a, 2, fx.jpeg(10, 10)))).toEqual({ error: "too_many_images" });
+    const b = await fx.startAttempt(fx.s2.cookie);
+    for (const n of [2, 2, 2, 2, 3]) expect((await put(fx.s2.cookie, b, n, fx.jpeg(10, 10, 1_400_000))).status).toBe(201);
+    const r = await put(fx.s2.cookie, b, 3, fx.jpeg(10, 10, 1_400_000)); // 6 x 1.4 MB > 8 MB
+    expect([r.status, await j(r)]).toEqual([413, { error: "attempt_images_too_large" }]);
+  });
+  it("limits uploads per student per 24 hours, and deleting does not give the quota back", async () => {
+    const a = await fx.startAttempt(fx.s.cookie);
+    let ok = 0;
+    let last = 201;
+    for (let i = 0; i < 70 && last === 201; i++) {
+      const r = await put(fx.s.cookie, a, 2, fx.jpeg(10, 10));
+      last = r.status;
+      if (r.status === 201) {
+        ok++;
+        await h.req("DELETE", `/attempts/${a}/essay-images/${(await j(r)).id}`, { cookie: fx.s.cookie });
+      }
+    }
+    expect([ok, last]).toEqual([60, 429]);
+    h.clock.now = new Date(h.clock.now.getTime() + 25 * 3_600_000);
+    const a2 = await fx.startAttempt(fx.s.cookie);
+    expect((await put(fx.s.cookie, a2, 2, fx.jpeg(10, 10))).status).toBe(201);
+  });
+  it("purgeEssayBlobs removes the R2 objects of the given attempts", async () => {
+    const a = await fx.startAttempt(fx.s.cookie);
+    await put(fx.s.cookie, a, 2, fx.jpeg(10, 10));
+    await put(fx.s.cookie, a, 3, fx.jpeg(10, 10));
+    const before = h.blobs.size();
+    expect(await purgeEssayBlobs(h.db, h.blobs, [a])).toBe(2);
+    expect(h.blobs.size()).toBe(before - 2);
+    expect(await purgeEssayBlobs(h.db, h.blobs, [])).toBe(0);
+  });
+  it("delete refuses once the attempt is submitted (checked under the attempt lock)", async () => {
+    const a = await fx.startAttempt(fx.s.cookie);
+    const id = (await j(await put(fx.s.cookie, a, 2, fx.jpeg(10, 10)))).id;
+    await h.req("POST", `/attempts/${a}/submit`, { cookie: fx.s.cookie });
+    expect((await h.req("DELETE", `/attempts/${a}/essay-images/${id}`, { cookie: fx.s.cookie })).status).toBe(409);
+    expect((await h.req("DELETE", `/attempts/${a}/essay-images/00000000-0000-4000-8000-000000000000`, { cookie: fx.s.cookie })).status).toBe(404);
+  });
 });

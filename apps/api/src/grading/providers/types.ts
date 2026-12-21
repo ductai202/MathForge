@@ -1,7 +1,7 @@
 import { AI_ERROR_MESSAGES, aiGradeSchema, type AiErrorCode, type AiGrade, type AiProvider } from "@ttc/core";
 
 /** `text` = đề + thang chấm + lời giải + phần gõ (dựng ở prompt.ts). Ảnh đề đứng trước, ảnh bài làm sau, đúng thứ tự trang. */
-export type GradeInput = { system: string; text: string; questionImageUrls: string[]; answerImageUrls: string[]; maxes: number[] };
+export type GradeInput = { system: string; text: string; questionImageUrls: string[]; /** Mime của ảnh đề (cùng thứ tự); thiếu thì nhà cung cấp tự đoán. */ questionImageMimes?: string[]; answerImageUrls: string[]; maxes: number[] };
 export type ProviderConfig = { apiKey: string; model: string; fetch: typeof fetch; maxRetries: number; timeoutMs: number };
 export type ProviderError = { code: AiErrorCode; message: string; status?: number };
 export type ProviderResult = { ok: true; output: AiGrade; model: string } | { ok: false; error: ProviderError };
@@ -20,9 +20,26 @@ export function fail(code: AiErrorCode, extra = "", status?: number): { ok: fals
   return { ok: false, error: { code, message: AI_ERROR_MESSAGES[code] + extra, ...(status != null ? { status } : {}) } };
 }
 
-/** Che mọi lần xuất hiện của key (nhà cung cấp đôi khi lặp lại key trong thông báo lỗi). */
+/**
+ * Che mọi dấu vết của key trong văn bản sẽ lưu/hiện cho giáo viên: nguyên key, các đoạn dài của key (nhà cung cấp hay cắt
+ * "…7Q2F" hoặc "sk-abc…"), chuỗi trông như key (sk-…, AIza…, Bearer …) và URL ảnh bài làm đã ký.
+ */
 export function redact(text: string, apiKey: string): string {
-  return apiKey ? text.split(apiKey).join("***") : text;
+  let out = text;
+  if (apiKey) {
+    out = out.split(apiKey).join("***");
+    if (apiKey.length >= 12) {
+      for (const part of [apiKey.slice(0, 8), apiKey.slice(-8)]) out = out.split(part).join("***");
+    }
+    // Đuôi 4 ký tự chỉ che khi đứng sau dấu cắt (…, ..., *) như các nhà cung cấp hay in: "sk-…7Q2F".
+    const tail = apiKey.slice(-4).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    out = out.replace(new RegExp(`(?:…|\\.{2,}|\\*+)${tail}`, "g"), "***");
+  }
+  return out
+    .replace(/\bsk-[A-Za-z0-9_-]{4,}/g, "***")
+    .replace(/\bAIza[0-9A-Za-z_-]{10,}/g, "***")
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi, "Bearer ***")
+    .replace(/https?:\/\/[^\s"'<>]*essay-images\/[^\s"'<>]*/g, "[ảnh bài làm]");
 }
 
 export function httpError(status: number, providerMessage: string, apiKey: string): ProviderError {
