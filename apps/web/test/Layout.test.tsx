@@ -1,6 +1,6 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { mockApi, renderRoute, teacher } from "./helpers";
+import { mockApi, renderRoute, stubViewport, teacher } from "./helpers";
 
 describe("Teacher layout (protected)", () => {
   it("redirects to /login when /auth/me is 401", async () => {
@@ -77,5 +77,74 @@ describe("Teacher layout (protected)", () => {
     api.set("GET /teacher/overview", { status: 500, json: { error: "x" } });
     fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
     expect(await screen.findByText("Chào thầy Long")).toBeInTheDocument();
+  });
+});
+
+describe("Teacher layout on phone", () => {
+  it("has a top bar with the section title and a closed drawer", async () => {
+    mockApi({ "GET /auth/me": { json: { user: teacher } }, "GET /assignments": { json: [] } });
+    renderRoute("/teacher/scores");
+    const open = await screen.findByRole("button", { name: "Mở menu" });
+    const bar = open.closest("header")!;
+    expect(bar).toHaveClass("md:hidden");
+    expect(within(bar).getByText("Bảng điểm")).toBeInTheDocument();
+    expect(screen.getAllByRole("navigation", { name: "Menu giáo viên" })).toHaveLength(1); // desktop sidebar only
+    expect(screen.getByRole("navigation", { name: "Menu giáo viên" }).parentElement).toHaveClass("hidden", "md:flex");
+    expect(screen.queryByRole("dialog", { name: "Menu" })).toBeNull();
+  });
+
+  it("shows the app name on the overview", async () => {
+    mockApi({ "GET /auth/me": { json: { user: teacher } }, "GET /teacher/overview": { status: 500, json: { error: "x" } } });
+    renderRoute("/teacher");
+    const bar = (await screen.findByRole("button", { name: "Mở menu" })).closest("header")!;
+    expect(within(bar).getByText("Toán Thực Chiến")).toBeInTheDocument();
+  });
+
+  it("opens the drawer, navigates and closes it; Escape and backdrop also close", async () => {
+    mockApi({ "GET /auth/me": { json: { user: teacher } }, "GET /teacher/overview": { status: 500, json: { error: "x" } }, "GET /exams": { json: { items: [] } } });
+    const { router } = renderRoute("/teacher");
+    const open = await screen.findByRole("button", { name: "Mở menu" });
+    fireEvent.click(open);
+    const drawer = screen.getByRole("dialog", { name: "Menu" });
+    expect(within(drawer).getByRole("navigation", { name: "Menu giáo viên" })).toBeInTheDocument();
+    expect(drawer).toContainElement(document.activeElement as HTMLElement);
+    fireEvent.click(within(drawer).getByRole("link", { name: "Đề thi" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/teacher/exams"));
+    expect(screen.queryByRole("dialog", { name: "Menu" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Mở menu" }));
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Menu" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Mở menu" })).toHaveFocus();
+
+    fireEvent.click(screen.getByRole("button", { name: "Mở menu" }));
+    fireEvent.click(screen.getByTestId("drawer-backdrop"));
+    expect(screen.queryByRole("dialog", { name: "Menu" })).toBeNull();
+  });
+
+  it("has a close button inside the dialog", async () => {
+    mockApi({ "GET /auth/me": { json: { user: teacher } }, "GET /teacher/overview": { status: 500, json: { error: "x" } } });
+    renderRoute("/teacher");
+    fireEvent.click(await screen.findByRole("button", { name: "Mở menu" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Menu" })).getByRole("button", { name: "Đóng menu" }));
+    expect(screen.queryByRole("dialog", { name: "Menu" })).toBeNull();
+  });
+
+  it("logs out from the drawer", async () => {
+    const api = mockApi({ "GET /auth/me": { json: { user: teacher } }, "GET /teacher/overview": { status: 500, json: { error: "x" } }, "POST /auth/logout": { status: 204 } });
+    const { router } = renderRoute("/teacher");
+    fireEvent.click(await screen.findByRole("button", { name: "Mở menu" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Menu" })).getByRole("button", { name: "Đăng xuất" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+    expect(api.to("POST", "/auth/logout")).toHaveLength(1);
+  });
+
+  it("closes the drawer when the viewport reaches md", async () => {
+    const vp = stubViewport(375);
+    mockApi({ "GET /auth/me": { json: { user: teacher } }, "GET /teacher/overview": { status: 500, json: { error: "x" } } });
+    renderRoute("/teacher");
+    fireEvent.click(await screen.findByRole("button", { name: "Mở menu" }));
+    act(() => vp.resize(800));
+    expect(screen.queryByRole("dialog", { name: "Menu" })).toBeNull();
   });
 });

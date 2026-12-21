@@ -165,7 +165,7 @@ export function DocumentDialog({
         )}
         <label className={LABEL}>
           Nhóm
-          <select value={category} onChange={(e) => setCategory(e.target.value)} className={FIELD}>
+          <select value={category} onChange={(e) => setCategory(e.target.value)} className={`${FIELD} min-w-0 max-w-full`}>
             {DOC_CATEGORIES.map((c) => (
               <option key={c} value={c}>
                 {c}
@@ -175,7 +175,7 @@ export function DocumentDialog({
         </label>
         <label className={LABEL}>
           Ai xem được
-          <select value={audience} onChange={(e) => setAudience(e.target.value)} className={FIELD}>
+          <select value={audience} onChange={(e) => setAudience(e.target.value)} className={`${FIELD} min-w-0 max-w-full`}>
             {options.map((c) => (
               <option key={c.id} value={`class:${c.id}`}>
                 {classLabel(c.name)}

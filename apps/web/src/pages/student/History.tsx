@@ -21,7 +21,7 @@ export default function History() {
   const hasHistory = (q.data?.length ?? 0) > 0;
   const stats = useQuery({ queryKey: ["me", "stats"], enabled: hasHistory, queryFn: () => api<StudentStats>("/me/stats") });
   return (
-    <>
+    <div className="flex-1 flex flex-col min-h-0 lg:w-full lg:mx-auto lg:max-w-[1100px]">
       <header className="bg-white px-4 pt-[18px] pb-3.5 border-b border-line">
         <h1 className="m-0 text-xl font-extrabold text-navy">Kết quả của tôi</h1>
       </header>
@@ -62,6 +62,6 @@ export default function History() {
           </>
         )}
       </div>
-    </>
+    </div>
   );
 }

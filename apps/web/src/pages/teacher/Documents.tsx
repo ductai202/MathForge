@@ -9,6 +9,7 @@ import { classLabel, formatBytes, formatDayMonth } from "../../lib/format";
 import { checkPdfFile } from "../../lib/pdf";
 import { useDialogFocus } from "../../lib/useDialogFocus";
 import { teacherError } from "../../lib/teacher-errors";
+import { TableScroll } from "../../components/TableScroll";
 
 const TH = "px-3.5 py-3 border-b border-line text-xs text-muted font-semibold";
 const TD = "px-3.5 py-3 border-b border-line-soft";
@@ -194,7 +195,7 @@ export default function Documents() {
       ) : list.data.items.length === 0 ? (
         <span className="text-sm text-muted">{classId ? "Lớp này chưa có tài liệu nào." : "Chưa có tài liệu nào."}</span>
       ) : (
-        <div className="overflow-x-auto bg-white rounded-xl">
+        <TableScroll className="bg-white rounded-xl" label="Danh sách tài liệu">
           <table className="w-full min-w-[820px] text-sm text-left border-separate border-spacing-0">
             <thead>
               <tr>
@@ -228,7 +229,7 @@ export default function Documents() {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       )}
       {classId && (
         <Link to={`/teacher/classes/${classId}`} className="text-[13px]">

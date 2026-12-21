@@ -1,15 +1,15 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
+export const FRAME_OUTER = "min-h-dvh bg-bg sm:flex sm:items-center sm:justify-center sm:p-6";
+export const FRAME_INNER =
+  "w-full sm:max-w-[390px] min-h-dvh sm:min-h-[760px] box-border bg-white sm:rounded-2xl sm:shadow-[0_2px_16px_rgba(7,59,82,0.12)] flex flex-col";
+
 /** Khung điện thoại 390px dùng cho các màn đăng nhập/đăng ký (design Main, DangKy...). */
 export function MobileFrame({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <div className="min-h-dvh bg-bg sm:flex sm:items-center sm:justify-center sm:p-6">
-      <div
-        className={`w-full sm:max-w-[390px] min-h-dvh sm:min-h-[760px] box-border bg-white sm:rounded-2xl sm:shadow-[0_2px_16px_rgba(7,59,82,0.12)] flex flex-col ${className}`}
-      >
-        {children}
-      </div>
+    <div className={FRAME_OUTER}>
+      <div className={`${FRAME_INNER} ${className}`}>{children}</div>
     </div>
   );
 }

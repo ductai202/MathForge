@@ -84,3 +84,34 @@ export function renderRoute(path: string) {
   );
   return { ...utils, router, queryClient };
 }
+
+/** Fake `window.matchMedia` for a viewport width (1rem = 16px). `resize` must be wrapped in `act` by the caller. */
+export function stubViewport(width: number): { resize(width: number): void } {
+  let current = width;
+  const matches = (query: string) => {
+    const m = /\((min|max)-width:\s*([\d.]+)(rem|px)\)/.exec(query);
+    if (!m) return false;
+    const limit = Number(m[2]) * (m[3] === "rem" ? 16 : 1);
+    return m[1] === "min" ? current >= limit : current <= limit;
+  };
+  const listeners = new Map<string, Set<() => void>>();
+  vi.stubGlobal("matchMedia", (query: string) => {
+    const set = listeners.get(query) ?? new Set<() => void>();
+    listeners.set(query, set);
+    return {
+      media: query,
+      get matches() {
+        return matches(query);
+      },
+      addEventListener: (_: "change", fn: () => void) => void set.add(fn),
+      removeEventListener: (_: "change", fn: () => void) => void set.delete(fn),
+    };
+  });
+  return {
+    resize(next: number) {
+      const before = new Map([...listeners.keys()].map((q) => [q, matches(q)]));
+      current = next;
+      for (const [query, set] of listeners) if (matches(query) !== before.get(query)) for (const fn of [...set]) fn();
+    },
+  };
+}

@@ -4,6 +4,8 @@ import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import type { AttemptView } from "@ttc/core";
 import { RichContent } from "../../components/RichContent";
 import { AnswerInput } from "../../components/student/AnswerInput";
+import { QuestionGridPanel, testCells } from "../../components/student/QuestionGridPanel";
+import { SubmitConfirm } from "../../components/student/SubmitConfirm";
 import { QuestionNavSheet, type NavCell } from "../../components/student/QuestionNavSheet";
 import { Timer } from "../../components/student/Timer";
 import { api, ApiError } from "../../lib/api";
@@ -20,6 +22,7 @@ import { hasAnswer, initialAnswers, readPending, type Local } from "../../lib/at
 import { formatClock, remainingMs, serverOffsetMs } from "../../lib/clock";
 import { studentError } from "../../lib/student-errors";
 import { classLabel } from "../../lib/format";
+import { useIsDesktop } from "../../lib/useMediaQuery";
 
 const TYPE_LABEL = { mcq: "Trắc nghiệm", true_false: "Đúng / Sai", short_answer: "Trả lời ngắn" } as const;
 const RETRY_SUBMIT_MS = 5000;
@@ -95,7 +98,10 @@ export default function TakeTest() {
   return <TestSession key={v.attempt.id} view={v} endpoints={endpoints} />;
 }
 
-export function TestSession({ view, endpoints }: { view: AttemptView; endpoints: AttemptEndpoints }) {
+/** `layout="phone"` keeps the narrow layout at every width (guests sit in a phone frame). */
+export function TestSession({ view, endpoints, layout = "auto" }: { view: AttemptView; endpoints: AttemptEndpoints; layout?: "auto" | "phone" }) {
+  const desktop = useIsDesktop();
+  const wide = layout === "auto" && desktop;
   const navigate = useNavigate();
   const qc = useQueryClient();
   const attemptId = view.attempt.id;
@@ -116,6 +122,12 @@ export function TestSession({ view, endpoints }: { view: AttemptView; endpoints:
   const [index, setIndex] = useState(0);
   const [status, setStatus] = useState<SaveStatus>(() => (readPending(attemptId).length ? "saving" : "saved"));
   const [sheet, setSheet] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  // The sheet (narrow) and the dialog (wide) do not survive a layout switch.
+  useEffect(() => {
+    setSheet(false);
+    setConfirm(false);
+  }, [wide]);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const saver = useRef<Autosaver | null>(null);
@@ -251,6 +263,12 @@ export function TestSession({ view, endpoints }: { view: AttemptView; endpoints:
   const goTo = (i: number) => {
     setIndex(Math.max(0, Math.min(total - 1, i)));
     mainRef.current?.scrollTo?.({ top: 0 });
+    // From lg the page scrolls, not <main>.
+    if (wide) document.documentElement.scrollTo?.({ top: 0 });
+  };
+  const goToPosition = (p: number) => {
+    const i = items.findIndex((x) => x.position === p);
+    if (i >= 0) goTo(i);
   };
 
   const cells: NavCell[] = useMemo(
@@ -288,45 +306,11 @@ export function TestSession({ view, endpoints }: { view: AttemptView; endpoints:
       </span>
     );
 
-  return (
-    <div className="flex-1 flex flex-col bg-bg min-h-0">
-      <header className="sticky top-0 z-10 bg-navy text-white px-4 pt-3.5 pb-3 flex flex-col gap-2.5">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex flex-col gap-0.5 min-w-0">
-            <span className="text-xs text-side-sub">Kiểm tra{view.attempt.className ? ` · ${classLabel(view.attempt.className)}` : ""}</span>
-            <span className="text-[15px] font-semibold truncate">{view.attempt.examTitle}</span>
-          </div>
-          {left !== null && <Timer ms={left} />}
-        </div>
-        <div className="flex items-center gap-2.5 text-xs text-side-sub">
-          <button
-            type="button"
-            onClick={() => setSheet(true)}
-            className="font-semibold text-white bg-transparent border-none p-0 min-h-8 underline-offset-2 hover:underline"
-          >
-            Câu {pos}/{total}
-          </button>
-          <div
-            className="flex-1 h-1.5 bg-navy-2 rounded-[3px] overflow-hidden"
-            role="progressbar"
-            aria-label="Số câu đã làm"
-            aria-valuemin={0}
-            aria-valuemax={total}
-            aria-valuenow={answeredCount}
-          >
-            <div className="h-full bg-[#6FB3E0]" style={{ width: `${total ? Math.round((answeredCount / total) * 100) : 0}%` }} />
-          </div>
-          <span aria-live="polite">{saveLabel}</span>
-        </div>
-      </header>
+  const prevLabel = index === 0 ? "‹ Câu trước" : `‹ Câu ${items[index - 1]!.position}`;
+  const nextLabel = isLast ? "Nộp bài ›" : `Câu ${items[index + 1]!.position} ›`;
 
-      {timeUp && (
-        <div role="status" className="bg-warn-bg text-warn-text text-[13px] px-4 py-2.5 text-center">
-          {submitError ?? "Hết giờ. Đang nộp bài…"}
-        </div>
-      )}
-
-      <main ref={mainRef} className="flex-1 overflow-auto px-4 py-3.5 flex flex-col gap-3">
+  const question = (
+    <>
         {group && (
           <section className="bg-tab rounded-xl px-3.5 py-3 flex flex-col gap-1.5">
             <span className="text-xs font-semibold text-navy-2">
@@ -366,42 +350,150 @@ export function TestSession({ view, endpoints }: { view: AttemptView; endpoints:
             value={cur.response}
             disabled={timeUp}
             onChange={(r) => update(item.number, { response: r })}
+            twoColumns={wide}
           />
         </section>
-      </main>
+    </>
+  );
 
-      <nav aria-label="Chuyển câu" className="sticky bottom-0 bg-white border-t border-line px-4 pt-2.5 pb-4 flex items-center gap-2.5">
-        <button
-          type="button"
-          disabled={index === 0}
-          onClick={() => goTo(index - 1)}
-          className="flex-1 min-h-12 rounded-[10px] border border-border bg-white text-navy text-[15px] font-semibold disabled:opacity-50"
-        >
-          {index === 0 ? "‹ Câu trước" : `‹ Câu ${items[index - 1]!.position}`}
-        </button>
-        <button
-          type="button"
-          aria-label="Danh sách câu hỏi"
-          onClick={() => setSheet(true)}
-          className="w-12 h-12 rounded-[10px] border border-border bg-white text-navy flex items-center justify-center"
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <rect x="4" y="4" width="6" height="6" rx="1" />
-            <rect x="14" y="4" width="6" height="6" rx="1" />
-            <rect x="4" y="14" width="6" height="6" rx="1" />
-            <rect x="14" y="14" width="6" height="6" rx="1" />
-          </svg>
-        </button>
-        <button
-          type="button"
-          onClick={() => (isLast ? setSheet(true) : goTo(index + 1))}
-          className="flex-1 min-h-12 rounded-[10px] border-none bg-blue text-white text-[15px] font-semibold"
-        >
-          {isLast ? "Nộp bài ›" : `Câu ${items[index + 1]!.position} ›`}
-        </button>
-      </nav>
+  return (
+    <div className="flex-1 flex flex-col bg-bg min-h-0">
+      <header className={`bg-navy text-white flex flex-col gap-2.5 ${wide ? "px-7 py-3.5" : "sticky top-0 z-10 px-4 pt-3.5 pb-3"}`}>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col gap-0.5 min-w-0">
+            <span className="text-xs text-side-sub">Kiểm tra{view.attempt.className ? ` · ${classLabel(view.attempt.className)}` : ""}</span>
+            <span className="text-[15px] font-semibold truncate">{view.attempt.examTitle}</span>
+          </div>
+          {wide ? (
+            <span aria-live="polite" className="shrink-0 text-[13px] text-side-sub">{saveLabel}</span>
+          ) : (
+            left !== null && <Timer ms={left} />
+          )}
+        </div>
+        {!wide && (
+          <div className="flex items-center gap-2.5 text-xs text-side-sub">
+            <button
+              type="button"
+              onClick={() => setSheet(true)}
+              className="font-semibold text-white bg-transparent border-none p-0 min-h-8 underline-offset-2 hover:underline"
+            >
+              Câu {pos}/{total}
+            </button>
+            <div
+              className="flex-1 h-1.5 bg-navy-2 rounded-[3px] overflow-hidden"
+              role="progressbar"
+              aria-label="Số câu đã làm"
+              aria-valuemin={0}
+              aria-valuemax={total}
+              aria-valuenow={answeredCount}
+            >
+              <div className="h-full bg-[#6FB3E0]" style={{ width: `${total ? Math.round((answeredCount / total) * 100) : 0}%` }} />
+            </div>
+            <span aria-live="polite">{saveLabel}</span>
+          </div>
+        )}
+      </header>
 
-      {sheet && (
+      {timeUp && (
+        <div role="status" className={`bg-warn-bg text-warn-text text-[13px] px-4 py-2.5 text-center ${wide ? "sticky top-0 z-10" : ""}`}>
+          {submitError ?? "Hết giờ. Đang nộp bài…"}
+        </div>
+      )}
+
+      {wide ? (
+        <div className="w-full max-w-[1200px] mx-auto flex flex-wrap items-start gap-6 px-7 py-6 box-border">
+          <main ref={mainRef} className="flex-[999_1_560px] min-w-0 flex flex-col gap-3.5">
+            {question}
+            <nav aria-label="Chuyển câu" className="flex justify-between gap-3">
+              <button
+                type="button"
+                disabled={index === 0}
+                onClick={() => goTo(index - 1)}
+                className="min-h-11 px-4 rounded-[10px] border border-border bg-white text-navy text-sm font-semibold disabled:opacity-50"
+              >
+                {prevLabel}
+              </button>
+              <button
+                type="button"
+                onClick={() => (isLast ? setConfirm(true) : goTo(index + 1))}
+                className="min-h-11 px-4 rounded-[10px] border-none bg-blue text-white text-sm font-semibold"
+              >
+                {nextLabel}
+              </button>
+            </nav>
+          </main>
+          <QuestionGridPanel
+            cells={testCells(cells)}
+            current={pos}
+            onPick={goToPosition}
+            top={
+              left !== null && (
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-[13px] text-muted">Thời gian còn lại</span>
+                  <Timer ms={left} />
+                </div>
+              )
+            }
+            legend="Xanh đậm: đã làm · Vàng: đánh dấu · Viền xanh: câu hiện tại"
+            footer={
+              <button type="button" onClick={() => setConfirm(true)} className="min-h-11 px-4 rounded-[10px] border-none bg-navy text-white text-sm font-semibold">
+                Nộp bài
+              </button>
+            }
+          />
+        </div>
+      ) : (
+        <>
+          <main ref={mainRef} className="flex-1 overflow-auto px-4 py-3.5 flex flex-col gap-3">
+            {question}
+          </main>
+
+          <nav aria-label="Chuyển câu" className="sticky bottom-0 bg-white border-t border-line px-4 pt-2.5 pb-4 flex items-center gap-2.5">
+            <button
+              type="button"
+              disabled={index === 0}
+              onClick={() => goTo(index - 1)}
+              className="flex-1 min-h-12 rounded-[10px] border border-border bg-white text-navy text-[15px] font-semibold disabled:opacity-50"
+            >
+              {prevLabel}
+            </button>
+            <button
+              type="button"
+              aria-label="Danh sách câu hỏi"
+              onClick={() => setSheet(true)}
+              className="w-12 h-12 rounded-[10px] border border-border bg-white text-navy flex items-center justify-center"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <rect x="4" y="4" width="6" height="6" rx="1" />
+                <rect x="14" y="4" width="6" height="6" rx="1" />
+                <rect x="4" y="14" width="6" height="6" rx="1" />
+                <rect x="14" y="14" width="6" height="6" rx="1" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={() => (isLast ? setSheet(true) : goTo(index + 1))}
+              className="flex-1 min-h-12 rounded-[10px] border-none bg-blue text-white text-[15px] font-semibold"
+            >
+              {nextLabel}
+            </button>
+          </nav>
+        </>
+      )}
+
+      {/* Closed at time-up so the auto-submit banner is visible. */}
+      {wide && confirm && !timeUp && (
+        <SubmitConfirm
+          blank={cells.filter((c) => !c.answered).map((c) => c.position)}
+          remainingMs={left}
+          submitting={submitting}
+          error={submitError}
+          onClose={() => setConfirm(false)}
+          onSubmit={() => void submit(false)}
+        />
+      )}
+
+      {!wide && sheet && (
         <QuestionNavSheet
           title={view.attempt.examTitle}
           cells={cells}
@@ -411,8 +503,7 @@ export function TestSession({ view, endpoints }: { view: AttemptView; endpoints:
           submitting={submitting}
           error={timeUp ? null : submitError}
           onPick={(p) => {
-            const i = items.findIndex((x) => x.position === p);
-            if (i >= 0) goTo(i);
+            goToPosition(p);
             setSheet(false);
           }}
           onClose={() => setSheet(false)}

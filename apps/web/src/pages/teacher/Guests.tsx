@@ -8,6 +8,7 @@ import { ErrorBox } from "../../components/teacher/ErrorBox";
 import { api } from "../../lib/api";
 import { formatDayMonthHm, formatScore } from "../../lib/format";
 import { formatPhone, teacherError } from "../../lib/teacher-errors";
+import { TableScroll } from "../../components/TableScroll";
 
 const CHIP: Record<GuestStatus, string> = {
   new: "text-[#6B4300] bg-[#FFF4DC]",
@@ -149,7 +150,7 @@ export default function Guests() {
           aria-label="Lọc theo link"
           value={link}
           onChange={(e) => update({ link: e.target.value })}
-          className="h-10 border border-line rounded-[10px] px-2.5 text-sm bg-white"
+          className="h-10 min-w-0 max-w-full border border-line rounded-[10px] px-2.5 text-sm bg-white"
         >
           <option value="">Tất cả link</option>
           {links.data?.map((l) => (
@@ -168,7 +169,7 @@ export default function Guests() {
       {mark.isError && <ErrorBox>Không cập nhật được trạng thái. {teacherError(mark.error)}</ErrorBox>}
 
       {d && (
-        <div className="overflow-x-auto bg-white rounded-xl">
+        <TableScroll className="bg-white rounded-xl" label="Bảng khách">
           <table className="w-full min-w-[860px] text-sm text-left border-separate border-spacing-0">
             <thead>
               <tr className="text-xs text-muted">
@@ -203,7 +204,7 @@ export default function Guests() {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       )}
 
       {d && d.total > pageSize && (

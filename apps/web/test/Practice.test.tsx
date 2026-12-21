@@ -1,10 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider, type RouteObject } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AttemptView, Reveal1 } from "@ttc/core";
 import { routes } from "../src/router";
-import { mockApi, student } from "./helpers";
+import { mockApi, stubViewport, student } from "./helpers";
 
 const t = (s: string) => [{ type: "text" as const, text: s }];
 
@@ -162,4 +162,33 @@ describe("Practice", () => {
     unmount();
     await waitFor(() => expect(api.to("PUT", "/attempts/at1/answers")).toHaveLength(2));
   });
+});
+
+it("on desktop shows the grid with checked results and jumps to a question", async () => {
+  localStorage.clear();
+  stubViewport(1280);
+  setup(view({ checked: [{ number: 7, correct: false, points: 0, answer: "-3", solution: [], videoUrl: null }] }));
+  renderPractice();
+  const panel = await screen.findByRole("complementary", { name: "Bảng số câu" });
+  expect(within(panel).getByRole("button", { name: "Câu 1, sai" })).toHaveClass("bg-bad");
+  expect(within(panel).getByText("1/2 câu đã kiểm tra")).toBeInTheDocument();
+  fireEvent.click(within(panel).getByRole("button", { name: "Câu 2" }));
+  expect(screen.getByText("Câu hỏi hai")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Kiểm tra" })).toBeDisabled();
+});
+
+it("on desktop scrolls the page to the top when moving to the next question", async () => {
+  localStorage.clear();
+  stubViewport(1280);
+  const scrollTo = vi.fn();
+  Object.defineProperty(document.documentElement, "scrollTo", { value: scrollTo, configurable: true });
+  try {
+    setup(view({ checked: [{ number: 7, correct: true, points: 1, answer: "-3", solution: [], videoUrl: null }] }));
+    renderPractice();
+    fireEvent.click(await screen.findByRole("button", { name: "Câu tiếp theo ›" }));
+    expect(screen.getByText("Câu hỏi hai")).toBeInTheDocument();
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+  } finally {
+    delete (document.documentElement as { scrollTo?: unknown }).scrollTo;
+  }
 });

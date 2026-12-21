@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Thư viện học sinh trên máy tính</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F6FB2;text-decoration:none}a:hover{color:#0B4F6C}
+button,input,textarea,select{font-family:inherit}
+button{cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 940px; display: flex; flex-direction: column; background: #F4F7F9; font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #1B2730">
+<header style="background: #FFFFFF; border-bottom: 1px solid #D5E0E6; padding: 12px 24px; display: flex; align-items: center; gap: 24px; flex-wrap: wrap">
+  <a href="HsThuVienMayTinh.dc.html" style="display: flex; align-items: center; gap: 10px; color: #073B52"><img src="assets/logo-ttc.png" alt="" style="width: 40px; height: 40px; object-fit: contain"><span style="font-weight: 800; font-size: 16px">Toán Thực Chiến</span></a>
+  <label style="flex: 1 1 280px; max-width: 460px; display: flex; align-items: center; gap: 8px; border: 1px solid #C3D2DA; border-radius: 10px; padding: 0 12px; min-height: 44px; color: #52646F; background: #FFFFFF"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"></path></svg><input aria-label="Tìm bài, đề, sách" placeholder="Tìm bài, đề, sách (có dấu hoặc không dấu)" style="border: none; outline: none; flex: 1; font-size: 14px; background: transparent"></label>
+  <nav aria-label="Điều hướng chính" style="margin-left: auto; display: flex; gap: 20px; font-size: 14px; align-items: center">
+    <a href="HsThuVienMayTinh.dc.html" style="color: #073B52; font-weight: 700">Thư viện</a><a href="#de" style="color: #52646F">Đề được giao</a><a href="#kq" style="color: #52646F">Kết quả</a>
+    <button aria-label="Tài khoản" style="width: 44px; height: 44px; border-radius: 50%; border: none; background: #E6EFF4; color: #073B52; font-weight: 700">MA</button>
+  </nav>
+</header>
+<div style="flex: 1; display: flex; flex-wrap: wrap; width: 100%; max-width: 1280px; margin: 0 auto">
+  <aside aria-label="Danh mục" style="flex: 1 1 260px; max-width: 300px; box-sizing: border-box; padding: 20px 14px; background: #FFFFFF; border-right: 1px solid #D5E0E6; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; flex-wrap: wrap; gap: 8px"><button style="flex: 1 1 40%; min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; border: none; background: #073B52; color: #FFFFFF; font-weight: 700">Toán 10</button><button style="flex: 1 1 40%; min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; border: 1px solid #C3D2DA; background: #FFFFFF; color: #073B52; font-weight: 600">Toán 11</button><button aria-label="Toán 12, chưa được mở" style="flex: 1 1 40%; min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; border: 1px dashed #C3D2DA; background: #EEF3F6; color: #52646F"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3"></path></svg>Toán 12</button><button aria-label="THPTQG, chưa được mở" style="flex: 1 1 40%; min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; border: 1px dashed #C3D2DA; background: #EEF3F6; color: #52646F"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3"></path></svg>THPTQG</button><button aria-label="HSA, chưa được mở" style="flex: 1 1 40%; min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; border: 1px dashed #C3D2DA; background: #EEF3F6; color: #52646F"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3"></path></svg>HSA</button></div>
+    <div style="display: flex; flex-direction: column; gap: 2px"><a href="#muc" style="display: block; padding: 8px 8px 8px 8px; border-radius: 8px; font-size: 13px; line-height: 1.4; color: #1B2730">▾ Ôn tập</a><a href="#muc" style="display: block; padding: 8px 8px 8px 22px; border-radius: 8px; font-size: 13px; line-height: 1.4; color: #1B2730">▸ Chương 3. Hệ thức lượng trong tam giác</a><a href="#muc" style="display: block; padding: 8px 8px 8px 22px; border-radius: 8px; font-size: 13px; line-height: 1.4; color: #1B2730">▾ Chương 4. Vectơ</a><a href="#muc" style="display: block; padding: 8px 8px 8px 36px; border-radius: 8px; font-size: 13px; line-height: 1.4; color: #1B2730">▾ Ôn theo bài</a><a href="#muc" style="display: block; padding: 8px 8px 8px 50px; border-radius: 8px; font-size: 13px; line-height: 1.4; background: #E6EFF4; font-weight: 700; color: #073B52">Bài 1. Các khái niệm mở đầu</a><a href="#muc" style="display: block; padding: 8px 8px 8px 50px; border-radius: 8px; font-size: 13px; line-height: 1.4; color: #1B2730">Bài 2. Tổng và hiệu của hai vectơ</a><a href="#muc" style="display: block; padding: 8px 8px 8px 50px; border-radius: 8px; font-size: 13px; line-height: 1.4; color: #1B2730">Bài 3. Tích của một vectơ với một số</a><a href="#muc" style="display: block; padding: 8px 8px 8px 36px; border-radius: 8px; font-size: 13px; line-height: 1.4; color: #1B2730">▸ Ôn tổng hợp chương</a><a href="#muc" style="display: block; padding: 8px 8px 8px 22px; border-radius: 8px; font-size: 13px; line-height: 1.4; color: #1B2730">▸ Chương 5. Các số đặc trưng của mẫu số liệu</a><a href="#muc" style="display: block; padding: 8px 8px 8px 8px; border-radius: 8px; font-size: 13px; line-height: 1.4; color: #1B2730">▸ Giữa kỳ I</a><a href="#muc" style="display: block; padding: 8px 8px 8px 8px; border-radius: 8px; font-size: 13px; line-height: 1.4; color: #1B2730">▸ Cuối kỳ I</a><a href="#muc" style="display: block; padding: 8px 8px 8px 8px; border-radius: 8px; font-size: 13px; line-height: 1.4; color: #1B2730">▸ Sách và tài liệu</a></div>
+    <span style="font-size: 12px; color: #52646F; line-height: 1.5">Mục có khoá là chưa được thầy mở cho lớp của em.</span>
+  </aside>
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px 28px; display: flex; flex-direction: column; gap: 22px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <nav aria-label="Đường dẫn" style="font-size: 13px; color: #52646F; line-height: 1.5">Toán 10 › Ôn tập › Chương 4. Vectơ › Ôn theo bài</nav>
+      <h1 style="margin: 0; font-size: 26px; color: #073B52">Bài 1. Các khái niệm mở đầu</h1>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; padding-top: 6px"><button style="min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 13px; border: none; background: #073B52; color: #FFFFFF; font-weight: 600">Tất cả</button><button style="min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 13px; border: 1px solid #C3D2DA; background: #FFFFFF; color: #1B2730">Sách lý thuyết</button><button style="min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 13px; border: 1px solid #C3D2DA; background: #FFFFFF; color: #1B2730">Sách tóm tắt</button><button style="min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 13px; border: 1px solid #C3D2DA; background: #FFFFFF; color: #1B2730">Chuyên đề ôn</button><button style="min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 13px; border: 1px solid #C3D2DA; background: #FFFFFF; color: #1B2730">Đề thi</button></div>
+    </div>
+    <a href="#giao" style="display: flex; align-items: center; flex-wrap: wrap; gap: 12px; background: #073B52; color: #FFFFFF; border-radius: 14px; padding: 16px 18px">
+      <div style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #B9D3E0; font-weight: 700">KIỂM TRA LẤY ĐIỂM · hạn 24/12, 22:00</span><span style="font-size: 17px; font-weight: 700">Kiểm tra 15 phút — Chương 4. Vectơ</span></div>
+      <span style="background: #FFFFFF; color: #073B52; border-radius: 8px; padding: 10px 16px; font-size: 14px; font-weight: 700">Vào làm</span>
+    </a>
+    <section style="display: flex; flex-direction: column; gap: 10px"><div style="display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px"><h2 style="margin: 0; font-size: 17px; color: #073B52">Tài liệu</h2></div><div style="background: #FFFFFF; border-radius: 12px; padding: 14px; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; box-shadow: 0 1px 2px rgba(7,59,82,0.08); color: #1B2730">
+  <div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 15px; font-weight: 600">Lý thuyết: Các khái niệm mở đầu về vectơ</span><span style="font-size: 13px; color: #52646F">Sách lý thuyết · PDF, 6 trang</span></div>
+  <span style="font-size: 11px; font-weight: 700; color: #0B4F6C; background: #E6EFF4; border-radius: 6px; padding: 3px 8px; white-space: nowrap">LÝ THUYẾT</span>
+  <span style="font-size: 13px; font-weight: 700; color: #1F6FB2; white-space: nowrap">Đọc ›</span>
+</div><div style="background: #FFFFFF; border-radius: 12px; padding: 14px; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; box-shadow: 0 1px 2px rgba(7,59,82,0.08); color: #1B2730">
+  <div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 15px; font-weight: 600">Tóm tắt công thức và dạng bài</span><span style="font-size: 13px; color: #52646F">Sách tóm tắt · PDF, 2 trang</span></div>
+  <span style="font-size: 11px; font-weight: 700; color: #0B4F6C; background: #E6EFF4; border-radius: 6px; padding: 3px 8px; white-space: nowrap">TÓM TẮT</span>
+  <span style="font-size: 13px; font-weight: 700; color: #1F6FB2; white-space: nowrap">Đọc ›</span>
+</div></section>
+    <section style="display: flex; flex-direction: column; gap: 10px"><div style="display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px"><h2 style="margin: 0; font-size: 17px; color: #073B52">Ôn theo bài</h2><span style="font-size: 12px; color: #52646F">Làm không giới hạn, xem lời giải ngay</span></div><a href="HsLamBaiMayTinh.dc.html" style="background: #FFFFFF; border-radius: 12px; padding: 14px; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; box-shadow: 0 1px 2px rgba(7,59,82,0.08); color: #1B2730">
+  <div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 15px; font-weight: 600">Luyện nhanh: phương, hướng, độ dài</span><span style="font-size: 13px; color: #52646F">12 câu · không giới hạn giờ</span></div>
+  <span style="font-size: 11px; font-weight: 700; color: #1E6B45; background: #E3F2EA; border-radius: 6px; padding: 3px 8px; white-space: nowrap">ÔN TẬP</span>
+  <span style="font-size: 13px; font-weight: 700; color: #1F6FB2; white-space: nowrap">4/12 câu · Ôn tiếp ›</span>
+</a><div style="background: #FFFFFF; border-radius: 12px; padding: 14px; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; box-shadow: 0 1px 2px rgba(7,59,82,0.08); color: #1B2730">
+  <div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 15px; font-weight: 600">Vectơ bằng nhau, vectơ đối</span><span style="font-size: 13px; color: #52646F">10 câu · không giới hạn giờ</span></div>
+  <span style="font-size: 11px; font-weight: 700; color: #1E6B45; background: #E3F2EA; border-radius: 6px; padding: 3px 8px; white-space: nowrap">ÔN TẬP</span>
+  <span style="font-size: 13px; font-weight: 700; color: #1F6FB2; white-space: nowrap">Bắt đầu ›</span>
+</div><a href="HsNopTuLuanMayTinh.dc.html" style="background: #FFFFFF; border-radius: 12px; padding: 14px; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; box-shadow: 0 1px 2px rgba(7,59,82,0.08); color: #1B2730">
+  <div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 15px; font-weight: 600">Tự luận: chứng minh đẳng thức vectơ</span><span style="font-size: 13px; color: #52646F">2 câu · nộp ảnh hoặc gõ, thầy chấm</span></div>
+  <span style="font-size: 11px; font-weight: 700; color: #6B4300; background: #FFF4DC; border-radius: 6px; padding: 3px 8px; white-space: nowrap">TỰ LUẬN</span>
+  <span style="font-size: 13px; font-weight: 700; color: #1F6FB2; white-space: nowrap">Làm bài ›</span>
+</a></section>
+    <section style="display: flex; flex-direction: column; gap: 10px"><div style="display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px"><h2 style="margin: 0; font-size: 17px; color: #073B52">Tự kiểm tra và thi thử</h2><span style="font-size: 12px; color: #52646F">Máy chấm ngay, không tính vào bảng điểm lớp</span></div><div style="background: #FFFFFF; border-radius: 12px; padding: 14px; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; box-shadow: 0 1px 2px rgba(7,59,82,0.08); color: #1B2730">
+  <div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 15px; font-weight: 600">Tự kiểm tra 15 phút — Bài 1</span><span style="font-size: 13px; color: #52646F">10 câu · 15 phút</span></div>
+  <span style="font-size: 11px; font-weight: 700; color: #6B4300; background: #FFF4DC; border-radius: 6px; padding: 3px 8px; white-space: nowrap">THI THỬ</span>
+  <span style="font-size: 13px; font-weight: 700; color: #1F6FB2; white-space: nowrap">Bắt đầu ›</span>
+</div></section>
+  </main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -51,7 +51,7 @@ export default function Account() {
   };
 
   return (
-    <>
+    <div className="flex-1 flex flex-col min-h-0 lg:w-full lg:mx-auto lg:max-w-[760px]">
       <header className="bg-navy text-white px-4 pt-7 pb-[22px] flex items-center gap-3.5">
         <span className="w-16 h-16 rounded-full bg-white text-navy text-[22px] font-extrabold flex items-center justify-center">{initials(user.displayName)}</span>
         <div className="flex flex-col gap-[3px]">
@@ -127,6 +127,6 @@ export default function Account() {
           Đăng xuất
         </button>
       </div>
-    </>
+    </div>
   );
 }

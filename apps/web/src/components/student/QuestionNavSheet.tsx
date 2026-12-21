@@ -17,6 +17,25 @@ type Props = {
   onSubmit: () => void;
 };
 
+export function cellLabel(c: NavCell): string {
+  return `Câu ${c.position}${c.flagged ? `, đã đánh dấu${c.answered ? "" : ", chưa làm"}` : ""}`;
+}
+
+/** Warning shown before submitting, with the unanswered question numbers. */
+export function SubmitWarning({ blank }: { blank: number[] }) {
+  return (
+    <div className="bg-warn-bg rounded-[10px] px-3 py-2.5 text-[13px] text-warn-text leading-normal">
+      {blank.length > 0 ? (
+        <>
+          Bạn còn <b>{blank.length} câu chưa làm</b> (câu {blank.join(", ")}). Sau khi nộp sẽ không sửa được.
+        </>
+      ) : (
+        <>Bạn đã làm hết các câu. Sau khi nộp sẽ không sửa được.</>
+      )}
+    </div>
+  );
+}
+
 /** Bottom sheet danh sách câu và nộp bài (design HsNopBai). */
 export function QuestionNavSheet({ title, cells, current, remainingMs, clock, submitting, error, onPick, onClose, onSubmit }: Props) {
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -83,7 +102,7 @@ export function QuestionNavSheet({ title, cells, current, remainingMs, clock, su
                 <button
                   key={c.position}
                   type="button"
-                  aria-label={`Câu ${c.position}${c.flagged ? `, đã đánh dấu${c.answered ? "" : ", chưa làm"}` : ""}`}
+                  aria-label={cellLabel(c)}
                   aria-current={c.position === current ? "true" : undefined}
                   onClick={() => onPick(c.position)}
                   className={`h-[38px] rounded-lg text-[13px] font-semibold box-border ${cls} ${
@@ -95,16 +114,7 @@ export function QuestionNavSheet({ title, cells, current, remainingMs, clock, su
               );
             })}
           </div>
-          <div className="bg-warn-bg rounded-[10px] px-3 py-2.5 text-[13px] text-warn-text leading-normal">
-            {blank.length > 0 ? (
-              <>
-                Bạn còn <b>{blank.length} câu chưa làm</b> (câu {blank.map((c) => c.position).join(", ")}). Sau khi nộp sẽ không sửa
-                được.
-              </>
-            ) : (
-              <>Bạn đã làm hết các câu. Sau khi nộp sẽ không sửa được.</>
-            )}
-          </div>
+          <SubmitWarning blank={blank.map((c) => c.position)} />
           {error && (
             <p role="alert" className="m-0 text-[13px] text-bad text-center">
               {error}

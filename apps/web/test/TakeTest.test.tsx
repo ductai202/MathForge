@@ -4,7 +4,7 @@ import { createMemoryRouter, RouterProvider, type RouteObject } from "react-rout
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AttemptView } from "@ttc/core";
 import { routes } from "../src/router";
-import { mockApi, student } from "./helpers";
+import { mockApi, stubViewport, student } from "./helpers";
 
 const t = (s: string) => [{ type: "text" as const, text: s }];
 
@@ -334,5 +334,93 @@ describe("AnswerInput", () => {
     expect(body.answers).toContainEqual({ number: 1, response: { tf: [null, true, null, null] } });
     expect(body.answers).toContainEqual({ number: 3, response: { text: "−1/," } });
     vi.useRealTimers();
+  });
+});
+
+describe("TakeTest on desktop", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("shows the question grid beside the question and submits after confirming", async () => {
+    stubViewport(1280);
+    const api = setup(view());
+    renderTake();
+    const panel = await screen.findByRole("complementary", { name: "Bảng số câu" });
+    expect(screen.queryByRole("button", { name: "Danh sách câu hỏi" })).toBeNull();
+    expect(screen.getAllByRole("timer")).toHaveLength(1);
+    expect(within(panel).getByRole("timer")).toBeInTheDocument();
+    const cells = within(panel).getAllByRole("button", { name: /^Câu \d+/ });
+    expect(cells.map((c) => c.textContent)).toEqual(["1", "2", "3", "4"]);
+    expect(within(panel).getByRole("button", { name: "Câu 1" })).toHaveAttribute("aria-current", "true");
+    expect(within(panel).getByRole("button", { name: "Câu 4" })).toHaveClass("bg-navy"); // number 3 answered
+    fireEvent.click(within(panel).getByRole("button", { name: "Câu 3" }));
+    expect(screen.getByText("Câu hỏi ba")).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Câu 3" })).toHaveAttribute("aria-current", "true");
+
+    fireEvent.click(within(panel).getByRole("button", { name: "Nộp bài" }));
+    const dlg = screen.getByRole("dialog", { name: "Nộp bài" });
+    expect(dlg).toHaveTextContent("3 câu chưa làm");
+    expect(api.to("POST", "/attempts/at1/submit")).toHaveLength(0);
+    fireEvent.click(within(dlg).getByRole("button", { name: "Nộp bài" }));
+    expect(await screen.findByText("TRANG KẾT QUẢ")).toBeInTheDocument();
+    expect(api.to("POST", "/attempts/at1/submit")).toHaveLength(1);
+  });
+
+  it("closes the confirm dialog with Làm tiếp without submitting", async () => {
+    stubViewport(1280);
+    const api = setup(view());
+    renderTake();
+    const panel = await screen.findByRole("complementary", { name: "Bảng số câu" });
+    fireEvent.click(within(panel).getByRole("button", { name: "Nộp bài" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Nộp bài" })).getByRole("button", { name: "Làm tiếp" }));
+    expect(screen.queryByRole("dialog", { name: "Nộp bài" })).toBeNull();
+    expect(api.to("POST", "/attempts/at1/submit")).toHaveLength(0);
+  });
+
+  it("shows the remaining time inside the confirm dialog", async () => {
+    stubViewport(1280);
+    setup(view());
+    renderTake();
+    const panel = await screen.findByRole("complementary", { name: "Bảng số câu" });
+    fireEvent.click(within(panel).getByRole("button", { name: "Nộp bài" }));
+    expect(screen.getByRole("dialog", { name: "Nộp bài" })).toHaveTextContent(/Còn 52 phút \d+ giây/);
+  });
+
+  it("closes the confirm dialog at time-up and keeps the retry message visible", async () => {
+    stubViewport(1280);
+    setup(view({ deadlineMs: 1500 }), { "POST /attempts/at1/submit": { status: 500, json: { error: "internal" } } });
+    renderTake();
+    const panel = await screen.findByRole("complementary", { name: "Bảng số câu" });
+    fireEvent.click(within(panel).getByRole("button", { name: "Nộp bài" }));
+    const banner = await screen.findByText("Hết giờ nhưng chưa nộp được bài. Đang thử lại…");
+    expect(banner).toHaveClass("sticky", "top-0");
+    expect(screen.queryByRole("dialog", { name: "Nộp bài" })).toBeNull();
+  });
+
+  it("forgets an open confirm dialog or sheet when the viewport crosses lg", async () => {
+    const vp = stubViewport(1280);
+    setup(view());
+    renderTake();
+    const panel = await screen.findByRole("complementary", { name: "Bảng số câu" });
+    fireEvent.click(within(panel).getByRole("button", { name: "Nộp bài" }));
+    act(() => vp.resize(800));
+    fireEvent.click(screen.getByRole("button", { name: "Danh sách câu hỏi" }));
+    act(() => vp.resize(1280));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    act(() => vp.resize(800));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps the current question and answers when the viewport crosses lg", async () => {
+    const vp = stubViewport(1280);
+    setup(view());
+    renderTake();
+    await screen.findByRole("complementary", { name: "Bảng số câu" });
+    fireEvent.click(choices()[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Câu 2 ›" }));
+    act(() => vp.resize(800));
+    expect(screen.getByText("Câu hỏi hai")).toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "Bảng số câu" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "‹ Câu 1" }));
+    expect(choices()[0]).toHaveAttribute("aria-pressed", "true");
   });
 });

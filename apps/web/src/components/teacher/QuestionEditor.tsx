@@ -7,6 +7,7 @@ import { useDialogFocus } from "../../lib/useDialogFocus";
 import { QuestionView, isFlagged } from "../QuestionView";
 import { RichContent } from "../RichContent";
 import { AnswerFields, CHOICES, STATEMENTS, answerDraft, answerPatch, splitList, type AnswerDraft } from "./AnswerFields";
+import { TableScroll } from "../TableScroll";
 
 const LEVELS = ["NB", "TH", "VD", "VDC"];
 const KEEP_ORDER = "Không đổi thứ tự phương án/ý: bài đã làm lưu theo chữ A–D / a–d";
@@ -130,7 +131,7 @@ function BlocksField({ label, blocks, onChange, rows = 2 }: { label: string; blo
           const n = ++tables;
           const name = n === 1 ? label : `${label} (bảng ${n})`;
           return (
-            <div key={i} className="overflow-x-auto">
+            <TableScroll key={i}>
               <table className="border-collapse">
                 <tbody>
                   {b.rows.map((row, r) => (
@@ -156,7 +157,7 @@ function BlocksField({ label, blocks, onChange, rows = 2 }: { label: string; blo
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableScroll>
           );
         }
         return (
@@ -279,7 +280,7 @@ export function QuestionEditor({
                   id={`${id}-level`}
                   value={draft.level}
                   onChange={(e) => update({ level: e.target.value })}
-                  className="h-11 border border-border rounded-lg px-2.5 text-sm bg-white box-border"
+                  className="h-11 max-w-full border border-border rounded-lg px-2.5 text-sm bg-white box-border"
                 >
                   <option value="">Chưa đặt</option>
                   {(!before.level || LEVELS.includes(before.level) ? LEVELS : [...LEVELS, before.level]).map((l) => (

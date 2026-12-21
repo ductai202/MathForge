@@ -1,8 +1,11 @@
+import { useCallback, useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Navigate, Outlet, useLocation, useNavigate } from "react-router";
-import { TeacherSidebar, type SidebarKey } from "../../components/TeacherSidebar";
+import { TeacherDrawer, TeacherTopBar } from "../../components/teacher/TeacherTopBar";
+import { sidebarLabel, TeacherSidebar, type SidebarKey } from "../../components/TeacherSidebar";
 import { api, ApiError, errorMessage } from "../../lib/api";
 import { useMe } from "../../lib/auth";
+import { useMediaQuery } from "../../lib/useMediaQuery";
 import { useTeacherSettings } from "./Settings";
 
 function activeKey(pathname: string): SidebarKey {
@@ -32,6 +35,11 @@ export default function TeacherLayout() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { pathname } = useLocation();
+  const [menu, setMenu] = useState(false);
+  const close = useCallback(() => setMenu(false), []);
+  // The drawer is hidden from md (Tailwind), so drop it and its focus trap too.
+  const wide = useMediaQuery("(min-width: 48rem)");
+  useEffect(close, [pathname, wide, close]);
 
   const logout = useMutation({
     mutationFn: () => api<void>("/auth/logout", { method: "POST" }),
@@ -65,12 +73,18 @@ export default function TeacherLayout() {
     );
   }
 
+  const active = activeKey(pathname);
+  const logoUrl = settings.data?.logoUrl;
+  const sidebar = (onNavigate?: () => void) => (
+    <TeacherSidebar active={active} userName={user.displayName} logoUrl={logoUrl} onLogout={() => logout.mutate()} onNavigate={onNavigate} />
+  );
+
   return (
-    <div className="min-h-dvh flex flex-wrap bg-bg text-ink">
-      <div className="flex-[1_1_220px] max-w-60 bg-navy flex">
-        <TeacherSidebar active={activeKey(pathname)} userName={user.displayName} logoUrl={settings.data?.logoUrl} onLogout={() => logout.mutate()} />
-      </div>
-      <main className="flex-[999_1_560px] min-w-0 px-8 py-7 flex flex-col gap-5 box-border">
+    <div className="min-h-dvh flex flex-col md:flex-row bg-bg text-ink">
+      <div className="hidden md:flex w-60 shrink-0 bg-navy">{sidebar()}</div>
+      <TeacherTopBar title={sidebarLabel(active)} logoUrl={logoUrl} onOpenMenu={() => setMenu(true)} />
+      {menu && <TeacherDrawer onClose={close}>{sidebar(close)}</TeacherDrawer>}
+      <main className="flex-1 min-w-0 px-4 py-4 md:px-8 md:py-7 flex flex-col gap-5 box-border">
         <Outlet context={{ user }} />
       </main>
     </div>

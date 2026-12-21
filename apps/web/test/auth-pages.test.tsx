@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { mockApi, renderRoute, student } from "./helpers";
+import { mockApi, renderRoute, stubViewport, student } from "./helpers";
 
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
@@ -42,6 +42,15 @@ describe("Login routing", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/pending"));
     expect(await screen.findByRole("heading", { name: "Đã gửi yêu cầu" })).toBeInTheDocument();
   });
+});
+
+it("keeps the centred phone frame on desktop for login", async () => {
+  stubViewport(1280);
+  mockApi();
+  const { container } = renderRoute("/login");
+  expect(await screen.findByRole("heading", { name: "Đăng nhập" })).toBeInTheDocument();
+  expect(container.querySelector(".sm\\:max-w-\\[390px\\]")).not.toBeNull();
+  expect(container.querySelector('[data-layout="desktop"]')).toBeNull();
 });
 
 describe("Register", () => {

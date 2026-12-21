@@ -145,7 +145,7 @@ export default function Assign() {
         >
           <label className={LABEL}>
             Đề
-            <select value={examId} onChange={(e) => { setExamId(e.target.value); setDuration(null); }} className={`${INPUT} h-11 text-sm`}>
+            <select value={examId} onChange={(e) => { setExamId(e.target.value); setDuration(null); }} className={`${INPUT} h-11 text-sm w-full min-w-0 max-w-full`}>
               {published.map((e) => (
                 <option key={e.id} value={e.id}>{`${e.title} — ${e.code} (${e.questionCount} câu)`}</option>
               ))}
@@ -230,7 +230,7 @@ export default function Assign() {
           <div className="grid grid-cols-2 gap-3">
             <label className={LABEL}>
               Số lần làm tối đa
-              <select value={maxAttempts} onChange={(e) => setMaxAttempts(e.target.value)} className={INPUT}>
+              <select value={maxAttempts} onChange={(e) => setMaxAttempts(e.target.value)} className={`${INPUT} w-full min-w-0 max-w-full`}>
                 <option value="1">1 lần</option>
                 <option value="2">2 lần</option>
                 <option value="unlimited">Không giới hạn</option>

@@ -78,7 +78,7 @@ export default function AssignmentDetail() {
   );
 
   return (
-    <>
+    <div className="flex-1 flex flex-col min-h-0 lg:w-full lg:mx-auto lg:max-w-[760px]">
       <header className="bg-navy text-white px-4 pt-2.5 pb-[22px] flex flex-col gap-2.5">
         <Link to="/" aria-label="Quay lại" className="w-11 h-11 -ml-2.5 flex items-center justify-center text-white">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -136,6 +136,6 @@ export default function AssignmentDetail() {
         {start.error && <p role="alert" className="m-0 text-[13px] text-bad text-center">{studentError(start.error)}</p>}
         {action}
       </div>
-    </>
+    </div>
   );
 }

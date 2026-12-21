@@ -1,45 +1,623 @@
-{"v":3,"createdOnFiles":{"v":1,"at":"2026-12-16T10:00:00Z"},"title":"Toán Thực Chiến — toàn bộ màn hình","launch":{"view":"canvas","page":"auth"},
-"pages":[{"id":"auth","name":"Đăng nhập & tài khoản"},{"id":"hs","name":"Học sinh"},{"id":"khach","name":"Khách"},{"id":"gv","name":"Giáo viên"}],
-"boards":{
-"Main.dc.html":{"x":0,"y":0,"w":390,"h":844,"title":"Đăng nhập","page":"auth","is_interactive":true},
-"DangKy.dc.html":{"x":470,"y":0,"w":390,"h":844,"title":"Đăng ký","page":"auth","is_interactive":true},
-"ChoDuyet.dc.html":{"x":940,"y":0,"w":390,"h":844,"title":"Chờ thầy duyệt","page":"auth","is_interactive":true},
-"QuenMatKhau.dc.html":{"x":1410,"y":0,"w":390,"h":844,"title":"Quên mật khẩu","page":"auth","is_interactive":true},
-"DoiMatKhau.dc.html":{"x":1880,"y":0,"w":390,"h":844,"title":"Đổi mật khẩu lần đầu","page":"auth","is_interactive":true},
-"HsTrangChu.dc.html":{"x":0,"y":0,"w":390,"h":844,"title":"Trang chủ","page":"hs","is_interactive":true},
-"HsChiTietDe.dc.html":{"x":470,"y":0,"w":390,"h":844,"title":"Trước khi làm bài","page":"hs","is_interactive":true},
-"HsLamBai.dc.html":{"x":940,"y":0,"w":390,"h":844,"title":"Làm bài kiểm tra","page":"hs","is_interactive":true},
-"HsNopBai.dc.html":{"x":1410,"y":0,"w":390,"h":844,"title":"Danh sách câu & nộp bài","page":"hs","is_interactive":true},
-"HsOnTap.dc.html":{"x":1880,"y":0,"w":390,"h":844,"title":"Chế độ ôn tập","page":"hs","is_interactive":true},
-"HsKetQua.dc.html":{"x":2350,"y":0,"w":390,"h":1000,"title":"Kết quả & xem lại","page":"hs","is_interactive":true},
-"HsLichSu.dc.html":{"x":2820,"y":0,"w":390,"h":844,"title":"Lịch sử & thống kê","page":"hs","is_interactive":true},
-"HsTaiLieu.dc.html":{"x":3290,"y":0,"w":390,"h":844,"title":"Tài liệu","page":"hs","is_interactive":true},
-"HsTaiKhoan.dc.html":{"x":3760,"y":0,"w":390,"h":844,"title":"Tài khoản","page":"hs","is_interactive":true},
-"HsTabBar.dc.html":{"x":0,"y":1240,"w":390,"h":70,"title":"Thành phần · Thanh tab","page":"hs"},
-"KhachVao.dc.html":{"x":0,"y":0,"w":390,"h":844,"title":"Nhập thông tin","page":"khach","is_interactive":true},
-"KhachKetQua.dc.html":{"x":470,"y":0,"w":390,"h":844,"title":"Kết quả & đăng ký tư vấn","page":"khach","is_interactive":true},
-"KhachLinkDaDung.dc.html":{"x":940,"y":0,"w":390,"h":844,"title":"Link đã dùng / hết hạn","page":"khach","is_interactive":true},
-"GvTongQuan.dc.html":{"x":0,"y":0,"w":1280,"h":860,"title":"Tổng quan","page":"gv","expand":"fill","is_interactive":true},
-"GvDanhSachDe.dc.html":{"x":1360,"y":0,"w":1280,"h":860,"title":"Đề thi","page":"gv","expand":"fill","is_interactive":true},
-"GvXemTruoc.dc.html":{"x":2720,"y":0,"w":1280,"h":1060,"title":"Xem trước đề","page":"gv","expand":"fill","is_interactive":true},
-"GvNhapDe.dc.html":{"x":0,"y":1200,"w":1280,"h":860,"title":"Nhập đề","page":"gv","expand":"fill","is_interactive":true},
-"GvNganHang.dc.html":{"x":1360,"y":1200,"w":1280,"h":900,"title":"Ngân hàng câu hỏi","page":"gv","expand":"fill","is_interactive":true},
-"GvLopHoc.dc.html":{"x":2720,"y":1200,"w":1280,"h":860,"title":"Lớp học","page":"gv","expand":"fill","is_interactive":true},
-"GvChiTietLop.dc.html":{"x":0,"y":2400,"w":1280,"h":900,"title":"Chi tiết lớp","page":"gv","expand":"fill","is_interactive":true},
-"GvGiaoDe.dc.html":{"x":1360,"y":2400,"w":1280,"h":1000,"title":"Giao đề","page":"gv","expand":"fill","is_interactive":true},
-"GvBangDiem.dc.html":{"x":2720,"y":2400,"w":1280,"h":960,"title":"Bảng điểm & thống kê","page":"gv","expand":"fill","is_interactive":true},
-"GvLinkKhach.dc.html":{"x":0,"y":3600,"w":1280,"h":900,"title":"Link khách","page":"gv","expand":"fill","is_interactive":true},
-"GvDanhSachKhach.dc.html":{"x":1360,"y":3600,"w":1280,"h":860,"title":"Danh sách khách","page":"gv","expand":"fill","is_interactive":true},
-"GvTaiLieu.dc.html":{"x":2720,"y":3600,"w":1280,"h":860,"title":"Tài liệu","page":"gv","expand":"fill","is_interactive":true},
-"GvKhoaApi.dc.html":{"x":0,"y":4800,"w":1280,"h":860,"title":"Khoá API","page":"gv","expand":"fill","is_interactive":true},
-"GvCaiDat.dc.html":{"x":1360,"y":4800,"w":1280,"h":900,"title":"Cài đặt","page":"gv","expand":"fill","is_interactive":true},
-"GvSidebar.dc.html":{"x":4080,"y":0,"w":240,"h":900,"title":"Thành phần · Menu giáo viên","page":"gv"}
-},
-"order":["Main.dc.html","DangKy.dc.html","ChoDuyet.dc.html","QuenMatKhau.dc.html","DoiMatKhau.dc.html","HsTabBar.dc.html","HsTrangChu.dc.html","HsChiTietDe.dc.html","HsLamBai.dc.html","HsNopBai.dc.html","HsOnTap.dc.html","HsKetQua.dc.html","HsLichSu.dc.html","HsTaiLieu.dc.html","HsTaiKhoan.dc.html","KhachVao.dc.html","KhachKetQua.dc.html","KhachLinkDaDung.dc.html","GvSidebar.dc.html","GvTongQuan.dc.html","GvDanhSachDe.dc.html","GvXemTruoc.dc.html","GvNhapDe.dc.html","GvNganHang.dc.html","GvLopHoc.dc.html","GvChiTietLop.dc.html","GvGiaoDe.dc.html","GvBangDiem.dc.html","GvLinkKhach.dc.html","GvDanhSachKhach.dc.html","GvTaiLieu.dc.html","GvKhoaApi.dc.html","GvCaiDat.dc.html"],
-"notes":{
-"ta":{"x":0,"y":-300,"text":"Đăng nhập & tài khoản","kind":"title1","maxW":2270,"page":"auth"},
-"th":{"x":0,"y":-300,"text":"Học sinh (điện thoại)","kind":"title1","maxW":4150,"page":"hs"},
-"tk":{"x":0,"y":-300,"text":"Khách làm đề (điện thoại)","kind":"title1","maxW":1330,"page":"khach"},
-"tg":{"x":0,"y":-300,"text":"Giáo viên (máy tính)","kind":"title1","maxW":4320,"page":"gv"}
-},
-"designSystems":[]}
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-16T10:00:00Z"
+ },
+ "title": "Toán Thực Chiến — toàn bộ màn hình",
+ "launch": {
+  "view": "canvas",
+  "page": "auth"
+ },
+ "pages": [
+  {
+   "id": "auth",
+   "name": "Đăng nhập & tài khoản"
+  },
+  {
+   "id": "hs",
+   "name": "Học sinh"
+  },
+  {
+   "id": "khach",
+   "name": "Khách"
+  },
+  {
+   "id": "gv",
+   "name": "Giáo viên"
+  },
+  {
+   "id": "r-hs",
+   "name": "Thư viện & máy tính: học sinh"
+  },
+  {
+   "id": "r-gv",
+   "name": "Thư viện & máy tính: giáo viên"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Đăng nhập",
+   "page": "auth",
+   "is_interactive": true
+  },
+  "DangKy.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Đăng ký",
+   "page": "auth",
+   "is_interactive": true
+  },
+  "ChoDuyet.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Chờ thầy duyệt",
+   "page": "auth",
+   "is_interactive": true
+  },
+  "QuenMatKhau.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Quên mật khẩu",
+   "page": "auth",
+   "is_interactive": true
+  },
+  "DoiMatKhau.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Đổi mật khẩu lần đầu",
+   "page": "auth",
+   "is_interactive": true
+  },
+  "HsTrangChu.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Trang chủ",
+   "page": "hs",
+   "is_interactive": true
+  },
+  "HsChiTietDe.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Trước khi làm bài",
+   "page": "hs",
+   "is_interactive": true
+  },
+  "HsLamBai.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Làm bài kiểm tra",
+   "page": "hs",
+   "is_interactive": true
+  },
+  "HsNopBai.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Danh sách câu & nộp bài",
+   "page": "hs",
+   "is_interactive": true
+  },
+  "HsOnTap.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Chế độ ôn tập",
+   "page": "hs",
+   "is_interactive": true
+  },
+  "HsKetQua.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 1000,
+   "title": "Kết quả & xem lại",
+   "page": "hs",
+   "is_interactive": true
+  },
+  "HsLichSu.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Lịch sử & thống kê",
+   "page": "hs",
+   "is_interactive": true
+  },
+  "HsTaiLieu.dc.html": {
+   "x": 3290,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Tài liệu",
+   "page": "hs",
+   "is_interactive": true
+  },
+  "HsTaiKhoan.dc.html": {
+   "x": 3760,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Tài khoản",
+   "page": "hs",
+   "is_interactive": true
+  },
+  "HsTabBar.dc.html": {
+   "x": 0,
+   "y": 1240,
+   "w": 390,
+   "h": 70,
+   "title": "Thành phần · Thanh tab",
+   "page": "hs"
+  },
+  "KhachVao.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Nhập thông tin",
+   "page": "khach",
+   "is_interactive": true
+  },
+  "KhachKetQua.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Kết quả & đăng ký tư vấn",
+   "page": "khach",
+   "is_interactive": true
+  },
+  "KhachLinkDaDung.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Link đã dùng / hết hạn",
+   "page": "khach",
+   "is_interactive": true
+  },
+  "GvTongQuan.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 860,
+   "title": "Tổng quan",
+   "page": "gv",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GvDanhSachDe.dc.html": {
+   "x": 1360,
+   "y": 0,
+   "w": 1280,
+   "h": 860,
+   "title": "Đề thi",
+   "page": "gv",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GvXemTruoc.dc.html": {
+   "x": 2720,
+   "y": 0,
+   "w": 1280,
+   "h": 1060,
+   "title": "Xem trước đề",
+   "page": "gv",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GvNhapDe.dc.html": {
+   "x": 0,
+   "y": 1200,
+   "w": 1280,
+   "h": 860,
+   "title": "Nhập đề",
+   "page": "gv",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GvNganHang.dc.html": {
+   "x": 1360,
+   "y": 1200,
+   "w": 1280,
+   "h": 900,
+   "title": "Ngân hàng câu hỏi",
+   "page": "gv",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GvLopHoc.dc.html": {
+   "x": 2720,
+   "y": 1200,
+   "w": 1280,
+   "h": 860,
+   "title": "Lớp học",
+   "page": "gv",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GvChiTietLop.dc.html": {
+   "x": 0,
+   "y": 2400,
+   "w": 1280,
+   "h": 900,
+   "title": "Chi tiết lớp",
+   "page": "gv",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GvGiaoDe.dc.html": {
+   "x": 1360,
+   "y": 2400,
+   "w": 1280,
+   "h": 1000,
+   "title": "Giao đề",
+   "page": "gv",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GvBangDiem.dc.html": {
+   "x": 2720,
+   "y": 2400,
+   "w": 1280,
+   "h": 960,
+   "title": "Bảng điểm & thống kê",
+   "page": "gv",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GvLinkKhach.dc.html": {
+   "x": 0,
+   "y": 3600,
+   "w": 1280,
+   "h": 900,
+   "title": "Link khách",
+   "page": "gv",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GvDanhSachKhach.dc.html": {
+   "x": 1360,
+   "y": 3600,
+   "w": 1280,
+   "h": 860,
+   "title": "Danh sách khách",
+   "page": "gv",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GvTaiLieu.dc.html": {
+   "x": 2720,
+   "y": 3600,
+   "w": 1280,
+   "h": 860,
+   "title": "Tài liệu",
+   "page": "gv",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GvKhoaApi.dc.html": {
+   "x": 0,
+   "y": 4800,
+   "w": 1280,
+   "h": 860,
+   "title": "Khoá API",
+   "page": "gv",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GvCaiDat.dc.html": {
+   "x": 1360,
+   "y": 4800,
+   "w": 1280,
+   "h": 900,
+   "title": "Cài đặt",
+   "page": "gv",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GvSidebar.dc.html": {
+   "x": 4080,
+   "y": 0,
+   "w": 240,
+   "h": 900,
+   "title": "Thành phần · Menu giáo viên",
+   "page": "gv"
+  },
+  "HsThuVienMayTinh.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 940,
+   "title": "Thư viện (máy tính)",
+   "page": "r-hs",
+   "expand": "fill"
+  },
+  "HsThuVien.dc.html": {
+   "x": 1360,
+   "y": 0,
+   "w": 375,
+   "h": 812,
+   "title": "Thư viện (điện thoại)",
+   "page": "r-hs"
+  },
+  "HsLamBaiMayTinh.dc.html": {
+   "x": 0,
+   "y": 1060,
+   "w": 1280,
+   "h": 860,
+   "title": "Làm bài (máy tính)",
+   "page": "r-hs",
+   "expand": "fill"
+  },
+  "HsTimKiemMayTinh.dc.html": {
+   "x": 0,
+   "y": 2040,
+   "w": 1280,
+   "h": 800,
+   "title": "Tìm kiếm (máy tính)",
+   "page": "r-hs",
+   "expand": "fill"
+  },
+  "HsTimKiem.dc.html": {
+   "x": 1360,
+   "y": 2040,
+   "w": 375,
+   "h": 812,
+   "title": "Tìm kiếm (điện thoại)",
+   "page": "r-hs"
+  },
+  "HsNopTuLuanMayTinh.dc.html": {
+   "x": 0,
+   "y": 2980,
+   "w": 1280,
+   "h": 800,
+   "title": "Nộp tự luận (máy tính)",
+   "page": "r-hs",
+   "expand": "fill"
+  },
+  "HsNopTuLuan.dc.html": {
+   "x": 1360,
+   "y": 2980,
+   "w": 375,
+   "h": 812,
+   "title": "Nộp tự luận (điện thoại)",
+   "page": "r-hs"
+  },
+  "GvTongQuanDienThoai.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 375,
+   "h": 812,
+   "title": "Tổng quan (điện thoại)",
+   "page": "r-gv",
+   "is_interactive": true
+  },
+  "GvThuVien.dc.html": {
+   "x": 455,
+   "y": 0,
+   "w": 1280,
+   "h": 860,
+   "title": "Thư viện và mở cho lớp",
+   "page": "r-gv",
+   "expand": "fill"
+  },
+  "GvChamTuLuan.dc.html": {
+   "x": 455,
+   "y": 980,
+   "w": 1280,
+   "h": 900,
+   "title": "Chấm tự luận",
+   "page": "r-gv",
+   "expand": "fill"
+  },
+  "GvCaiDatAI.dc.html": {
+   "x": 455,
+   "y": 2000,
+   "w": 1280,
+   "h": 860,
+   "title": "Cài đặt AI chấm bài",
+   "page": "r-gv",
+   "expand": "fill"
+  },
+  "HsDeDuocGiaoMayTinh.dc.html": {
+   "x": 0,
+   "y": 3900,
+   "w": 1280,
+   "h": 700,
+   "title": "Đề được giao (máy tính)",
+   "page": "r-hs",
+   "expand": "fill"
+  },
+  "HsChiTietDeMayTinh.dc.html": {
+   "x": 0,
+   "y": 4720,
+   "w": 1280,
+   "h": 600,
+   "title": "Trước khi làm bài (máy tính)",
+   "page": "r-hs",
+   "expand": "fill"
+  },
+  "HsLichSuMayTinh.dc.html": {
+   "x": 0,
+   "y": 5440,
+   "w": 1280,
+   "h": 700,
+   "title": "Kết quả (máy tính)",
+   "page": "r-hs",
+   "expand": "fill"
+  },
+  "HsKetQuaTuLuanMayTinh.dc.html": {
+   "x": 0,
+   "y": 6260,
+   "w": 1280,
+   "h": 760,
+   "title": "Kết quả tự luận (máy tính)",
+   "page": "r-hs",
+   "expand": "fill"
+  },
+  "HsKetQuaTuLuan.dc.html": {
+   "x": 1360,
+   "y": 6260,
+   "w": 375,
+   "h": 812,
+   "title": "Kết quả tự luận (điện thoại)",
+   "page": "r-hs"
+  },
+  "HsKhongCoQuyen.dc.html": {
+   "x": 1360,
+   "y": 3900,
+   "w": 375,
+   "h": 812,
+   "title": "Không có quyền xem (điện thoại)",
+   "page": "r-hs"
+  },
+  "GvBangDiemDienThoai.dc.html": {
+   "x": 0,
+   "y": 932,
+   "w": 375,
+   "h": 812,
+   "title": "Bảng điểm (điện thoại)",
+   "page": "r-gv"
+  },
+  "GvHangChoCham.dc.html": {
+   "x": 455,
+   "y": 2980,
+   "w": 1280,
+   "h": 700,
+   "title": "Hàng chờ chấm",
+   "page": "r-gv",
+   "expand": "fill"
+  },
+  "GvLopKhoi.dc.html": {
+   "x": 455,
+   "y": 3800,
+   "w": 1280,
+   "h": 760,
+   "title": "Lớp: khối và mục đã mở",
+   "page": "r-gv",
+   "expand": "fill"
+  },
+  "GvXepMuc.dc.html": {
+   "x": 455,
+   "y": 4680,
+   "w": 1280,
+   "h": 800,
+   "title": "Xem trước đề, xếp vào mục",
+   "page": "r-gv",
+   "expand": "fill"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "DangKy.dc.html",
+  "ChoDuyet.dc.html",
+  "QuenMatKhau.dc.html",
+  "DoiMatKhau.dc.html",
+  "HsTabBar.dc.html",
+  "HsTrangChu.dc.html",
+  "HsChiTietDe.dc.html",
+  "HsLamBai.dc.html",
+  "HsNopBai.dc.html",
+  "HsOnTap.dc.html",
+  "HsKetQua.dc.html",
+  "HsLichSu.dc.html",
+  "HsTaiLieu.dc.html",
+  "HsTaiKhoan.dc.html",
+  "KhachVao.dc.html",
+  "KhachKetQua.dc.html",
+  "KhachLinkDaDung.dc.html",
+  "GvSidebar.dc.html",
+  "GvTongQuan.dc.html",
+  "GvDanhSachDe.dc.html",
+  "GvXemTruoc.dc.html",
+  "GvNhapDe.dc.html",
+  "GvNganHang.dc.html",
+  "GvLopHoc.dc.html",
+  "GvChiTietLop.dc.html",
+  "GvGiaoDe.dc.html",
+  "GvBangDiem.dc.html",
+  "GvLinkKhach.dc.html",
+  "GvDanhSachKhach.dc.html",
+  "GvTaiLieu.dc.html",
+  "GvKhoaApi.dc.html",
+  "GvCaiDat.dc.html",
+  "HsThuVienMayTinh.dc.html",
+  "HsThuVien.dc.html",
+  "HsLamBaiMayTinh.dc.html",
+  "HsTimKiemMayTinh.dc.html",
+  "HsTimKiem.dc.html",
+  "HsNopTuLuanMayTinh.dc.html",
+  "HsNopTuLuan.dc.html",
+  "GvTongQuanDienThoai.dc.html",
+  "GvThuVien.dc.html",
+  "GvChamTuLuan.dc.html",
+  "GvCaiDatAI.dc.html",
+  "HsDeDuocGiaoMayTinh.dc.html",
+  "HsChiTietDeMayTinh.dc.html",
+  "HsLichSuMayTinh.dc.html",
+  "HsKetQuaTuLuanMayTinh.dc.html",
+  "HsKetQuaTuLuan.dc.html",
+  "HsKhongCoQuyen.dc.html",
+  "GvBangDiemDienThoai.dc.html",
+  "GvHangChoCham.dc.html",
+  "GvLopKhoi.dc.html",
+  "GvXepMuc.dc.html"
+ ],
+ "notes": {
+  "ta": {
+   "x": 0,
+   "y": -300,
+   "text": "Đăng nhập & tài khoản",
+   "kind": "title1",
+   "maxW": 2270,
+   "page": "auth"
+  },
+  "th": {
+   "x": 0,
+   "y": -300,
+   "text": "Học sinh (điện thoại)",
+   "kind": "title1",
+   "maxW": 4150,
+   "page": "hs"
+  },
+  "tk": {
+   "x": 0,
+   "y": -300,
+   "text": "Khách làm đề (điện thoại)",
+   "kind": "title1",
+   "maxW": 1330,
+   "page": "khach"
+  },
+  "tg": {
+   "x": 0,
+   "y": -300,
+   "text": "Giáo viên (máy tính)",
+   "kind": "title1",
+   "maxW": 4320,
+   "page": "gv"
+  }
+ },
+ "designSystems": []
+}

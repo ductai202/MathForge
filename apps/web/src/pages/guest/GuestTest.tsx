@@ -55,7 +55,7 @@ export default function GuestTest() {
   } else if (q.data.attempt.status === "submitted") {
     return <LeaveClosed attemptId={q.data.attempt.id} to={resultPath} />;
   } else {
-    content = <TestSession key={q.data.attempt.id} view={q.data} endpoints={endpoints} />;
+    content = <TestSession layout="phone" key={q.data.attempt.id} view={q.data} endpoints={endpoints} />;
   }
   return (
     <MobileFrame>
