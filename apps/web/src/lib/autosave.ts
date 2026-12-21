@@ -1,4 +1,4 @@
-import type { AnswerResponse } from "@ttc/core";
+import { ESSAY_TEXT_MAX, type AnswerResponse } from "@ttc/core";
 import { ApiError } from "./api";
 
 export type AnswerPatch = { number: number; response?: AnswerResponse | null; flagged?: boolean };
@@ -25,6 +25,7 @@ function validResponse(r: unknown): r is AnswerResponse {
   if ("choice" in o) return typeof o.choice === "string" && LETTERS.has(o.choice);
   if ("tf" in o) return Array.isArray(o.tf) && o.tf.length === 4 && o.tf.every((x) => x === null || typeof x === "boolean");
   if ("text" in o) return typeof o.text === "string" && o.text.length <= 200;
+  if ("essay" in o) return typeof o.essay === "string" && o.essay.length <= ESSAY_TEXT_MAX;
   return false;
 }
 

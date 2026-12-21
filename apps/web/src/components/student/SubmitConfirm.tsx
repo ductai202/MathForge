@@ -1,12 +1,13 @@
 import { useRef } from "react";
 import { formatRemainingLong } from "../../lib/clock";
 import { useDialogFocus } from "../../lib/useDialogFocus";
-import { SubmitWarning } from "./QuestionNavSheet";
+import { EssaySubmitNote, SubmitWarning } from "./QuestionNavSheet";
 
 /** Submit confirmation used where the question grid is always visible (no bottom sheet). */
 export function SubmitConfirm({
   blank,
   remainingMs,
+  essay = false,
   submitting,
   error,
   onClose,
@@ -15,6 +16,8 @@ export function SubmitConfirm({
   blank: number[];
   /** The dialog covers the timer; null when there is no time limit. */
   remainingMs: number | null;
+  /** Đề có câu tự luận: nộp xong ở trạng thái chờ thầy chấm. */
+  essay?: boolean;
   submitting: boolean;
   error: string | null;
   onClose(): void;
@@ -38,6 +41,7 @@ export function SubmitConfirm({
           )}
         </div>
         <SubmitWarning blank={blank} />
+        {essay && <EssaySubmitNote />}
         {error && (
           <p role="alert" className="m-0 text-[13px] text-bad text-center">
             {error}
@@ -48,7 +52,7 @@ export function SubmitConfirm({
             Làm tiếp
           </button>
           <button type="button" disabled={submitting} onClick={onSubmit} className="min-h-[50px] rounded-xl bg-[#C0392B] text-white text-[15px] font-bold border-none disabled:opacity-60">
-            {submitting ? "Đang nộp…" : "Nộp bài"}
+            {submitting ? "Đang nộp…" : essay ? "Nộp cho thầy chấm" : "Nộp bài"}
           </button>
         </div>
       </section>

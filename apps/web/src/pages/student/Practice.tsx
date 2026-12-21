@@ -1,17 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { AttemptView, Reveal1, StudentItem } from "@ttc/core";
+import type { AttemptView, EssayImage, Reveal1, StudentItem } from "@ttc/core";
 import { RichContent } from "../../components/RichContent";
 import { AnswerInput } from "../../components/student/AnswerInput";
 import { QuestionGridPanel, type GridCell, type GridTone } from "../../components/student/QuestionGridPanel";
 import { api, ApiError } from "../../lib/api";
 import { hasAnswer, initialAnswers, type Local } from "../../lib/attempt-state";
 import { attachLeaveFlush, bestEffortFlush, createAutosaver, pendingKey, type Autosaver } from "../../lib/autosave";
+import { itemTypeLabel } from "../../lib/format";
 import { studentError } from "../../lib/student-errors";
 import { useIsDesktop } from "../../lib/useMediaQuery";
-
-const TYPE_LABEL = { mcq: "Trắc nghiệm", true_false: "Đúng / Sai", short_answer: "Trả lời ngắn", essay: "Tự luận" } as const;
 
 const isClosed = (e: unknown) => e instanceof ApiError && e.status === 409 && e.code === "attempt_closed";
 
@@ -63,7 +62,7 @@ export default function Practice() {
   }
   const v = q.data;
   if (v.attempt.mode !== "practice") return <Navigate to={`/attempts/${v.attempt.id}`} replace />;
-  if (v.attempt.status === "submitted") return <LeaveClosed attemptId={v.attempt.id} to={`/attempts/${v.attempt.id}/result`} />;
+  if (v.attempt.status !== "in_progress") return <LeaveClosed attemptId={v.attempt.id} to={`/attempts/${v.attempt.id}/result`} />;
   return <PracticeSession key={v.attempt.id} view={v} />;
 }
 
@@ -77,6 +76,8 @@ function PracticeSession({ view }: { view: AttemptView }) {
   const total = items.length;
 
   const [answers, setAnswers] = useState(() => initialAnswers(view));
+  const [images, setImages] = useState<Record<string, EssayImage[]>>(() => view.essayImages ?? {});
+  const hasEssay = items.some((x) => x.type === "essay");
   const [checked, setChecked] = useState(() => new Map(view.checked.map((c) => [c.number, c])));
   const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -205,14 +206,18 @@ function PracticeSession({ view }: { view: AttemptView }) {
     if (wide) document.documentElement.scrollTo?.({ top: 0 });
   };
 
-  const mainLabel = !reveal ? "Kiểm tra" : isLast ? "Kết thúc ôn tập" : "Câu tiếp theo ›";
-  const mainDisabled = busy || (!reveal && !hasAnswer(cur.response));
-  const onMain = !reveal ? check : isLast ? finish : goNext;
+  // Câu tự luận không có "Kiểm tra": thầy chấm sau khi nộp.
+  const essayItem = item.type === "essay";
+  const endLabel = hasEssay ? "Nộp cho thầy chấm" : "Kết thúc ôn tập";
+  const mainLabel = essayItem ? (isLast ? endLabel : "Câu tiếp theo ›") : !reveal ? "Kiểm tra" : isLast ? endLabel : "Câu tiếp theo ›";
+  const mainDisabled = busy || (!essayItem && !reveal && !hasAnswer(cur.response));
+  const onMain = essayItem ? (isLast ? finish : goNext) : !reveal ? check : isLast ? finish : goNext;
   const done = checked.size;
 
   const gridCells: GridCell[] = items.map((it) => {
     const r = checked.get(it.number);
-    const tone: GridTone = r ? (r.correct ? "correct" : "wrong") : hasAnswer(answers.get(it.number)?.response) ? "done" : "blank";
+    const answered = hasAnswer(answers.get(it.number)?.response) || (it.type === "essay" && (images[it.number]?.length ?? 0) > 0);
+    const tone: GridTone = r ? (r.correct ? "correct" : "wrong") : answered ? "done" : "blank";
     return { position: it.position, tone, label: `Câu ${it.position}${r ? (r.correct ? ", đúng" : ", sai") : ""}` };
   });
 
@@ -230,12 +235,25 @@ function PracticeSession({ view }: { view: AttemptView }) {
       )}
       <section className="bg-white rounded-xl px-3.5 py-4 flex flex-col gap-3">
         <span className="text-[13px] font-bold text-navy">
-          Câu {item.position} · {TYPE_LABEL[item.type]}
+          Câu {item.position} · {itemTypeLabel(item)}
         </span>
         <div className="text-[15px] leading-relaxed">
           <RichContent blocks={item.content} />
         </div>
-        <AnswerInput key={item.number} item={item} value={cur.response} disabled={!!reveal} onChange={(r) => update({ response: r })} twoColumns={wide} />
+        <AnswerInput
+          key={item.number}
+          item={item}
+          value={cur.response}
+          disabled={!!reveal}
+          onChange={(r) => update({ response: r })}
+          twoColumns={wide}
+          essay={{
+            attemptId,
+            images: images[item.number] ?? [],
+            onImagesChange: (next) => setImages((prev) => ({ ...prev, [item.number]: next })),
+            onClosed: leave,
+          }}
+        />
       </section>
 
       {reveal && (
@@ -295,7 +313,7 @@ function PracticeSession({ view }: { view: AttemptView }) {
         type="button"
         disabled={mainDisabled}
         onClick={() => void onMain()}
-        className={`flex-1 min-h-13 rounded-xl border-none text-white text-base font-bold disabled:opacity-50 ${reveal ? "bg-navy" : "bg-blue"}`}
+        className={`flex-1 min-h-13 rounded-xl border-none text-white text-base font-bold disabled:opacity-50 ${reveal || essayItem ? "bg-navy" : "bg-blue"}`}
       >
         {mainLabel}
       </button>

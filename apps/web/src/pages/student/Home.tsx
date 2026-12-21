@@ -31,6 +31,7 @@ function metaLine(a: StudentAssignment): string {
 }
 
 function statusLine(a: StudentAssignment): { text: string; cls: string } {
+  if (a.pendingReview && !a.best) return { text: "Chờ thầy chấm", cls: "text-warn-ink" };
   if (a.state === "done" && a.best) return { text: `Đã xong · ${formatScore(a.best.score)}/${formatScore(a.best.maxScore)} điểm · Xem lại ›`, cls: "text-ok" };
   if (retakeable(a) && a.best)
     return { text: `Đã làm ${a.attemptsUsed} lượt · tốt nhất ${formatScore(a.best.score)}/${formatScore(a.best.maxScore)} · Làm lại ›`, cls: "text-ok" };
