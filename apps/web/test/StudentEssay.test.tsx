@@ -174,7 +174,7 @@ const essayResult = (o: Partial<ResultView> & { review?: boolean } = {}): Result
           images: [{ id: "i1", url: "/api/v1/essay-images/i1" }],
           review: graded
             ? { points: 1.75, maxPoints: 2, comment: "Em nhớ ghi dấu vectơ ở kết luận.", steps: [
-                { text: "Bước 1. MA + MC = 2·MO", max: 1.5, points: 1.5 }, { text: "Bước 3. Kết luận", max: 0.5, points: 0.25 }] }
+                { text: "Bước 1. $\\vec{MA} + \\vec{MC}$", max: 1.5, points: 1.5 }, { text: "Bước 3. Kết luận", max: 0.5, points: 0.25 }] }
             : null,
         },
       },
@@ -207,6 +207,27 @@ describe("student essay result", () => {
     expect(screen.getByText("0,25 / 0,5")).toHaveClass("text-warn-ink");
     expect(screen.getByText("Thầy nhận xét: Em nhớ ghi dấu vectơ ở kết luận.")).toBeInTheDocument();
     expect(screen.getByText("Bài em đã nộp")).toBeInTheDocument();
+    // Lời giải từng bước dựng bằng KaTeX, không để lộ mã $...$.
+    expect(document.querySelector(".katex")).not.toBeNull();
+    expect(document.body.textContent).not.toContain("$");
+    // Ảnh bài làm hiện trọn ảnh, không cắt.
+    expect(screen.getByAltText("Bài làm trang 1")).toHaveClass("object-contain");
+    expect(screen.getByAltText("Bài làm trang 1")).not.toHaveClass("object-cover");
+  });
+
+  it("a partially graded essay is 'Một phần', not 'Sai', and the topic bar uses points", async () => {
+    const r = essayResult({ review: true });
+    r.summary = { correct: 0, partial: 1, wrong: 0, blank: 0 };
+    r.byTag = [{ tag: "Vectơ", correct: 1.75, total: 2 }];
+    mockApi({ "GET /auth/me": { json: { user: student } }, "GET /attempts/a1/result": { json: r } });
+    renderRoute("/attempts/a1/result");
+    const cell = await screen.findByRole("button", { name: "Câu 2" });
+    expect(cell).toHaveClass("bg-warn-bg");
+    expect(cell).not.toHaveClass("bg-bad-bg");
+    const tile = screen.getByText("Một phần").parentElement!;
+    expect(tile).toHaveTextContent("1");
+    expect(screen.getByText("Sai").parentElement).toHaveTextContent("0");
+    expect(screen.getByText("1,75/2")).toBeInTheDocument();
   });
 });
 

@@ -23,7 +23,7 @@ export const BANK_MAX_Q = 100;
 const MAX_FILTER_TAGS = 100;
 const MAX_TAG_LEN = 200;
 const LEVELS = ["NB", "TH", "VD", "VDC"] as const;
-const TYPES: QuestionType[] = ["mcq", "true_false", "short_answer"];
+const TYPES: QuestionType[] = ["mcq", "true_false", "short_answer", "essay"];
 
 /**
  * Phạm vi ngân hàng: câu của mọi đề chưa lưu trữ (P1 coi đề là kho chung, hiện một giáo viên).
@@ -165,6 +165,7 @@ type PageRow = {
   level: string | null;
   content: BankQuestion["content"];
   group_range: number[] | null;
+  group_member_ids: string[] | null;
 };
 
 /** Một trang ngân hàng. Không trả đáp án, lời giải, phương án. `teacherId` chỉ dùng cho % làm đúng. */
@@ -176,7 +177,9 @@ export async function bankPage(db: Db, teacherId: string, f: BankQueryParsed): P
       db.execute(sql`select questions.id, questions.exam_id, exams.title as exam_title, questions.number, questions.type,
           questions.tags, questions.level, questions.content,
           case when questions.group_id is null then null
-               else (select array[min(g.number), max(g.number)] from questions g where g.group_id = questions.group_id) end as group_range
+               else (select array[min(g.number), max(g.number)] from questions g where g.group_id = questions.group_id) end as group_range,
+          case when questions.group_id is null then null
+               else (select array_agg(g.id::text order by g.number) from questions g where g.group_id = questions.group_id) end as group_member_ids
         ${FROM} where ${where}
         order by exams.created_at desc, exams.id asc, questions.number asc
         limit ${BANK_PAGE_SIZE} offset ${f.offset}`),
@@ -197,6 +200,7 @@ export async function bankPage(db: Db, teacherId: string, f: BankQueryParsed): P
       level: r.level,
       content: r.content,
       groupRange: r.group_range && r.group_range.length === 2 ? [Number(r.group_range[0]), Number(r.group_range[1])] : null,
+      groupMemberIds: r.group_member_ids,
       flagged: r.tags.includes(FLAG_TAG),
       counted,
       pctCorrect: c && counted > 0 ? Math.round((c.correct * 100) / counted) : null,

@@ -248,6 +248,14 @@ describe("teacher essay grading screen", () => {
     expect(screen.getByRole("button", { name: "Xác nhận điểm" })).toBeDisabled();
   });
 
+  it("shows whole photo thumbnails (contain, not cover)", async () => {
+    setup(review());
+    renderRoute("/teacher/grading/a1/1");
+    const img = await screen.findByAltText("Ảnh bài làm trang 2");
+    expect(img).toHaveClass("object-contain");
+    expect(img).not.toHaveClass("object-cover");
+  });
+
   it("opens an enlarged photo in a dialog", async () => {
     setup(review());
     renderRoute("/teacher/grading/a1/1");

@@ -34,7 +34,9 @@ export function ComposeDialog({
   const err = create.error;
   // Câu đã chọn có thể không còn trong ngân hàng (đề đã lưu trữ hoặc xoá).
   const errText =
-    err instanceof ApiError && err.code === "invalid_body"
+    err instanceof ApiError && err.code === "partial_group"
+      ? "Có nhóm câu mới chọn một phần. Bỏ chọn rồi chọn lại cả nhóm câu."
+      : err instanceof ApiError && err.code === "invalid_body"
       ? "Tên đề chưa hợp lệ hoặc có câu đã chọn không còn trong ngân hàng. Kiểm tra tên đề, hoặc bỏ chọn rồi chọn lại các câu."
       : err
         ? teacherError(err)

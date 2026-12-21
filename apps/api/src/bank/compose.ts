@@ -43,14 +43,23 @@ export function bankExamCode(now: Date, rand: () => number): string {
   return `bank-${vn}-${suffix}`;
 }
 
-export type ComposeResult = { ok: true; examId: string; questionCount: number } | { ok: false };
+/** Các groupId (theo thứ tự gặp trong `members`) có ít nhất một câu không nằm trong `selected`. */
+export function incompleteGroups(selected: ReadonlySet<string>, members: { id: string; groupId: string }[]): string[] {
+  const out: string[] = [];
+  for (const m of members) if (!selected.has(m.id) && !out.includes(m.groupId)) out.push(m.groupId);
+  return out;
+}
+
+export type ComposeResult =
+  | { ok: true; examId: string; questionCount: number }
+  | { ok: false; error: "invalid_body" | "partial_group" };
 
 /** Tạo đề nháp từ các câu của ngân hàng. `ids` đã được route kiểm (uuid khác nhau, 1..MAX_QUESTIONS). */
 export async function composeDraftExam(
   db: Db,
   p: { userId: string; title: string; ids: string[]; now: Date; rand: () => number },
 ): Promise<ComposeResult> {
-  if (p.ids.length < 1 || p.ids.length > MAX_QUESTIONS) return { ok: false };
+  if (p.ids.length < 1 || p.ids.length > MAX_QUESTIONS) return { ok: false, error: "invalid_body" };
   for (let attempt = 0; ; attempt++) {
     try {
       return await db.transaction(async (tx) => {
@@ -59,7 +68,7 @@ export async function composeDraftExam(
           .from(questions)
           .innerJoin(exams, sql`${exams.id} = ${questions.examId}`)
           .where(and(inArray(questions.id, p.ids), bankScope()));
-        if (rows.length !== p.ids.length) return { ok: false as const };
+        if (rows.length !== p.ids.length) return { ok: false as const, error: "invalid_body" as const };
         const order = orderForCompose(rows.map((r) => ({ id: r.q.id, groupId: r.q.groupId, number: r.q.number })), p.ids);
         const byId = new Map(rows.map((r) => [r.q.id, r.q]));
 
@@ -67,6 +76,15 @@ export async function composeDraftExam(
         const groupRows = sourceGroupIds.length
           ? await tx.select().from(questionGroups).where(inArray(questionGroups.id, sourceGroupIds))
           : [];
+        if (sourceGroupIds.length) {
+          const members = await tx
+            .select({ id: questions.id, groupId: questions.groupId })
+            .from(questions)
+            .where(inArray(questions.groupId, sourceGroupIds));
+          const selected = new Set(p.ids);
+          const partial = incompleteGroups(selected, members.filter((m): m is { id: string; groupId: string } => m.groupId !== null));
+          if (partial.length) return { ok: false as const, error: "partial_group" as const };
+        }
         const groupById = new Map(groupRows.map((g) => [g.id, g]));
 
         const tfScales = new Set(rows.map((r) => JSON.stringify(r.examTfScale ?? null)));

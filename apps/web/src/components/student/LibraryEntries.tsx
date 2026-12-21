@@ -121,8 +121,11 @@ export function LibraryEntries({ node, filter }: { node: StudentLibraryNode; fil
             {`KIỂM TRA LẤY ĐIỂM${a.dueAt ? ` · hạn ${formatDayMonthTime(a.dueAt)}` : ""}`}
           </span>
           <span className="text-[17px] font-bold break-words">{a.examTitle}</span>
-          <Link to={`/assignments/${a.id}`} className="self-start bg-white text-navy hover:text-navy rounded-lg px-4 py-2.5 min-h-11 inline-flex items-center text-sm font-bold no-underline">
-            Vào làm
+          <Link
+            to={a.state === "done" && a.best ? `/attempts/${a.best.attemptId}/result` : `/assignments/${a.id}`}
+            className="self-start bg-white text-navy hover:text-navy rounded-lg px-4 py-2.5 min-h-11 inline-flex items-center text-sm font-bold no-underline"
+          >
+            {a.state === "done" && a.best ? "Xem kết quả" : "Vào làm"}
           </Link>
         </div>
       ))}
