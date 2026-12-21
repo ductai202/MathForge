@@ -138,7 +138,10 @@ export const questions = pgTable(
     content: jsonb("content").notNull(),
     choices: jsonb("choices"),
     statements: jsonb("statements"),
-    answer: jsonb("answer").notNull(),
+    /** Null cho câu tự luận (không có đáp án máy chấm); xem questions_essay_fields_check. */
+    answer: jsonb("answer"),
+    /** Thang chấm theo bước, chỉ có ở câu tự luận: [{ text, points }]. */
+    rubric: jsonb("rubric"),
     accept: jsonb("accept"),
     solution: jsonb("solution"),
     videoUrl: text("video_url"),
@@ -151,7 +154,11 @@ export const questions = pgTable(
   (t) => [
     unique("questions_exam_number").on(t.examId, t.number),
     index("questions_tags_gin").using("gin", t.tags),
-    check("questions_type_check", sql`${t.type} in ('mcq','true_false','short_answer')`),
+    check("questions_type_check", sql`${t.type} in ('mcq','true_false','short_answer','essay')`),
+    check(
+      "questions_essay_fields_check",
+      sql`(${t.type} = 'essay') = (${t.rubric} is not null) and (${t.type} = 'essay') = (${t.answer} is null)`,
+    ),
   ],
 );
 
@@ -266,7 +273,7 @@ export const attempts = pgTable(
       .where(sql`${t.status} = 'in_progress'`),
     index("attempts_student_idx").on(t.studentId),
     uniqueIndex("attempts_one_per_guest").on(t.guestId).where(sql`${t.guestId} is not null`),
-    check("attempts_status_check", sql`${t.status} in ('in_progress','submitted')`),
+    check("attempts_status_check", sql`${t.status} in ('in_progress','submitted','awaiting_review')`),
     check("attempts_owner_check", sql`(${t.studentId} is null) <> (${t.guestId} is null)`),
   ],
 );
@@ -286,6 +293,100 @@ export const attemptAnswers = pgTable(
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.attemptId, t.questionNumber] })],
+);
+
+/** Ảnh bài làm tự luận (JPEG, tối đa 4 ảnh mỗi câu); blob nằm ở R2 và tính vào hạn mức lưu trữ. */
+export const essayImages = pgTable(
+  "essay_images",
+  {
+    id: id(),
+    attemptId: uuid("attempt_id")
+      .notNull()
+      .references(() => attempts.id, { onDelete: "cascade" }),
+    questionNumber: integer("question_number").notNull(),
+    position: integer("position").notNull(),
+    r2Key: text("r2_key").notNull().unique(),
+    bytes: integer("bytes").notNull(),
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique("essay_images_slot").on(t.attemptId, t.questionNumber, t.position),
+    index("essay_images_attempt_idx").on(t.attemptId, t.questionNumber),
+    check("essay_images_position_check", sql`${t.position} between 1 and 4`),
+    check("essay_images_size_check", sql`${t.bytes} > 0 and ${t.width} between 1 and 1600 and ${t.height} between 1 and 1600`),
+  ],
+);
+
+/** Chấm tay (và đề xuất của AI) cho từng câu tự luận của từng bài làm. Điểm chính thức chỉ có khi `status = 'confirmed'`. */
+export const essayReviews = pgTable(
+  "essay_reviews",
+  {
+    attemptId: uuid("attempt_id")
+      .notNull()
+      .references(() => attempts.id, { onDelete: "cascade" }),
+    questionNumber: integer("question_number").notNull(),
+    status: text("status").notNull().default("pending"),
+    /** Điểm giáo viên chốt cho từng bước của thang chấm. */
+    steps: jsonb<number[] | null>("steps"),
+    points: numeric("points", { mode: "number" }),
+    comment: text("comment"),
+    confirmedBy: uuid("confirmed_by").references(() => users.id),
+    confirmedAt: ts("confirmed_at"),
+    aiStatus: text("ai_status").notNull().default("none"),
+    aiProvider: text("ai_provider"),
+    aiModel: text("ai_model"),
+    aiSteps: jsonb<{ points: number; reason: string; uncertain: boolean }[] | null>("ai_steps"),
+    aiNote: text("ai_note"),
+    aiErrorCode: text("ai_error_code"),
+    aiErrorMessage: text("ai_error_message"),
+    aiRequestedAt: ts("ai_requested_at"),
+    aiFinishedAt: ts("ai_finished_at"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.attemptId, t.questionNumber] }),
+    index("essay_reviews_status_idx").on(t.status, t.createdAt),
+    check("essay_reviews_status_check", sql`${t.status} in ('pending','confirmed')`),
+    check("essay_reviews_ai_status_check", sql`${t.aiStatus} in ('none','running','suggested','error','refused')`),
+    check("essay_reviews_confirmed_check", sql`(${t.status} = 'confirmed') = (${t.points} is not null and ${t.confirmedAt} is not null)`),
+    check("essay_reviews_ai_check", sql`(${t.aiStatus} = 'suggested') = (${t.aiSteps} is not null)`),
+  ],
+);
+
+/** Cài đặt AI chấm bài của giáo viên. */
+export const teacherAiSettings = pgTable(
+  "teacher_ai_settings",
+  {
+    teacherId: uuid("teacher_id")
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+    enabled: boolean("enabled").notNull().default(false),
+    provider: text("provider"),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [check("teacher_ai_settings_provider_check", sql`${t.provider} is null or ${t.provider} in ('claude','openai','gemini')`)],
+);
+
+/** Key AI của giáo viên, mã hoá AES-GCM (AAD teacherId:provider). Không bao giờ trả về trình duyệt. */
+export const teacherAiKeys = pgTable(
+  "teacher_ai_keys",
+  {
+    teacherId: uuid("teacher_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull(),
+    keyEnc: text("key_enc"),
+    keyLast4: text("key_last4"),
+    model: text("model"),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.teacherId, t.provider] }),
+    check("teacher_ai_keys_provider_check", sql`${t.provider} in ('claude','openai','gemini')`),
+    check("teacher_ai_keys_last4_check", sql`(${t.keyEnc} is null) = (${t.keyLast4} is null)`),
+  ],
 );
 
 /** Bộ đếm giới hạn tần suất (đăng nhập, đăng ký, quên/đổi mật khẩu). Khoá chỉ chứa băm SHA-256, không có số điện thoại thô. */
