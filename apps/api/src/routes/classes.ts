@@ -1,10 +1,14 @@
-import { normalizePhone, ROSTER_MAX_ROWS, type ClassDetail, type ClassMember, type ClassSummary } from "@ttc/core";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import {
+  CLASS_GRADES, GRADE_TRACKS, normalizePhone, ROSTER_MAX_ROWS, TRACKS,
+  type ClassCatalogEntry, type ClassDetail, type ClassGrade, type ClassMember, type ClassSummary, type Track,
+} from "@ttc/core";
+import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { requireUser, type AppEnv } from "../auth/middleware";
 import { generateTempPassword } from "../auth/passwords-temp";
 import { CLASS_CODE_RE, normalizeClassCode } from "../classes/access";
+import { nodePaths } from "../catalog/tree";
 import { finalizeExpired } from "../attempts/finalize";
 import { listAssignments } from "./assignments";
 import { classStats, memberStats } from "../classes/stats";
@@ -13,7 +17,7 @@ import { checkRoster, parseRosterRows, STUDENT_NAME_MAX } from "../classes/roste
 import type { Db } from "../db/client";
 import { parseSheetFormat, sheetResponse } from "../export/respond";
 import { rosterSheet, ymdVn } from "../export/sheets";
-import { classMembers, classes, users } from "../db/schema";
+import { catalogNodes, classCatalogAccess, classMembers, classes, users } from "../db/schema";
 import { isObject, isUniqueViolation, isUuid, readJson, stripInvisible } from "../util";
 
 export const classRoutes = new Hono<AppEnv>();
@@ -31,6 +35,7 @@ async function toSummaries(db: Db, rows: ClassRow[], now: Date): Promise<ClassSu
     code: r.code,
     selfRegister: r.selfRegister,
     archivedAt: r.archivedAt ? r.archivedAt.toISOString() : null,
+    grade: r.grade as ClassGrade | null,
     ...stats.get(r.id)!,
   }));
 }
@@ -45,6 +50,7 @@ async function ownedClass(db: Db, teacherId: string, id: string): Promise<ClassR
   return r ?? null;
 }
 
+const isGrade = (v: unknown): v is ClassGrade | null => v === null || (CLASS_GRADES as readonly unknown[]).includes(v);
 const notFound = (c: { json: (b: unknown, s: 404) => Response }) => c.json({ error: "not_found" }, 404);
 const str = (v: unknown, max = 200): string | null => {
   if (typeof v !== "string") return null;
@@ -61,6 +67,8 @@ classRoutes.post("/", async (c) => {
   if (body.selfRegister !== undefined && typeof body.selfRegister !== "boolean") {
     return c.json({ error: "invalid_body" }, 400);
   }
+  const grade = body.grade ?? null;
+  if (!isGrade(grade)) return c.json({ error: "invalid_body" }, 400);
   const db = c.get("db");
   try {
     const [row] = await db
@@ -70,6 +78,7 @@ classRoutes.post("/", async (c) => {
         name,
         code,
         selfRegister: body.selfRegister ?? true,
+        grade,
         createdAt: c.get("now")(),
       })
       .returning();
@@ -146,6 +155,41 @@ classRoutes.get("/:id", async (c) => {
   return c.json(await loadClassDetail(db, cls, c.get("now")()));
 });
 
+const CATALOG_LIMIT = 2000;
+
+/** Mọi mục lớp có thể được mở (theo khối), đánh dấu mục đang mở trực tiếp. */
+classRoutes.get("/:id/catalog", async (c) => {
+  const db = c.get("db");
+  const cls = await ownedClass(db, c.get("user").id, c.req.param("id"));
+  if (!cls) return notFound(c);
+  if (!cls.grade) return c.json([]);
+  const nodes = await db
+    .select({ id: catalogNodes.id, track: catalogNodes.track })
+    .from(catalogNodes)
+    .where(and(eq(catalogNodes.teacherId, cls.teacherId), inArray(catalogNodes.track, [...GRADE_TRACKS[cls.grade as ClassGrade]])))
+    .limit(CATALOG_LIMIT);
+  const paths = await nodePaths(db, nodes.map((n) => n.id));
+  const open = await db
+    .select({ nodeId: classCatalogAccess.nodeId })
+    .from(classCatalogAccess)
+    .where(eq(classCatalogAccess.classId, cls.id));
+  const opened = new Set(open.map((r) => r.nodeId));
+  const out: ClassCatalogEntry[] = nodes.map((n) => {
+    const path = paths.get(n.id)!;
+    return { nodeId: n.id, track: n.track as Track, path, depth: path.length - 1, opened: opened.has(n.id) };
+  });
+  // Cha đứng ngay trước các con; anh em theo tên ("Chương 2" trước "Chương 10").
+  const byPath = (a: string[], b: string[]) => {
+    for (let i = 1; i < Math.min(a.length, b.length); i++) {
+      const d = a[i]!.localeCompare(b[i]!, "vi", { numeric: true });
+      if (d) return d;
+    }
+    return a.length - b.length;
+  };
+  out.sort((a, b) => TRACKS.indexOf(a.track) - TRACKS.indexOf(b.track) || byPath(a.path, b.path));
+  return c.json(out);
+});
+
 classRoutes.get("/:id/export", async (c) => {
   const db = c.get("db");
   const cls = await ownedClass(db, c.get("user").id, c.req.param("id"));
@@ -177,8 +221,23 @@ classRoutes.patch("/:id", async (c) => {
     set.archivedAt = body.archived ? (cls.archivedAt ?? c.get("now")()) : null;
     if (body.archived) set.selfRegister = false;
   }
+  const grade = body.grade;
+  if (grade !== undefined) {
+    if (!isGrade(grade)) return c.json({ error: "invalid_body" }, 400);
+    set.grade = grade;
+  }
   const [row] = Object.keys(set).length
-    ? await db.update(classes).set(set).where(eq(classes.id, cls.id)).returning()
+    ? await db.transaction(async (tx) => {
+        // Đổi khối thì đóng ngay các mục không còn hợp khối (null: đóng hết).
+        if (grade !== undefined) {
+          const keep = grade === null ? null
+            : tx.select({ id: catalogNodes.id }).from(catalogNodes).where(inArray(catalogNodes.track, [...GRADE_TRACKS[grade as ClassGrade]]));
+          await tx
+            .delete(classCatalogAccess)
+            .where(and(eq(classCatalogAccess.classId, cls.id), keep ? notInArray(classCatalogAccess.nodeId, keep) : undefined));
+        }
+        return tx.update(classes).set(set).where(eq(classes.id, cls.id)).returning();
+      })
     : [cls];
   return c.json((await toSummaries(db, [row!], c.get("now")()))[0]);
 });

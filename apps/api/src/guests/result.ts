@@ -27,7 +27,7 @@ export async function buildGuestResult(
   return {
     result,
     guestName: guest.name,
-    level: guestLevel(result.attempt.score, result.attempt.maxScore),
+    level: guestLevel(result.attempt.score ?? 0, result.attempt.maxScore),
     strengths: tagVerdicts(result.byTag),
     showAnswers: linkCtx.link.showAnswers,
     cta: settings.cta,

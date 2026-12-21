@@ -112,6 +112,8 @@ Làm **sau lượt deploy đầu** (khi đó Worker `ttc` mới tồn tại). Tr
 | `ZALO_URL` | Không | **Secret** | link Zalo, ví dụ `https://zalo.me/<số>` |
 | `TURNSTILE_SITE_KEY` | Không | **Secret** | Site key của Turnstile (mục 5.1) |
 | `TURNSTILE_SECRET` | Không | **Secret** | Secret key của Turnstile |
+| `AI_KEYS_SECRET` | Không | **Secret** | chuỗi ngẫu nhiên ≥ 32 ký tự (vd `openssl rand -base64 48`); mã hoá key AI của thầy và ký URL ảnh tự luận. Thiếu thì tính năng AI chấm bài tắt hẳn, chấm tay vẫn chạy. **Đổi secret là mất các key AI đã lưu** (thầy nhập lại) |
+| `PUBLIC_ORIGIN` | Không | **Secret** | địa chỉ công khai `https://<tên miền>`; AI tải ảnh bài làm từ đây. Bỏ trống thì lấy theo request |
 | `BUCKET` | — | R2 binding | tự khai báo trong `wrangler.jsonc`, không cần đặt |
 
 Bằng web: **Workers & Pages** → `ttc` → **Settings** → **Variables and Secrets** → **Add** → Type **Secret** → nhập tên, giá trị → **Deploy**. **(chưa kiểm** đường bấm)
@@ -121,6 +123,7 @@ Hoặc bằng lệnh (lệnh hỏi giá trị, dán vào rồi Enter; không gõ
 ```powershell
 pnpm --filter @ttc/api exec wrangler secret put DB_URL
 pnpm --filter @ttc/api exec wrangler secret put ZALO_URL
+pnpm --filter @ttc/api exec wrangler secret put AI_KEYS_SECRET
 ```
 
 **Để không bị mất ở lần deploy sau:** phải chọn loại **Secret**. Biến thường (Text) đặt trên web **bị `wrangler deploy` ghi đè/xoá** vì file cấu hình là nguồn chuẩn; secret thì được giữ nguyên ([tài liệu](https://developers.cloudflare.com/workers/wrangler/configuration/)). Cách dễ hơn cho Zalo: thầy nhập link ngay trên web ở **Cài đặt**, không cần `ZALO_URL`.

@@ -63,7 +63,7 @@ describe("convertProject (mini-project, --skip-figures)", () => {
     if (!v.ok) return;
     expect(v.bundle.exam.title).toBe("BỘ ĐỀ THỬ — Đề số 01");
     expect(v.bundle.questions.map((q) => q.type)).toEqual(["short_answer", "mcq", "mcq", "true_false"]);
-    expect(v.bundle.questions.map((q) => q.answer)).toEqual(["25", "B", "D", [true, false, true, true]]);
+    expect(v.bundle.questions.map((q) => ("answer" in q ? q.answer : undefined))).toEqual(["25", "B", "D", [true, false, true, true]]);
     expect(v.bundle.questions.every((q) => !q.tags?.includes("can-kiem-tra"))).toBe(true);
 
     const srcs = collectImageSrcs(v.bundle);

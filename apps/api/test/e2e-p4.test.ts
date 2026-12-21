@@ -354,25 +354,25 @@ describe("P4 journey (end to end)", () => {
         headers: { "content-length": String(bytes.length) },
       });
     const big = minimalPdf(3 * 1024 * 1024 + 123, 7); // ~3 MB, bắt đầu bằng %PDF-
-    const upC = await upload(big, { title: "Tổng hợp công thức mũ – logarit", category: "Công thức", visibility: "class", classId: cls.id, pageCount: "12" });
+    const upC = await upload(big, { title: "Tổng hợp công thức mũ – logarit", category: "Sách tóm tắt", visibility: "class", classId: cls.id, pageCount: "12" });
     expect(upC.status).toBe(201);
     const dClass = await j(upC);
     expect(dClass).toMatchObject({ kind: "pdf", bytes: big.length, pageCount: 12, visibility: "class", className: "Luyện thi HSA K25", downloads: 0 });
     const pub = minimalPdf(2048, 8);
-    const dPublic = await j(await upload(pub, { title: "Đề minh hoạ HSA", category: "Đề + đáp án", visibility: "public" }));
+    const dPublic = await j(await upload(pub, { title: "Đề minh hoạ HSA", category: "Đề thi", visibility: "public" }));
     const stu = minimalPdf(4096, 9);
-    const dStudents = await j(await upload(stu, { title: "Lý thuyết lôgarit", category: "Lý thuyết", visibility: "students" }));
+    const dStudents = await j(await upload(stu, { title: "Lý thuyết lôgarit", category: "Sách lý thuyết", visibility: "students" }));
     const vid = await req("POST", "/documents/video", {
       cookie: A.cookie,
-      body: { title: "Bài giảng: Thể tích khối chóp", category: "Lý thuyết", visibility: "public", videoUrl: "https://youtu.be/demo", videoMinutes: 32 },
+      body: { title: "Bài giảng: Thể tích khối chóp", category: "Sách lý thuyết", visibility: "public", videoUrl: "https://youtu.be/demo", videoMinutes: 32 },
     });
     expect(vid.status).toBe(201);
     // Từ chối: PNG đổi tên .pdf và sai Content-Type; không để lại blob.
     const blobsBefore = [...h.blobs.keys()].sort();
     const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
-    const notPdf = await upload(png, { title: "x", category: "Khác", visibility: "public" });
+    const notPdf = await upload(png, { title: "x", category: "Chuyên đề ôn", visibility: "public" });
     expect([notPdf.status, await j(notPdf)]).toEqual([415, { error: "not_pdf" }]);
-    expect((await req("POST", `/documents/pdf?${new URLSearchParams({ title: "x", category: "Khác", visibility: "public" })}`, { cookie: A.cookie, raw: pub as BodyInit, type: "image/png", headers: { "content-length": String(pub.length) } })).status).toBe(415);
+    expect((await req("POST", `/documents/pdf?${new URLSearchParams({ title: "x", category: "Chuyên đề ôn", visibility: "public" })}`, { cookie: A.cookie, raw: pub as BodyInit, type: "image/png", headers: { "content-length": String(pub.length) } })).status).toBe(415);
     expect([...h.blobs.keys()].sort()).toEqual(blobsBefore);
 
     // Học sinh trong lớp: thấy 4 tài liệu, tải đúng từng byte.
@@ -422,8 +422,8 @@ describe("P4 journey (end to end)", () => {
     });
 
     // Giáo viên: sửa nhóm, xoá tài liệu "mọi học sinh" (blob bị xoá), đếm lượt tải không tính chủ.
-    const pat = await req("PATCH", `/documents/${dPublic.id}`, { cookie: A.cookie, body: { category: "Khác" } });
-    expect((await j(pat)).category).toBe("Khác");
+    const pat = await req("PATCH", `/documents/${dPublic.id}`, { cookie: A.cookie, body: { category: "Chuyên đề ôn" } });
+    expect((await j(pat)).category).toBe("Chuyên đề ôn");
     const keysBeforeDel = h.blobs.size();
     expect((await req("DELETE", `/documents/${dStudents.id}`, { cookie: A.cookie })).status).toBe(204);
     expect(h.blobs.size()).toBe(keysBeforeDel - 1);
@@ -443,10 +443,10 @@ describe("P4 journey (end to end)", () => {
       rest -= fill.at(-1)!;
     }
     await h.db.insert(assets).values(fill.map((bytes, i) => ({ sha256: `quota-${i}`, r2Key: `assets/quota-${i}`, mime: "image/png", bytes, createdBy: A.id })));
-    const full = await upload(minimalPdf(101), { title: "Quá hạn mức", category: "Khác", visibility: "public" });
+    const full = await upload(minimalPdf(101), { title: "Quá hạn mức", category: "Chuyên đề ôn", visibility: "public" });
     expect([full.status, await j(full)]).toEqual([507, { error: "storage_full" }]);
     expect(h.blobs.size()).toBe(keysBeforeDel - 1);
-    expect((await upload(minimalPdf(100), { title: "Vừa khít", category: "Khác", visibility: "public" })).status).toBe(201);
+    expect((await upload(minimalPdf(100), { title: "Vừa khít", category: "Chuyên đề ôn", visibility: "public" })).status).toBe(201);
     await h.db.delete(assets).where(like(assets.sha256, "quota-%"));
 
     // ------------------------------------------------------------ 10. Khách làm bài: không tính vào thống kê
@@ -557,7 +557,7 @@ describe("P4 journey (end to end)", () => {
     await notFound("GET", `/classes/${cls.id}/export?format=xlsx`);
     await notFound("POST", `/classes/${cls.id}/students/import-check`, { rows: [{ name: "x" }] });
     await notFound("GET", `/students/${S1.id}/stats`);
-    await notFound("PATCH", `/documents/${dClass.id}`, { category: "Khác" });
+    await notFound("PATCH", `/documents/${dClass.id}`, { category: "Chuyên đề ôn" });
     await notFound("DELETE", `/documents/${dClass.id}`);
     expect((await j(await req("GET", "/documents", { cookie: B.cookie }))).items).toEqual([]);
     expect(await j(await req("GET", "/assignments", { cookie: B.cookie }))).toEqual([]);

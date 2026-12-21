@@ -23,7 +23,8 @@ export const securityHeaders: MiddlewareHandler<AppEnv> = async (c, next) => {
 const isBinaryUpload = (method: string, path: string): boolean =>
   (method === "PUT" && path === "/api/v1/assets") ||
   (method === "POST" && path === "/api/v1/documents/pdf") ||
-  (method === "PUT" && /^\/api\/v1\/documents\/[^/]+\/file$/.test(path));
+  (method === "PUT" && /^\/api\/v1\/documents\/[^/]+\/file$/.test(path)) ||
+  (method === "PUT" && /^\/api\/v1\/attempts\/[^/]+\/essay-images$/.test(path));
 
 const isImport = (method: string, path: string): boolean => method === "POST" && path === "/api/v1/exams/import";
 

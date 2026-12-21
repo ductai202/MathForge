@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import type { ResultQuestion, ResultView } from "@ttc/core";
 import { RichContent } from "../../components/RichContent";
+import { EssayResult } from "../../components/student/EssayResult";
 import { api, ApiError } from "../../lib/api";
 import { hasAnswer } from "../../lib/attempt-state";
 import { formatDayMonthTime, formatScore } from "../../lib/format";
@@ -10,10 +11,13 @@ import { studentError } from "../../lib/student-errors";
 
 const LETTERS = ["A", "B", "C", "D"] as const;
 const STATEMENT = ["a", "b", "c", "d"] as const;
-const TYPE_LABEL = { mcq: "Trắc nghiệm", true_false: "Đúng / Sai", short_answer: "Trả lời ngắn" } as const;
+const TYPE_LABEL = { mcq: "Trắc nghiệm", true_false: "Đúng / Sai", short_answer: "Trả lời ngắn", essay: "Tự luận" } as const;
 
 type Status = "correct" | "wrong" | "blank";
-const statusOf = (q: ResultQuestion): Status => (!hasAnswer(q.response) ? "blank" : q.correct ? "correct" : "wrong");
+const statusOf = (q: ResultQuestion): Status =>
+  q.type === "essay"
+    ? !hasAnswer(q.response) && !(q.essay?.images.length ?? 0) ? "blank" : q.correct ? "correct" : "wrong"
+    : !hasAnswer(q.response) ? "blank" : q.correct ? "correct" : "wrong";
 const STATUS_LABEL: Record<Status, string> = { correct: "Đúng", wrong: "Sai", blank: "Bỏ trống" };
 const STATUS_COLOR: Record<Status, string> = { correct: "text-ok", wrong: "text-bad", blank: "text-muted" };
 const CELL: Record<Status, string> = {
@@ -35,9 +39,24 @@ const PICK_OK = "border-ok bg-ok-soft";
 const PICK_BAD = "border-[#C2552F] bg-[#FDF1ED]";
 const NEUTRAL = "border-line bg-white";
 
+function EssayReview({ q, awaiting }: { q: ResultQuestion; awaiting: boolean }) {
+  return (
+    <div className="border-t border-line-soft pt-2.5 flex flex-col gap-2.5">
+      <span className="text-[13px] font-bold">
+        Câu {q.position} · Tự luận{q.maxPoints != null ? ` · ${formatScore(q.maxPoints)} điểm` : ""}
+      </span>
+      <div className="text-[13px] leading-[1.55]">
+        <RichContent blocks={q.content} />
+      </div>
+      {q.essay && <EssayResult essay={q.essay} awaiting={awaiting} />}
+    </div>
+  );
+}
+
 function Review({ q, full }: { q: ResultQuestion; full: boolean }) {
   const [open, setOpen] = useState(false);
   const s = statusOf(q);
+  if (q.type === "essay") return <EssayReview q={q} awaiting={false} />;
   const hasSolution = full && ((q.solution && q.solution.length > 0) || !!q.videoUrl);
   return (
     <div className="border-t border-line-soft pt-2.5 flex flex-col gap-2">
@@ -134,6 +153,15 @@ function Review({ q, full }: { q: ResultQuestion; full: boolean }) {
 /** Mục "Xem lại từng câu" (lưới số câu và chi tiết câu); dùng chung cho học sinh và khách. */
 export function ReviewSection({ r }: { r: ResultView }) {
   const { questions } = r;
+  if (r.reveal === "awaiting_review") {
+    return (
+      <section aria-label="Bài đã nộp" className="bg-white rounded-xl p-3.5 flex flex-col gap-3.5">
+        {questions.map((q) => (
+          <EssayReview key={q.number} q={q} awaiting />
+        ))}
+      </section>
+    );
+  }
   const first = questions.find((q) => statusOf(q) === "wrong") ?? questions[0];
   const [sel, setSel] = useState<number | null>(first ? first.number : null);
   const cur = questions.find((q) => q.number === sel);
@@ -181,6 +209,7 @@ export function ReviewSection({ r }: { r: ResultView }) {
 
 function ResultBody({ r, backTo, teacher }: { r: ResultView; backTo: string; teacher: boolean }) {
   const { attempt: a, summary: s } = r;
+  const awaiting = a.status === "awaiting_review" || a.score == null;
   const minutes = Math.max(1, Math.round(a.durationSeconds / 60));
   return (
     <div className={`flex-1 flex flex-col bg-bg min-h-0 ${teacher ? "" : "lg:w-full lg:mx-auto lg:max-w-[900px]"}`}>
@@ -195,13 +224,24 @@ function ResultBody({ r, backTo, teacher }: { r: ResultView; backTo: string; tea
         </div>
         {teacher && <span className="text-[13px] text-[#B9D3E0]">{a.studentName}</span>}
         <div className="flex items-end justify-between">
-          <div className="flex flex-col gap-0.5">
-            <span className="text-xs text-[#B9D3E0]">{teacher ? "Điểm" : "Điểm của bạn"}</span>
-            <span aria-label="Điểm" className="text-[44px] font-extrabold leading-none">
-              {formatScore(a.score)}
-              <span className="text-xl font-semibold text-[#B9D3E0]"> / {formatScore(a.maxScore)}</span>
-            </span>
-          </div>
+          {awaiting ? (
+            <div className="flex flex-col gap-2 min-w-0">
+              <span className="self-start text-[11px] font-bold text-warn-ink bg-warn-bg rounded-md px-2 py-[3px] whitespace-nowrap">
+                {teacher ? "CHỜ CHẤM" : "CHỜ THẦY CHẤM"}
+              </span>
+              <span className="text-sm text-[#B9D3E0]">
+                {teacher ? "Còn câu tự luận chưa xác nhận điểm." : "Thầy chưa chấm xong. Điểm sẽ hiện khi thầy xác nhận."}
+              </span>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-0.5">
+              <span className="text-xs text-[#B9D3E0]">{teacher ? "Điểm" : "Điểm của bạn"}</span>
+              <span aria-label="Điểm" className="text-[44px] font-extrabold leading-none">
+                {formatScore(a.score ?? 0)}
+                <span className="text-xl font-semibold text-[#B9D3E0]"> / {formatScore(a.maxScore)}</span>
+              </span>
+            </div>
+          )}
           <span className="text-xs text-[#B9D3E0] text-right">
             Làm trong {minutes} phút
             <br />
@@ -209,6 +249,7 @@ function ResultBody({ r, backTo, teacher }: { r: ResultView; backTo: string; tea
             {a.autoSubmitted ? " · tự nộp" : ""}
           </span>
         </div>
+        {r.reveal !== "awaiting_review" && (
         <div className="grid grid-cols-3 gap-2">
           {(
             [
@@ -223,6 +264,7 @@ function ResultBody({ r, backTo, teacher }: { r: ResultView; backTo: string; tea
             </div>
           ))}
         </div>
+        )}
       </header>
 
       <main className="flex-1 overflow-auto p-4 flex flex-col gap-3.5">

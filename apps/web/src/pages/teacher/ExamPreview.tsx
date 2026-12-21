@@ -1,3 +1,4 @@
+import { PlaceInCatalog } from "../../components/teacher/PlaceInCatalog";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -6,6 +7,7 @@ import { QuestionView, isFlagged } from "../../components/QuestionView";
 import { RichContent } from "../../components/RichContent";
 import { AnswerFields, CHOICES, STATEMENTS, answerDraft, answerPatch } from "../../components/teacher/AnswerFields";
 import { QuestionEditor } from "../../components/teacher/QuestionEditor";
+import { RubricEditor } from "../../components/teacher/RubricEditor";
 import { api, ApiError, errorMessage } from "../../lib/api";
 import { questionSaveError } from "../../lib/question-errors";
 import { teacherError } from "../../lib/teacher-errors";
@@ -144,7 +146,8 @@ function EditableQuestion({
         footer={
           <>
             {stat && <QuestionStatLine q={q} stat={stat} />}
-            {editing && (
+            {q.type === "essay" && <RubricEditor key={JSON.stringify(q.rubric)} examId={examId} number={q.number} rubric={q.rubric} />}
+            {q.type !== "essay" && editing && (
               // key: đáp án đổi từ hộp "Sửa câu" thì form nhanh nạp lại, không giữ giá trị cũ.
               <QuickEdit
                 key={JSON.stringify(answerDraft(q))}
@@ -164,7 +167,7 @@ function EditableQuestion({
               >
                 Sửa câu
               </button>
-              {!editing && (
+              {q.type !== "essay" && !editing && (
                 <button
                   type="button"
                   onClick={() => setOpen(true)}
@@ -185,7 +188,7 @@ function EditableQuestion({
   );
 }
 
-const TYPE_COUNT_LABEL = { mcq: "trắc nghiệm", true_false: "đúng/sai", short_answer: "trả lời ngắn" } as const;
+const TYPE_COUNT_LABEL = { mcq: "trắc nghiệm", true_false: "đúng/sai", short_answer: "trả lời ngắn", essay: "tự luận" } as const;
 
 export default function ExamPreview() {
   const { id = "" } = useParams();
@@ -284,7 +287,7 @@ export default function ExamPreview() {
   const filterActive = onlyFlagged && flagged.length > 0;
   const visible = filterActive ? questions.filter(isFlagged) : questions;
   const groups = new Map(data.groups.map((g) => [g.id, g.content]));
-  const counts = { mcq: 0, true_false: 0, short_answer: 0 };
+  const counts = { mcq: 0, true_false: 0, short_answer: 0, essay: 0 };
   for (const q of questions) counts[q.type]++;
   const busy = publish.isPending || unpublish.isPending;
   const durationShown = duration ?? (exam.durationMinutes != null ? String(exam.durationMinutes) : "");
@@ -445,7 +448,13 @@ export default function ExamPreview() {
           })}
         </div>
 
-        <aside className="flex-[1_1_260px] max-w-[300px] flex flex-col gap-3.5">
+        <aside className="flex-[1_1_260px] max-w-[300px] min-w-0 flex flex-col gap-3.5">
+          <PlaceInCatalog
+            target={{ examId: id }}
+            suggestedPath={exam.catalogPath}
+            published={status === "published"}
+            onPublish={async (force) => void (await publish.mutateAsync(force))}
+          />
           <section className="bg-white rounded-xl p-4 flex flex-col gap-2.5">
             <h2 className="m-0 text-sm text-navy">Câu hỏi</h2>
             <div className="grid grid-cols-[repeat(10,minmax(0,1fr))] gap-1 text-[11px] font-semibold text-center">

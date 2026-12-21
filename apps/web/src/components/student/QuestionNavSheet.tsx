@@ -10,6 +10,8 @@ type Props = {
   /** null: bài không giới hạn giờ. */
   remainingMs: number | null;
   clock: string | null;
+  /** Đề có câu tự luận: nộp xong ở trạng thái chờ thầy chấm. */
+  essay?: boolean;
   submitting: boolean;
   error: string | null;
   onPick: (position: number) => void;
@@ -36,8 +38,14 @@ export function SubmitWarning({ blank }: { blank: number[] }) {
   );
 }
 
+export const ESSAY_SUBMIT_NOTE = "Nộp xong bài ở trạng thái chờ thầy chấm. Điểm chính thức hiện khi thầy đã xác nhận.";
+
+export function EssaySubmitNote() {
+  return <p className="m-0 text-xs text-muted leading-normal">{ESSAY_SUBMIT_NOTE}</p>;
+}
+
 /** Bottom sheet danh sách câu và nộp bài (design HsNopBai). */
-export function QuestionNavSheet({ title, cells, current, remainingMs, clock, submitting, error, onPick, onClose, onSubmit }: Props) {
+export function QuestionNavSheet({ title, cells, current, remainingMs, clock, essay = false, submitting, error, onPick, onClose, onSubmit }: Props) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -115,6 +123,7 @@ export function QuestionNavSheet({ title, cells, current, remainingMs, clock, su
             })}
           </div>
           <SubmitWarning blank={blank.map((c) => c.position)} />
+          {essay && <EssaySubmitNote />}
           {error && (
             <p role="alert" className="m-0 text-[13px] text-bad text-center">
               {error}
@@ -135,7 +144,7 @@ export function QuestionNavSheet({ title, cells, current, remainingMs, clock, su
               onClick={onSubmit}
               className="flex items-center justify-center min-h-[50px] rounded-xl bg-[#C0392B] text-white text-[15px] font-bold border-none disabled:opacity-60"
             >
-              {submitting ? "Đang nộp…" : "Nộp bài"}
+              {submitting ? "Đang nộp…" : essay ? "Nộp cho thầy chấm" : "Nộp bài"}
             </button>
           </div>
         </section>

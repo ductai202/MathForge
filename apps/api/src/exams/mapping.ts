@@ -1,4 +1,4 @@
-import { FLAG_TAG, questionSearchText, type Block, type ExamBundle, type Issue, type QuestionInput } from "@ttc/core";
+import { FLAG_TAG, questionSearchText, rubricTotal, type Block, type ExamBundle, type Issue, type QuestionInput } from "@ttc/core";
 import { inArray } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { assets, questionGroups, questions } from "../db/schema";
@@ -68,10 +68,11 @@ export function rowToQuestion(r: QuestionRow, groupKey: string | null): Question
     content: r.content,
     tags: r.tags,
     points: r.points,
-    answer: r.answer,
+    ...(r.type === "essay" ? {} : { answer: r.answer }),
   };
   if (r.type === "mcq") base.choices = r.choices;
   if (r.type === "true_false") base.statements = r.statements;
+  if (r.type === "essay") base.rubric = r.rubric;
   if (r.accept != null) base.accept = r.accept;
   if (r.solution != null) base.solution = r.solution;
   if (r.videoUrl != null) base.videoUrl = r.videoUrl;
@@ -88,13 +89,14 @@ export function questionToRow(q: QuestionInput, examId: string, groupId: string 
     content: q.content,
     choices: q.type === "mcq" ? q.choices : null,
     statements: q.type === "true_false" ? q.statements : null,
-    answer: q.answer,
+    answer: q.type === "essay" ? null : q.answer,
+    rubric: q.type === "essay" ? q.rubric : null,
     accept: q.type === "short_answer" ? (q.accept ?? null) : null,
     solution: q.solution ?? null,
     videoUrl: q.videoUrl ?? null,
     tags: q.tags ?? [],
     level: q.level ?? null,
-    points: q.points ?? 1,
+    points: q.type === "essay" ? rubricTotal(q.rubric) : (q.points ?? 1),
     searchText: questionSearchText(q),
   };
 }

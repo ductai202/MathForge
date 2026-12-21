@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import type { ClassSummary, TeacherDocument, TeacherDocumentList } from "@ttc/core";
+import { PlaceInCatalog } from "../../components/teacher/PlaceInCatalog";
 import { DocumentDialog, type DocDialogMode } from "../../components/teacher/DocumentDialog";
 import { ErrorBox } from "../../components/teacher/ErrorBox";
 import { api } from "../../lib/api";
@@ -64,6 +65,22 @@ function ConfirmDelete({
   );
 }
 
+function PlaceDocDialog({ doc, onClose }: { doc: TeacherDocument; onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const ref = useDialogFocus<HTMLElement>(onClose, closeRef);
+  return (
+    <div className="fixed inset-0 z-30 bg-navy/60 flex items-center justify-center p-4">
+      <section ref={ref} role="dialog" aria-modal="true" aria-label="Xếp tài liệu vào mục" className="bg-white rounded-[14px] p-5 w-full max-w-[420px] flex flex-col gap-3 box-border">
+        <p className="m-0 text-sm font-semibold break-words">{doc.title}</p>
+        <PlaceInCatalog target={{ documentId: doc.id }} />
+        <button ref={closeRef} type="button" onClick={onClose} className="min-h-11 px-4 rounded-[10px] border border-border bg-white text-ink-2 text-sm self-end">
+          Đóng
+        </button>
+      </section>
+    </div>
+  );
+}
+
 /** Quản lý tài liệu (GvTaiLieu.dc.html). */
 export default function Documents() {
   const qc = useQueryClient();
@@ -75,6 +92,7 @@ export default function Documents() {
   const [reading, setReading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [deleting, setDeleting] = useState<TeacherDocument | null>(null);
+  const [placing, setPlacing] = useState<TeacherDocument | null>(null);
 
   const list = useQuery({
     queryKey: ["documents", classId],
@@ -221,6 +239,10 @@ export default function Documents() {
                       Sửa
                     </button>
                     {" · "}
+                    <button type="button" aria-label={`Xếp ${d.title} vào mục`} onClick={() => setPlacing(d)} className={`${LINK} text-blue`}>
+                      Xếp vào mục
+                    </button>
+                    {" · "}
                     <button type="button" aria-label={`Xoá ${d.title}`} onClick={() => setDeleting(d)} className={`${LINK} text-bad`}>
                       Xoá
                     </button>
@@ -250,6 +272,8 @@ export default function Documents() {
           }}
         />
       )}
+
+      {placing && <PlaceDocDialog doc={placing} onClose={() => setPlacing(null)} />}
 
       {deleting && (
         <ConfirmDelete

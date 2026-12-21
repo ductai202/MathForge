@@ -4,7 +4,8 @@ import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
 import type { Db } from "../db/client";
 import { regradeQuestion } from "../attempts/regrade";
-import { assignments, exams, questionGroups, questions } from "../db/schema";
+import { syncExamLibrary } from "../catalog/items";
+import { assignments, attempts, catalogItems, exams, questionGroups, questions } from "../db/schema";
 import {
   FLAG_TAG,
   assetIssues,
@@ -55,6 +56,7 @@ examRoutes.post("/import", importer, async (c) => {
     durationMinutes: m.durationMinutes ?? null,
     scale: m.scale ?? null,
     tfScale: m.tfScale ?? null,
+    catalogPath: m.catalog ?? null, // chỉ là gợi ý, không tự xếp
     createdBy: user.id,
     publishedAt: null,
   };
@@ -99,6 +101,7 @@ examRoutes.post("/import", importer, async (c) => {
     throw e;
   }
   if ("conflict" in outcome) return c.json({ error: "code_exists", examId: outcome.conflict }, 409);
+  if (replace) await syncExamLibrary(db, outcome.examId);
   return c.json({ examId: outcome.examId, status: "draft", questionCount: bundle.questions.length }, 201);
 });
 
@@ -155,6 +158,7 @@ function examMeta(e: typeof exams.$inferSelect) {
     source: e.source,
     createdAt: e.createdAt,
     publishedAt: e.publishedAt,
+    catalogPath: e.catalogPath,
   };
   if (e.durationMinutes != null) out.durationMinutes = e.durationMinutes;
   if (e.description != null) out.description = e.description;
@@ -219,6 +223,7 @@ examRoutes.patch("/:id", manage, async (c) => {
   if (issues.length) return c.json({ error: "invalid_body", issues }, 400);
   if (Object.keys(set).length === 0) return c.json({ error: "invalid_body", issues: [{ path: "", message: "không có trường nào để sửa" }] }, 400);
   const [updated] = await db.update(exams).set(set).where(eq(exams.id, e.id)).returning();
+  if (set.title !== undefined || set.durationMinutes !== undefined) await syncExamLibrary(db, e.id);
   return c.json({ exam: examMeta(updated!) });
 });
 
@@ -241,7 +246,12 @@ examRoutes.post("/:id/publish", manage, async (c) => {
 });
 
 async function isAssigned(db: Db, examId: string): Promise<boolean> {
-  const [r] = await db.select({ id: assignments.id }).from(assignments).where(eq(assignments.examId, examId)).limit(1);
+  // Assignment ẩn của thư viện không tính: việc chặn xoá do `exam_in_library` lo.
+  const [r] = await db
+    .select({ id: assignments.id })
+    .from(assignments)
+    .where(and(eq(assignments.examId, examId), sql`${assignments.audience} <> 'library'`))
+    .limit(1);
   return !!r;
 }
 
@@ -262,6 +272,14 @@ examRoutes.delete("/:id", manage, async (c) => {
   if (!e) return c.json({ error: "not_found" }, 404);
   if (await isAssigned(db, e.id)) return c.json({ error: "exam_assigned" }, 409);
   if (e.status !== "draft") return c.json({ error: "not_draft" }, 409);
+  // Lối tắt 'graded' không có assignment nên `isAssigned` không thấy; khoá ngoại sẽ chặn xoá.
+  const [placed] = await db.select({ id: catalogItems.id }).from(catalogItems).where(eq(catalogItems.examId, e.id)).limit(1);
+  const [leftover] = await db
+    .select({ id: assignments.id })
+    .from(assignments)
+    .where(and(eq(assignments.examId, e.id), eq(assignments.audience, "library")))
+    .limit(1);
+  if (placed || leftover) return c.json({ error: "exam_in_library" }, 409);
   const gone = await db
     .delete(exams)
     .where(and(eq(exams.id, e.id), eq(exams.status, "draft")))
@@ -272,7 +290,7 @@ examRoutes.delete("/:id", manage, async (c) => {
 
 // ---------------------------------------------------------------- edit a question
 
-const EDITABLE = ["content", "choices", "statements", "answer", "accept", "tags", "level", "solution", "videoUrl"];
+const EDITABLE = ["content", "choices", "statements", "answer", "accept", "rubric", "tags", "level", "solution", "videoUrl"];
 /** Trường được xoá bằng cách gửi null. */
 const CLEARABLE = ["accept", "level", "solution"];
 /** Trường chứa block: ảnh trong trường vừa sửa phải trỏ tới asset có thật. */
@@ -314,9 +332,21 @@ examRoutes.patch("/:id/questions/:number", manage, async (c) => {
     const wrongType = [
       ...("choices" in body && row.type !== "mcq" ? ["choices"] : []),
       ...("statements" in body && row.type !== "true_false" ? ["statements"] : []),
+      ...("rubric" in body && row.type !== "essay" ? ["rubric"] : []),
+      ...(row.type === "essay" ? ["answer", "accept"].filter((k) => k in body) : []),
     ];
     if (wrongType.length) {
       return { issues: wrongType.map((path) => ({ path, message: "loại câu này không có trường đó" })) };
+    }
+
+    if (row.type === "essay" && "rubric" in body) {
+      // Đã có bất kỳ bài làm nào của đề (kể cả đang làm dở) thì không đổi thang chấm nữa.
+      const [used] = await tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(attempts)
+        .innerJoin(assignments, eq(assignments.id, attempts.assignmentId))
+        .where(eq(assignments.examId, e.id));
+      if (used!.n > 0) return { locked: true as const };
     }
 
     let group: { key: string; content: unknown } | null = null;
@@ -325,6 +355,7 @@ examRoutes.patch("/:id/questions/:number", manage, async (c) => {
       if (g) group = { key: g.key, content: g.content };
     }
     const merged: Record<string, unknown> = { ...rowToQuestion(row, group?.key ?? null) };
+    if (row.type === "essay") delete merged.points; // điểm câu tự luận luôn là tổng thang chấm
     for (const k of EDITABLE) {
       if (!(k in body)) continue;
       if (body[k] === null && CLEARABLE.includes(k)) delete merged[k];
@@ -352,10 +383,12 @@ examRoutes.patch("/:id/questions/:number", manage, async (c) => {
     const next = questionToRow(q, e.id, row.groupId);
     const set: Partial<typeof next> = { searchText: next.searchText };
     for (const k of EDITABLE) if (k in body) Object.assign(set, { [k]: next[k as keyof typeof next] });
+    if ("rubric" in body) set.points = next.points;
     const [updated] = await tx.update(questions).set(set).where(eq(questions.id, row.id)).returning();
     return { question: rowToQuestion(updated!, group?.key ?? null) };
   });
   if (!result) return c.json({ error: "not_found" }, 404);
+  if ("locked" in result) return c.json({ error: "rubric_locked" }, 409);
   if ("issues" in result) return c.json({ error: "invalid_question", issues: result.issues }, 400);
   // Đổi đáp án/chấp nhận: chấm lại mọi bài đã nộp của đề này để đáp án sai không còn tác động tới học sinh.
   const regraded = "answer" in body || "accept" in body ? await regradeQuestion(db, e.id, num, c.get("now")()) : 0;

@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
-import type { AssignmentSummary, ClassDetail as ClassDetailData, ClassMember } from "@ttc/core";
+import {
+  CLASS_GRADES, GRADE_LABELS, GRADE_TRACKS, TRACK_LABELS,
+  type AssignmentSummary, type ClassCatalogEntry, type ClassDetail as ClassDetailData, type ClassGrade, type ClassMember,
+} from "@ttc/core";
 import { DownloadLink } from "../../components/teacher/DownloadLink";
 import { ErrorBox } from "../../components/teacher/ErrorBox";
 import { ImportStudentsDialog } from "../../components/teacher/ImportStudentsDialog";
@@ -226,6 +229,126 @@ function AssignedTab({ classId }: { classId: string }) {
   );
 }
 
+/** Khối của lớp, mục đã mở và bảng khối → phần xem được (GvLopKhoi.dc.html). */
+function GradeBlock({ classId, grade }: { classId: string; grade: ClassGrade | null }) {
+  const qc = useQueryClient();
+  const [sel, setSel] = useState<ClassGrade | "">(grade ?? "");
+  const [confirm, setConfirm] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const entries = useQuery({ queryKey: ["class-catalog", classId], queryFn: () => api<ClassCatalogEntry[]>(`/classes/${classId}/catalog`) });
+  const list = (entries.data ?? []).filter((e) => e.depth <= 2 || e.opened);
+  const openedCount = (entries.data ?? []).filter((e) => e.opened).length;
+
+  const refresh = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: ["class-catalog", classId] }),
+      qc.invalidateQueries({ queryKey: ["class", classId] }),
+      qc.invalidateQueries({ queryKey: ["classes"] }),
+      qc.invalidateQueries({ queryKey: ["catalog"] }),
+    ]);
+  async function save() {
+    setConfirm(false);
+    setError(null);
+    setSaved(false);
+    try {
+      await api(`/classes/${classId}`, { method: "PATCH", json: { grade: sel || null } });
+      await refresh();
+      setSaved(true);
+    } catch (e) {
+      setError(teacherError(e));
+    }
+  }
+  const shrinks = (): boolean => {
+    const next = sel ? new Set<string>(GRADE_TRACKS[sel]) : new Set<string>();
+    return (entries.data ?? []).some((e) => e.opened && !next.has(e.track));
+  };
+  async function toggle(e: ClassCatalogEntry) {
+    setError(null);
+    try {
+      await api<void>(`/catalog/nodes/${e.nodeId}/classes/${classId}`, { method: e.opened ? "DELETE" : "PUT" });
+      await refresh();
+    } catch (err) {
+      setError(teacherError(err));
+    }
+  }
+  return (
+    <>
+      <section aria-label="Thông tin lớp" className="bg-white rounded-xl p-4 flex flex-col gap-3 min-w-0">
+        <h2 className="m-0 text-base text-navy">Thông tin lớp</h2>
+        <div className="flex gap-3 items-end flex-wrap">
+          <label className="flex flex-col gap-1.5 text-[13px] font-semibold min-w-0 flex-[1_1_200px]">
+            Khối
+            <select value={sel} onChange={(e) => setSel(e.target.value as ClassGrade | "")} className="h-[42px] border border-border rounded-lg px-2 text-sm font-normal max-w-full min-w-0">
+              <option value="">Chưa chọn</option>
+              {CLASS_GRADES.map((g) => (
+                <option key={g} value={g}>{GRADE_LABELS[g]}</option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            onClick={() => (shrinks() ? setConfirm(true) : void save())}
+            disabled={(sel || null) === grade}
+            className="min-h-[42px] px-[18px] rounded-[10px] border-none bg-navy text-white text-sm font-semibold"
+          >
+            Lưu
+          </button>
+        </div>
+        {confirm && (
+          <div role="alertdialog" aria-label="Xác nhận đổi khối" className="bg-warn-bg border border-warn-line rounded-lg px-3 py-2.5 text-sm flex flex-col gap-2">
+            <span>Đổi khối sẽ đóng các mục không thuộc khối mới. Tiếp tục?</span>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => void save()} className="min-h-11 px-4 rounded-[10px] border-none bg-navy text-white text-sm font-semibold">Tiếp tục</button>
+              <button type="button" onClick={() => setConfirm(false)} className="min-h-11 px-4 rounded-[10px] border border-border bg-white text-sm">Huỷ</button>
+            </div>
+          </div>
+        )}
+        {saved && <div role="status" className="text-[13px] text-ok">Đã lưu khối của lớp.</div>}
+      </section>
+
+      <section aria-label="Mục đã mở cho lớp" className="bg-white rounded-xl p-4 flex flex-col gap-2 min-w-0">
+        <h2 className="m-0 text-base text-navy">Mục đã mở cho lớp</h2>
+        {error && <ErrorBox>{error}</ErrorBox>}
+        {!grade ? (
+          <span className="text-sm text-muted">Chọn khối để mở thư viện cho lớp này.</span>
+        ) : entries.isPending ? (
+          <span className="text-sm text-muted">Đang tải…</span>
+        ) : list.length === 0 ? (
+          <span className="text-sm text-muted">Thầy chưa dựng mục nào cho khối này. Vào “Thư viện theo khối” để thêm.</span>
+        ) : (
+          list.map((e) => (
+            <label key={e.nodeId} className="flex items-center gap-2 min-h-11 text-sm break-words">
+              <input type="checkbox" checked={e.opened} onChange={() => void toggle(e)} className="w-5 h-5 shrink-0" />
+              <span className="min-w-0">{e.path.join(" › ")}</span>
+            </label>
+          ))
+        )}
+        {grade && openedCount === 0 && !entries.isPending && list.length > 0 && <span className="text-xs text-muted">Chưa mở mục nào: học sinh của lớp chưa thấy gì trong thư viện.</span>}
+      </section>
+
+      <TableScroll className="bg-white rounded-xl" label="Khối của lớp">
+        <table className="w-full min-w-[320px] text-sm text-left border-separate border-spacing-0">
+          <thead>
+            <tr>
+              <th scope="col" className={TH}>Khối của lớp</th>
+              <th scope="col" className={TH}>Học sinh được xem</th>
+            </tr>
+          </thead>
+          <tbody>
+            {CLASS_GRADES.map((g) => (
+              <tr key={g}>
+                <th scope="row" className={`${TD} text-left font-semibold`}>{GRADE_LABELS[g]}</th>
+                <td className={TD}>{GRADE_TRACKS[g].map((t) => TRACK_LABELS[t]).join(", ")}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableScroll>
+    </>
+  );
+}
+
 /** Chi tiết lớp (GvChiTietLop.dc.html). */
 export default function ClassDetail() {
   const { id = "" } = useParams();
@@ -299,6 +422,8 @@ export default function ClassDetail() {
       </div>
 
       {exportError && <ErrorBox>{exportError}</ErrorBox>}
+
+      <GradeBlock key={`${c.id}:${c.grade ?? ""}`} classId={c.id} grade={c.grade} />
 
       {issuing && (
         <IssueForm

@@ -12,11 +12,11 @@ export type Opts = {
   headers?: Record<string, string>;
 };
 
-export async function createHarness(deps: { config?: AppDeps["config"]; rand?: AppDeps["rand"] } = {}) {
+export async function createHarness(deps: { config?: AppDeps["config"]; rand?: AppDeps["rand"]; ai?: AppDeps["ai"] } = {}) {
   const db = await createTestDb();
   const blobs = memoryStore();
   const clock = { now: new Date("2026-12-16T10:00:00Z") };
-  const app = createApp({ db, blobs, now: () => clock.now, config: deps.config, rand: deps.rand });
+  const app = createApp({ db, blobs, now: () => clock.now, config: deps.config, rand: deps.rand, ai: deps.ai });
 
   const req = (method: string, path: string, o: Opts = {}) => {
     const headers: Record<string, string> = { ...o.headers };

@@ -12,12 +12,14 @@ function activeKey(pathname: string): SidebarKey {
   if (pathname === "/teacher" || pathname === "/teacher/") return "tongquan";
   if (pathname.startsWith("/teacher/classes")) return "lop";
   if (pathname.startsWith("/teacher/assign")) return "giao";
+  if (pathname.startsWith("/teacher/grading")) return "chamtuluan";
   if (pathname.startsWith("/teacher/scores") || pathname.startsWith("/teacher/attempts")) return "diem";
   if (pathname.startsWith("/teacher/exams")) return "de";
   if (pathname.startsWith("/teacher/import")) return "nhap";
   if (pathname.startsWith("/teacher/huong-dan")) return "huongdan";
   if (pathname.startsWith("/teacher/bank")) return "nganhang";
   if (pathname.startsWith("/teacher/docs")) return "tailieu";
+  if (pathname.startsWith("/teacher/library")) return "thuvien";
   if (pathname.startsWith("/teacher/api-keys")) return "api";
   if (pathname.startsWith("/teacher/guest-links")) return "link";
   if (pathname.startsWith("/teacher/guests")) return "khach";

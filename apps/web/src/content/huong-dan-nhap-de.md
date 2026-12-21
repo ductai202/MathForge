@@ -127,7 +127,7 @@ NGUỒN LÀ LATEX (gói dethi)
 
 NGUỒN LÀ WORD, PDF, ẢNH: tự viết bundle-out/<mã-đề>/exam.json (UTF-8 không BOM), ảnh trong bundle-out/<mã-đề>/images/ (png, jpg, webp, svg):
 {"format":"ttc-exam/v1",
- "exam":{"title":"Tên đề","code":"ma-de-01","durationMinutes":90},
+ "exam":{"title":"Tên đề","code":"ma-de-01","durationMinutes":90,"catalog":["Toán 10","Ôn tập","Chương 4. Vectơ"]},
  "groups":[{"id":"g1","content":[{"type":"text","text":"Đoạn dẫn chung"}]}],
  "questions":[
   {"number":1,"type":"mcq","content":[{"type":"text","text":"Tính $\\dfrac{1}{2}+\\dfrac{1}{2}$"}],
@@ -135,8 +135,11 @@ NGUỒN LÀ WORD, PDF, ẢNH: tự viết bundle-out/<mã-đề>/exam.json (UTF-
   {"number":2,"type":"true_false","content":[{"type":"text","text":"..."}],
    "statements":[[{"type":"text","text":"a"}],[{"type":"text","text":"b"}],[{"type":"text","text":"c"}],[{"type":"text","text":"d"}]],"answer":[true,false,true,false]},
   {"number":3,"type":"short_answer","groupId":"g1","content":[{"type":"text","text":"..."},{"type":"image","src":"images/h1.png","widthPct":50}],
-   "answer":"4/3","solution":[{"type":"text","text":"Lời giải"}],"level":"VD","tags":["Hàm số"]}
+   "answer":"4/3","solution":[{"type":"text","text":"Lời giải"}],"level":"VD","tags":["Hàm số"]},
+  {"number":4,"type":"essay","content":[{"type":"text","text":"Chứng minh ..."}],
+   "rubric":[{"text":"Bước 1. ...","points":0.75},{"text":"Bước 2. ...","points":0.75},{"text":"Bước 3. Kết luận","points":0.5}],"solution":[{"type":"text","text":"Lời giải tham khảo"}]}
  ]}
+Câu tự luận: "rubric" gồm 1 đến 10 bước, điểm mỗi bước là bội của 0,25, tổng là điểm câu (không cần "points", không có "answer"). Công cụ chuyển LaTeX chưa đọc câu tự luận: thêm câu tự luận trực tiếp vào exam.json.
 Để "groups":[] nếu không có đoạn dẫn. Số phút, level (NB, TH, VD, VDC), tags, solution, videoUrl (https) không bắt buộc. Bảng: {"type":"table","headerRows":1,"rows":[[{"text":"x"},{"text":"y"}]]}. Trường viết sai tên bị bỏ qua âm thầm.
 
 QUY TẮC BẮT BUỘC
@@ -288,14 +291,17 @@ Dành cho AI hoặc khi cần sửa `exam.json` bằng tay. Một đề là mộ
 | Cấp | Trường |
 |---|---|
 | Ngoài cùng | `format` = `"ttc-exam/v1"`, `exam`, `groups` (để `[]` nếu không có), `questions` (1 đến 200 câu) |
-| `exam` | Bắt buộc `title`, `code` (2 đến 64 ký tự `a-z0-9-`). Thêm được: `durationMinutes`, `tags`, `description`, `scale`, `tfScale` |
+| `exam` | Bắt buộc `title`, `code` (2 đến 64 ký tự `a-z0-9-`). Thêm được: `durationMinutes`, `tags`, `description`, `scale`, `tfScale`, `catalog` |
 | Câu hỏi | Bắt buộc `number`, `type`, `content`, `answer`. Thêm được: `groupId`, `solution`, `videoUrl` (https), `tags`, `level`, `points` |
+
+`exam.catalog` (tùy chọn) gợi ý chỗ xếp đề trong thư viện: phần tử đầu là khối (`Toán 10`, `Toán 11`, `Toán 12`, `THPTQG`, `HSA`), sau đó là tên từng cấp mục ghi đủ (ví dụ `Chương 4. Vectơ`). Web gợi ý sẵn mục này ở "Xếp vào mục", không tự xếp.
 
 | `type` | Trường riêng | `answer` |
 |---|---|---|
 | `mcq` | `choices`: đúng 4 phương án | `"A"` đến `"D"` |
 | `true_false` | `statements`: đúng 4 ý | 4 giá trị `true`/`false` |
 | `short_answer` | `accept` (đáp án khác cũng đúng) | Chuỗi như `"5"`, `"4/3"`, `"1,5"` |
+| `essay` | `rubric`: 1 đến 10 bước `{text, points}`, `points` là bội của 0,25, tổng là điểm câu | Không có `answer`; thầy chấm tay hoặc nhờ AI đề xuất |
 
 Trả lời ngắn so theo giá trị: `4/3` bằng `8/6`, `1,5` bằng `1.5`; cả `,` và `.` đều là dấu thập phân.
 

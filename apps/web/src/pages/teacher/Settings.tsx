@@ -264,6 +264,15 @@ export default function Settings() {
           </div>
         </section>
 
+        <Link
+          to="/teacher/settings/ai"
+          className={`${CARD} !gap-1 no-underline text-ink hover:text-ink min-h-11 justify-center`}
+          aria-label="AI chấm bài"
+        >
+          <span className="text-base font-bold text-navy">AI chấm bài ›</span>
+          <span className="text-[13px] text-muted">Chọn nhà cung cấp, thêm API key. AI chỉ chạy khi thầy bấm.</span>
+        </Link>
+
         <section className={`${CARD} !gap-3 text-sm`} aria-label="Mặc định khi giao đề">
           <h2 className="m-0 text-base text-navy">Mặc định khi giao đề</h2>
           {check("shuffle", "Trộn thứ tự câu và phương án")}

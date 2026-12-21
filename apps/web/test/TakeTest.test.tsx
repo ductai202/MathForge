@@ -30,6 +30,7 @@ function view(o: { deadlineMs?: number; mode?: "test" | "practice"; status?: "in
     ],
     answers: o.answers ?? [{ number: 3, response: { text: "5" }, flagged: false }],
     checked: [],
+    essayImages: {},
   };
 }
 

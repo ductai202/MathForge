@@ -11,7 +11,7 @@ const mem = (o: Partial<ClassMember> = {}): ClassMember => ({
 });
 
 const detail = (members: ClassMember[] = [mem()]): ClassDetail => ({
-  class: { id: "c1", name: "Luyện thi HSA K25", code: "HSA-K25", selfRegister: true, archivedAt: null, studentCount: members.length, pendingCount: 0, openAssignments: 0, avg10: null },
+  class: { id: "c1", name: "Luyện thi HSA K25", code: "HSA-K25", selfRegister: true, archivedAt: null, studentCount: members.length, pendingCount: 0, openAssignments: 0, avg10: null, grade: null },
   members,
   pending: [],
 });

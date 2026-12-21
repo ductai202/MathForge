@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { CATALOG_MAX_DEPTH, CATALOG_TITLE_MAX, trackFromLabel } from "./catalog";
 import { BlockSchema, type Block } from "./content";
+import { RUBRIC_MAX_STEPS, RubricStepSchema, rubricTotal } from "./essay";
 
 export const EXAM_FORMAT = "ttc-exam/v1" as const;
 export const MAX_QUESTIONS = 200;
@@ -48,7 +50,13 @@ export const ShortAnswerSchema = z.object({
   accept: z.array(z.string()).optional(),
 });
 
-export const QuestionSchema = z.discriminatedUnion("type", [McqSchema, TrueFalseSchema, ShortAnswerSchema]);
+export const EssaySchema = z.object({
+  ...common,
+  type: z.literal("essay"),
+  rubric: z.array(RubricStepSchema).min(1).max(RUBRIC_MAX_STEPS),
+});
+
+export const QuestionSchema = z.discriminatedUnion("type", [McqSchema, TrueFalseSchema, ShortAnswerSchema, EssaySchema]);
 
 export const GroupSchema = z.object({ id: z.string().min(1), content: Blocks });
 
@@ -60,6 +68,14 @@ export const ExamMetaSchema = z.object({
   description: z.string().optional(),
   scale: z.number().positive().nullable().optional(),
   tfScale: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional(),
+  /** Đường dẫn gợi ý trong thư viện: khối, rồi tên các cấp mục. */
+  catalog: z.array(z.string().trim().min(1).max(CATALOG_TITLE_MAX)).min(2).max(CATALOG_MAX_DEPTH + 1)
+    .superRefine((path, ctx) => {
+      if (path[0] !== undefined && trackFromLabel(path[0]) === null) {
+        ctx.addIssue({ code: "custom", path: [0], message: "phải là một khối: Toán 10, Toán 11, Toán 12, THPTQG, HSA" });
+      }
+    })
+    .optional(),
 });
 
 export const ExamBundleSchema = z.object({
@@ -73,6 +89,7 @@ export type QuestionInput = z.infer<typeof QuestionSchema>;
 export type McqQuestion = z.infer<typeof McqSchema>;
 export type TrueFalseQuestion = z.infer<typeof TrueFalseSchema>;
 export type ShortAnswerQuestion = z.infer<typeof ShortAnswerSchema>;
+export type EssayQuestion = z.infer<typeof EssaySchema>;
 export type ExamBundle = z.infer<typeof ExamBundleSchema>;
 export type Issue = { path: string; message: string };
 
@@ -111,6 +128,9 @@ function semanticIssues(b: ExamBundle): Issue[] {
   b.questions.forEach((q, i) => {
     if (seen.has(q.number)) issues.push({ path: `questions[${i}].number`, message: `trùng số câu ${q.number}` });
     seen.add(q.number);
+    if (q.type === "essay" && q.points !== undefined && Math.abs(q.points - rubricTotal(q.rubric)) > 1e-6) {
+      issues.push({ path: `questions[${i}].points`, message: "phải bằng tổng điểm các bước của thang chấm" });
+    }
     if (q.groupId != null && !groupIds.has(q.groupId)) {
       issues.push({ path: `questions[${i}].groupId`, message: `nhóm "${q.groupId}" không tồn tại` });
     }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
-import type { AttemptView } from "@ttc/core";
+import type { AttemptView, EssayImage } from "@ttc/core";
 import { RichContent } from "../../components/RichContent";
 import { AnswerInput } from "../../components/student/AnswerInput";
 import { QuestionGridPanel, testCells } from "../../components/student/QuestionGridPanel";
@@ -21,10 +21,9 @@ import {
 import { hasAnswer, initialAnswers, readPending, type Local } from "../../lib/attempt-state";
 import { formatClock, remainingMs, serverOffsetMs } from "../../lib/clock";
 import { studentError } from "../../lib/student-errors";
-import { classLabel } from "../../lib/format";
+import { classLabel, itemTypeLabel } from "../../lib/format";
 import { useIsDesktop } from "../../lib/useMediaQuery";
 
-const TYPE_LABEL = { mcq: "Trắc nghiệm", true_false: "Đúng / Sai", short_answer: "Trả lời ngắn" } as const;
 const RETRY_SUBMIT_MS = 5000;
 
 const isClosed = (e: unknown) => e instanceof ApiError && e.status === 409 && e.code === "attempt_closed";
@@ -94,7 +93,7 @@ export default function TakeTest() {
   }
   const v = q.data;
   if (v.attempt.mode === "practice") return <Navigate to={`/practice/${v.attempt.id}`} replace />;
-  if (v.attempt.status === "submitted") return <LeaveClosed attemptId={v.attempt.id} to={`/attempts/${v.attempt.id}/result`} />;
+  if (v.attempt.status !== "in_progress") return <LeaveClosed attemptId={v.attempt.id} to={`/attempts/${v.attempt.id}/result`} />;
   return <TestSession key={v.attempt.id} view={v} endpoints={endpoints} />;
 }
 
@@ -119,6 +118,8 @@ export function TestSession({ view, endpoints, layout = "auto" }: { view: Attemp
   const left = deadline ? remainingMs(deadline, offset, now) : null;
 
   const [answers, setAnswers] = useState(() => initialAnswers(view));
+  const [images, setImages] = useState<Record<string, EssayImage[]>>(() => view.essayImages ?? {});
+  const hasEssay = items.some((x) => x.type === "essay");
   const [index, setIndex] = useState(0);
   const [status, setStatus] = useState<SaveStatus>(() => (readPending(attemptId).length ? "saving" : "saved"));
   const [sheet, setSheet] = useState(false);
@@ -275,9 +276,9 @@ export function TestSession({ view, endpoints, layout = "auto" }: { view: Attemp
     () =>
       items.map((it) => {
         const a = answers.get(it.number);
-        return { position: it.position, answered: hasAnswer(a?.response), flagged: !!a?.flagged };
+        return { position: it.position, answered: hasAnswer(a?.response) || (it.type === "essay" && (images[it.number]?.length ?? 0) > 0), flagged: !!a?.flagged };
       }),
-    [items, answers],
+    [items, answers, images],
   );
   const answeredCount = cells.filter((c) => c.answered).length;
 
@@ -307,7 +308,8 @@ export function TestSession({ view, endpoints, layout = "auto" }: { view: Attemp
     );
 
   const prevLabel = index === 0 ? "‹ Câu trước" : `‹ Câu ${items[index - 1]!.position}`;
-  const nextLabel = isLast ? "Nộp bài ›" : `Câu ${items[index + 1]!.position} ›`;
+  const submitLabel = hasEssay ? "Nộp cho thầy chấm" : "Nộp bài";
+  const nextLabel = isLast ? `${submitLabel} ›` : `Câu ${items[index + 1]!.position} ›`;
 
   const question = (
     <>
@@ -324,7 +326,7 @@ export function TestSession({ view, endpoints, layout = "auto" }: { view: Attemp
         <section className="bg-white rounded-xl px-3.5 py-4 flex flex-col gap-3.5 shadow-[0_1px_2px_rgba(7,59,82,0.08)]">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[13px] font-bold text-navy">
-              Câu {pos} · {TYPE_LABEL[item.type]}
+              Câu {pos} · {itemTypeLabel(item)}
             </span>
             <button
               type="button"
@@ -351,6 +353,12 @@ export function TestSession({ view, endpoints, layout = "auto" }: { view: Attemp
             disabled={timeUp}
             onChange={(r) => update(item.number, { response: r })}
             twoColumns={wide}
+            essay={{
+              attemptId,
+              images: images[item.number] ?? [],
+              onImagesChange: (next) => setImages((prev) => ({ ...prev, [item.number]: next })),
+              onClosed: leave,
+            }}
           />
         </section>
     </>
@@ -437,7 +445,7 @@ export function TestSession({ view, endpoints, layout = "auto" }: { view: Attemp
             legend="Xanh đậm: đã làm · Vàng: đánh dấu · Viền xanh: câu hiện tại"
             footer={
               <button type="button" onClick={() => setConfirm(true)} className="min-h-11 px-4 rounded-[10px] border-none bg-navy text-white text-sm font-semibold">
-                Nộp bài
+                {submitLabel}
               </button>
             }
           />
@@ -486,6 +494,7 @@ export function TestSession({ view, endpoints, layout = "auto" }: { view: Attemp
         <SubmitConfirm
           blank={cells.filter((c) => !c.answered).map((c) => c.position)}
           remainingMs={left}
+          essay={hasEssay}
           submitting={submitting}
           error={submitError}
           onClose={() => setConfirm(false)}
@@ -500,6 +509,7 @@ export function TestSession({ view, endpoints, layout = "auto" }: { view: Attemp
           current={pos}
           remainingMs={left}
           clock={clock}
+          essay={hasEssay}
           submitting={submitting}
           error={timeUp ? null : submitError}
           onPick={(p) => {

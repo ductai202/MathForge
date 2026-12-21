@@ -1,6 +1,7 @@
 import { useRef } from "react";
-import type { AnswerResponse, StudentItem } from "@ttc/core";
+import { ESSAY_TEXT_MAX, type AnswerResponse, type EssayImage, type StudentItem } from "@ttc/core";
 import { RichContent } from "../RichContent";
+import { EssayAnswer } from "./EssayAnswer";
 
 const LETTERS = ["A", "B", "C", "D"] as const;
 const STATEMENT = ["a", "b", "c", "d"] as const;
@@ -13,6 +14,8 @@ type Props = {
   disabled?: boolean;
   /** Multiple choice in two columns (wide test screen, design HsLamBaiMayTinh). */
   twoColumns?: boolean;
+  /** Câu tự luận: bài làm, ảnh đã tải và các hàm cập nhật ảnh. Thiếu thì không hiện ô tự luận. */
+  essay?: { attemptId: string; images: EssayImage[]; onImagesChange(next: EssayImage[]): void; onClosed?(): void };
 };
 
 const KEY_BTN =
@@ -24,8 +27,24 @@ const KEY_BTN =
  * - true_false: 4 hàng, mỗi hàng nút Đ / S; bấm lại để bỏ chọn.
  * - short_answer: ô nhập kèm phím − / , như design HsOnTap.
  */
-export function AnswerInput({ item, value, onChange, disabled = false, twoColumns = false }: Props) {
+export function AnswerInput({ item, value, onChange, disabled = false, twoColumns = false, essay }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
+
+  if (item.type === "essay") {
+    if (!essay) return null;
+    return (
+      <EssayAnswer
+        attemptId={essay.attemptId}
+        number={item.number}
+        images={essay.images}
+        text={value && "essay" in value ? value.essay : ""}
+        disabled={disabled}
+        onText={(t) => onChange(t.trim() === "" ? null : { essay: t.slice(0, ESSAY_TEXT_MAX) })}
+        onImagesChange={essay.onImagesChange}
+        onClosed={essay.onClosed}
+      />
+    );
+  }
 
   if (item.type === "mcq") {
     const picked = value && "choice" in value ? value.choice : null;

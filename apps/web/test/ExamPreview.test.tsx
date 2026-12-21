@@ -53,6 +53,12 @@ describe("ExamPreview page", () => {
     expect(screen.getByRole("link", { name: "Tới câu 4 (cần kiểm tra)" })).toHaveAttribute("href", "#q-4");
   });
 
+  it("offers placing the exam into the library", async () => {
+    setup();
+    renderRoute("/teacher/exams/e1");
+    expect(await screen.findByRole("heading", { name: "Xếp vào mục" })).toBeInTheDocument();
+  });
+
   it("renders the group passage once, before the first question of the group", async () => {
     setup();
     renderRoute("/teacher/exams/e1");
@@ -463,3 +469,72 @@ describe("ExamPreview: sửa câu", () => {
     expect(dlg).toHaveTextContent("học sinh thấy nội dung mới ngay");
   });
 });
+
+describe("ExamPreview essay rubric", () => {
+  const essay = {
+    type: "essay", number: 2, content: t("Chứng minh đẳng thức vectơ"), points: 2,
+    rubric: [{ text: "MA + MC = 2·MO", points: 0.75 }, { text: "MB + MD = 2·MO", points: 0.75 }, { text: "Kết luận", points: 0.5 }],
+  };
+  const withEssay = () => {
+    const d = detail({}, false);
+    return { ...d, questions: [...d.questions, essay] };
+  };
+
+  it("lists the rubric steps with their points and has no answer quick-edit", async () => {
+    setup(withEssay() as never);
+    renderRoute("/teacher/exams/e1");
+    const q2 = await waitFor(() => {
+      const el = document.getElementById("q-2");
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    const rubric = within(q2).getByRole("region", { name: "Thang chấm" });
+    expect(rubric).toHaveTextContent("Thang chấm · tối đa 2 điểm");
+    expect(rubric).toHaveTextContent("Bước 1. MA + MC = 2·MO");
+    expect(within(rubric).getAllByText("0,75", { selector: "b" })).toHaveLength(2);
+    expect(within(q2).queryByRole("button", { name: "Sửa đáp án câu 2" })).toBeNull();
+    expect(within(q2).getByText("Câu 2 · Tự luận")).toBeInTheDocument();
+  });
+
+  it("edits the rubric and sends PATCH { rubric }", async () => {
+    const { api } = setup(withEssay() as never);
+    api.set("PATCH /exams/e1/questions/2", { json: { question: essay, regraded: 0 } });
+    renderRoute("/teacher/exams/e1");
+    fireEvent.click(await screen.findByRole("button", { name: "Sửa thang chấm câu 2" }));
+    fireEvent.change(screen.getByLabelText("Điểm bước 3"), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Thêm bước" }));
+    fireEvent.change(screen.getByLabelText("Nội dung bước 4"), { target: { value: "Trình bày" } });
+    fireEvent.change(screen.getByLabelText("Điểm bước 4"), { target: { value: "0,25" } });
+    expect(screen.getByText("Tổng 2,75 điểm")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thang chấm" }));
+    await waitFor(() => expect(api.to("PATCH", "/exams/e1/questions/2")).toHaveLength(1));
+    expect(api.to("PATCH", "/exams/e1/questions/2")[0]!.body).toEqual({
+      rubric: [
+        { text: "MA + MC = 2·MO", points: 0.75 },
+        { text: "MB + MD = 2·MO", points: 0.75 },
+        { text: "Kết luận", points: 1 },
+        { text: "Trình bày", points: 0.25 },
+      ],
+    });
+  });
+
+  it("rejects points that are not a multiple of 0,25 before sending", async () => {
+    const { api } = setup(withEssay() as never);
+    renderRoute("/teacher/exams/e1");
+    fireEvent.click(await screen.findByRole("button", { name: "Sửa thang chấm câu 2" }));
+    fireEvent.change(screen.getByLabelText("Điểm bước 1"), { target: { value: "0,6" } });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thang chấm" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Điểm bước 1 phải là bội của 0,25");
+    expect(api.to("PATCH", "/exams/e1/questions/2")).toHaveLength(0);
+  });
+
+  it("explains 409 rubric_locked", async () => {
+    const { api } = setup(withEssay() as never);
+    api.set("PATCH /exams/e1/questions/2", { status: 409, json: { error: "rubric_locked" } });
+    renderRoute("/teacher/exams/e1");
+    fireEvent.click(await screen.findByRole("button", { name: "Sửa thang chấm câu 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thang chấm" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Đã có bài nộp cho câu này nên không sửa được thang chấm.");
+  });
+});
+

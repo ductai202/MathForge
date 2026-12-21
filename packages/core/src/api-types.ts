@@ -1,37 +1,46 @@
+import type { CatalogPurpose, ClassGrade, LibraryFilter, Track } from "./catalog";
 import type { Block } from "./content";
+import type { AiErrorCode, AiProvider, AiStep, RubricStep } from "./essay";
 import type { QuestionInput } from "./format";
 import type { AnswerResponse } from "./grading";
 
+/** Đáp án của câu máy chấm (tự luận không có). */
+export type AnswerKey = Extract<QuestionInput, { answer: unknown }>["answer"];
 export type Letter = "A" | "B" | "C" | "D";
 export type AssignmentMode = "test" | "practice";
 export type Reveal = "after_submit" | "after_due" | "never";
 export type Me = { id: string; role: "teacher" | "student"; username: string; displayName: string;
   phone: string | null; mustChangePassword: boolean };
-export type StudentItem = { position: number; number: number; type: "mcq" | "true_false" | "short_answer";
-  groupKey: string | null; content: Block[]; choices?: { key: Letter; content: Block[] }[]; statements?: Block[][] };
+export type StudentItem = { position: number; number: number; type: "mcq" | "true_false" | "short_answer" | "essay";
+  maxPoints?: number; groupKey: string | null; content: Block[]; choices?: { key: Letter; content: Block[] }[]; statements?: Block[][] };
+export type EssayImage = { id: string; url: string };
 export type SavedAnswer = { number: number; response: AnswerResponse | null; flagged: boolean };
-export type Reveal1 = { number: number; correct: boolean; points: number; answer: QuestionInput["answer"];
+export type Reveal1 = { number: number; correct: boolean; points: number; answer: AnswerKey;
   accept?: string[]; solution?: Block[]; videoUrl?: string | null };
-export type AttemptView = { attempt: { id: string; assignmentId: string; mode: AssignmentMode; status: "in_progress" | "submitted";
+export type AttemptView = { attempt: { id: string; assignmentId: string; mode: AssignmentMode; status: "in_progress" | "submitted" | "awaiting_review";
   startedAt: string; deadlineAt: string | null; serverNow: string; examTitle: string; className: string | null };
-  groups: { key: string; content: Block[] }[]; items: StudentItem[]; answers: SavedAnswer[]; checked: Reveal1[] };
-export type ResultQuestion = StudentItem & { response: AnswerResponse | null; correct: boolean; points: number;
-  answer?: QuestionInput["answer"]; accept?: string[]; solution?: Block[]; videoUrl?: string | null };
+  groups: { key: string; content: Block[] }[]; items: StudentItem[]; answers: SavedAnswer[]; checked: Reveal1[];
+  essayImages: Record<string, EssayImage[]> };
+export type EssayResult = { text: string; images: EssayImage[]; review: { points: number; maxPoints: number;
+  steps: { text: string; max: number; points: number }[]; comment: string | null } | null };
+export type ResultQuestion = StudentItem & { essay?: EssayResult; response: AnswerResponse | null; correct: boolean; points: number;
+  answer?: AnswerKey; accept?: string[]; solution?: Block[]; videoUrl?: string | null };
 export type ResultView = { attempt: { id: string; mode: AssignmentMode; startedAt: string; submittedAt: string;
-  autoSubmitted: boolean; durationSeconds: number; score: number; maxScore: number; examTitle: string; studentName: string };
+  autoSubmitted: boolean; durationSeconds: number; score: number | null; status: "submitted" | "awaiting_review"; maxScore: number; examTitle: string; studentName: string };
   summary: { correct: number; wrong: number; blank: number }; byTag: { tag: string; correct: number; total: number }[];
-  reveal: "full" | "pending" | "score_only"; revealAt: string | null; questions: ResultQuestion[] };
+  reveal: "full" | "pending" | "score_only" | "awaiting_review"; revealAt: string | null; questions: ResultQuestion[] };
 export type StudentAssignment = { id: string; examTitle: string; mode: AssignmentMode; className: string | null;
   questionCount: number; durationMinutes: number | null; opensAt: string; dueAt: string | null; maxAttempts: number | null;
-  attemptsUsed: number; tags: string[]; topics: string[]; state: "not_started" | "in_progress" | "done" | "closed";
+  attemptsUsed: number; pendingReview: boolean; tags: string[]; topics: string[]; state: "not_started" | "in_progress" | "done" | "closed";
   current: { attemptId: string; answered: number; deadlineAt: string | null } | null;
   best: { attemptId: string; score: number; maxScore: number; submittedAt: string; durationMinutes: number } | null };
 export type StudentAssignmentDetail = StudentAssignment & { description: string | null; reveal: Reveal;
   shuffleQuestions: boolean; shuffleChoices: boolean };
-export type HistoryItem = { attemptId: string; examTitle: string; mode: AssignmentMode; score: number; maxScore: number; submittedAt: string;
+export type HistoryItem = { attemptId: string; examTitle: string; mode: AssignmentMode; score: number | null; status: "submitted" | "awaiting_review"; hasEssay: boolean;
+  maxScore: number; submittedAt: string;
   durationMinutes: number; scale: number | null };
 export type ClassSummary = { id: string; name: string; code: string; selfRegister: boolean; archivedAt: string | null;
-  studentCount: number; pendingCount: number; openAssignments: number; avg10: number | null };
+  studentCount: number; pendingCount: number; openAssignments: number; avg10: number | null; grade: ClassGrade | null };
 export type ClassMember = { userId: string; name: string; username: string; phone: string | null; school: string | null;
   grade: string | null; status: "pending" | "active" | "rejected"; lastLoginAt: string | null; requestedAt: string;
   submittedCount: number; avg10: number | null; resetRequested: boolean };
@@ -39,12 +48,12 @@ export type ClassDetail = { class: ClassSummary; members: ClassMember[]; pending
 export type AssignmentSummary = { id: string; examId: string; examTitle: string; mode: AssignmentMode; targetsLabel: string;
   opensAt: string; dueAt: string | null; submitted: number; targeted: number; avgScore: number | null; maxScore: number };
 export type ScoreRow = { studentId: string; name: string; username: string; attemptId: string | null; score: number | null;
-  durationMinutes: number | null; submittedAt: string | null; autoSubmitted: boolean };
-export type ScoresView = { assignment: AssignmentSummary; stats: { submitted: number; targeted: number;
+  durationMinutes: number | null; submittedAt: string | null; autoSubmitted: boolean; pendingReview: boolean };
+export type ScoresView = { assignment: AssignmentSummary; stats: { submitted: number; awaitingReview: number; targeted: number;
   avgScore: number | null; topScore: number | null; avgDurationMinutes: number | null }; rows: ScoreRow[] };
 export type TeacherOverview = { students: number; openClasses: number; submissions7d: number; submissionsPrev7d: number;
   topClass: { name: string; avg10: number } | null;
-  todos: { pendingMembers: number; pendingClassId: string | null; flaggedExams: number; flaggedQuestions: number; resetRequests: number };
+  todos: { pendingMembers: number; pendingClassId: string | null; flaggedExams: number; flaggedQuestions: number; resetRequests: number; pendingEssays: number };
   openAssignments: AssignmentSummary[];
   guests: { new7d: number; uncontacted: number }; openGuestLinks: GuestLinkSummary[] };
 
@@ -80,7 +89,7 @@ export type TeacherDefaults = { shuffle: boolean; revealAfterDue: boolean; autoA
 export type TeacherSettings = { displayName: string; username: string; logoUrl: string | null; cta: GuestCta; defaults: TeacherDefaults };
 export type TeacherSettingsInput = { displayName: string; logoAssetId?: string | null; cta: GuestCta; defaults: TeacherDefaults };
 
-export type QuestionType = "mcq" | "true_false" | "short_answer";
+export type QuestionType = "mcq" | "true_false" | "short_answer" | "essay";
 export type CommonWrong = { kind: "choice"; letter: Letter; count: number; majority: boolean }
   | { kind: "statement"; index: number; count: number } | { kind: "text"; text: string; count: number };
 export type QuestionStat = { number: number; type: QuestionType; tags: string[]; level: string | null;
@@ -114,3 +123,42 @@ export type RosterRow = { name: string; phone?: string; school?: string; grade?:
 export type RosterCheck = { index: number; status: "ok" | "error" | "already_member"; phone: string | null;
   error?: "missing_name" | "name_too_long" | "invalid_phone" | "duplicate_in_file" | "phone_exists";
   dupOf?: number; username?: string };
+export type CatalogNode = { id: string; parentId: string | null; track: Track; title: string; sortOrder: number;
+  itemCount: number; openClassIds: string[] };
+export type CatalogItem = { id: string; nodeId: string; kind: "exam" | "document"; examId: string | null; documentId: string | null;
+  title: string; purpose: CatalogPurpose | null; category: string | null; badge: string; sortOrder: number };
+export type CatalogNodeClass = { classId: string; name: string; grade: ClassGrade; opened: boolean };
+/** `path` gồm nhãn khối ở đầu. */
+export type ClassCatalogEntry = { nodeId: string; track: Track; path: string[]; depth: number; opened: boolean };
+/** `opened=false` là mục cha chỉ để dựng cây (không bấm vào được). */
+export type StudentCatalogNode = { id: string; parentId: string | null; track: Track; title: string; sortOrder: number;
+  opened: boolean; counts: { documents: number; practice: number; selftest: number } };
+export type StudentLibraryTree = { tracks: { track: Track; label: string; unlocked: boolean }[]; nodes: StudentCatalogNode[] };
+export type LibraryDocument = { itemId: string; documentId: string; title: string; category: string; badge: string; kind: DocKind;
+  pageCount: number | null; videoUrl: string | null; videoMinutes: number | null; fileUrl: string | null };
+export type LibraryExam = { itemId: string; examId: string; title: string; purpose: "practice" | "selftest"; badge: string;
+  questionCount: number; hasEssay: boolean; durationMinutes: number | null; current: { attemptId: string; answered: number } | null;
+  best: { attemptId: string; score: number; maxScore: number } | null };
+export type StudentLibraryNode = { node: { id: string; track: Track; title: string; path: string[] }; children: StudentCatalogNode[];
+  graded: StudentAssignment[]; documents: LibraryDocument[]; practice: LibraryExam[]; selftest: LibraryExam[] };
+export type LibraryItemView = { nodeId: string; path: string[] } &
+  ({ kind: "document"; document: LibraryDocument } | { kind: "exam"; exam: LibraryExam });
+export type LibrarySearchHit = { type: "node" | "item"; nodeId: string; itemId: string | null; title: string; path: string[];
+  badge: string; filter: Exclude<LibraryFilter, "all"> };
+export type LibrarySearchResult = { q: string; hits: LibrarySearchHit[] };
+
+export type AiStatus = "none" | "running" | "suggested" | "error" | "refused";
+export type AiSettingsView = { configured: boolean; enabled: boolean; provider: AiProvider | null;
+  providers: { provider: AiProvider; hasKey: boolean; last4: string | null; model: string | null }[] };
+export type EssayQueueRow = { attemptId: string; number: number; studentName: string; className: string | null; examTitle: string;
+  submittedAt: string; status: "pending" | "confirmed"; ai: AiStatus; points: number | null; maxPoints: number };
+export type EssayQueue = { pendingTotal: number; rows: EssayQueueRow[]; nextCursor: string | null };
+export type EssayRef = { attemptId: string; number: number };
+export type EssayReviewView = { ref: EssayRef; studentName: string; className: string | null; examTitle: string; submittedAt: string;
+  position: { index: number; total: number; prev: EssayRef | null; next: EssayRef | null };
+  question: { content: Block[]; groupContent: Block[] | null; rubric: RubricStep[]; maxPoints: number; solution: Block[] | null };
+  answer: { text: string; images: EssayImage[] };
+  review: { status: "pending" | "confirmed"; steps: number[] | null; points: number | null; comment: string | null; confirmedAt: string | null };
+  ai: { status: AiStatus; provider: AiProvider | null; model: string | null; steps: AiStep[] | null; note: string | null;
+    error: { code: AiErrorCode; message: string } | null; finishedAt: string | null };
+  aiAvailable: boolean };

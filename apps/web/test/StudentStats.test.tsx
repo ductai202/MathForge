@@ -12,7 +12,7 @@ const data = (o: Partial<TeacherStudentStats> = {}): TeacherStudentStats => ({
   ],
   weakTopics: [], flaggedCount: 3,
   student: { id: "s1", name: "Nguyễn Minh Anh", username: "TTC-0001", phone: "0912345678", classNames: ["HSA K25", "Hình không gian"] },
-  history: [{ attemptId: "at1", examTitle: "Kiểm tra chương Hàm số", mode: "test", score: 36, maxScore: 50, submittedAt: "2026-12-05T03:00:00.000Z", durationMinutes: 42, scale: 10 }],
+  history: [{ attemptId: "at1", examTitle: "Kiểm tra chương Hàm số", mode: "test", score: 36, status: "submitted", hasEssay: false, maxScore: 50, submittedAt: "2026-12-05T03:00:00.000Z", durationMinutes: 42, scale: 10 }],
   ...o,
 });
 

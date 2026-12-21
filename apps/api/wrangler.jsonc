@@ -14,5 +14,6 @@
   // Log xem ở Cloudflare → Workers & Pages → ttc → Observability (gói Free giữ vài ngày, không tính tiền).
   // Phải khai báo ở đây, nếu chỉ bật trên web thì lần deploy sau sẽ tắt đi.
   "observability": { "enabled": true, "head_sampling_rate": 1, "redact_query_string": true }
-  // Secret: DB_URL (wrangler secret put DB_URL)
+  // Secret: DB_URL (wrangler secret put DB_URL), AI_KEYS_SECRET (wrangler secret put AI_KEYS_SECRET; ≥ 32 ký tự ngẫu nhiên).
+  // PUBLIC_ORIGIN (không bắt buộc, cũng đặt bằng secret) = https://<tên miền công khai>: địa chỉ AI tải ảnh bài làm; bỏ trống thì lấy origin của request.
 }
