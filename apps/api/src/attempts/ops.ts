@@ -2,6 +2,7 @@
  * Thao tác attempt dùng chung cho học sinh (route P2) và khách (link khách P3):
  * tạo lượt làm, lưu câu trả lời, nộp bài. Route chỉ lo xác thực/quyền rồi gọi các hàm này.
  */
+import { ESSAY_TEXT_MAX } from "@ttc/core";
 import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { examMaxScores } from "../assignments/access";
 import type { Db } from "../db/client";
@@ -38,6 +39,8 @@ export function validResponse(type: string, r: unknown): boolean {
       );
     case "short_answer":
       return keys[0] === "text" && typeof r.text === "string" && r.text.length <= MAX_TEXT;
+    case "essay":
+      return keys[0] === "essay" && typeof r.essay === "string" && r.essay.length <= ESSAY_TEXT_MAX;
     default:
       return false;
   }

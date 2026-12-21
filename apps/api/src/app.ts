@@ -12,6 +12,7 @@ import { authRoutes } from "./routes/auth";
 import { catalogRoutes } from "./routes/catalog";
 import { classRoutes } from "./routes/classes";
 import { documentRoutes } from "./routes/documents";
+import { essayImageRoutes } from "./routes/essay-images";
 import { meRoutes } from "./routes/me";
 import { publicRoutes } from "./routes/public";
 import { teacherRoutes } from "./routes/teacher";
@@ -89,6 +90,7 @@ export function createApp(deps: AppDeps) {
   app.route("/public", publicRoutes);
   app.route("/me", meRoutes);
   app.route("/attempts", attemptRoutes);
+  app.route("/essay-images", essayImageRoutes);
   app.route("/teacher/guests", guestRoutes);
   app.route("/teacher/settings", settingsRoutes);
   app.route("/teacher", teacherRoutes);

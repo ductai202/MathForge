@@ -4,7 +4,7 @@ import type { Context } from "hono";
 import type { AppEnv } from "../auth/middleware";
 import { ownsClass } from "../classes/access";
 import type { Db } from "../db/client";
-import { assets, documents } from "../db/schema";
+import { assets, documents, essayImages } from "../db/schema";
 import { LENGTH_MISMATCH, prefixedStream, type PeekedBody } from "../storage";
 import { isUuid } from "../util";
 
@@ -124,10 +124,10 @@ export function parsePageCount(v: string | undefined): number | null | undefined
 
 // ---------------------------------------------------------------- nhận PDF
 
-/** Tổng dung lượng R2 đang dùng (documents + assets), một truy vấn gộp. */
+/** Tổng dung lượng R2 đang dùng (documents + assets + ảnh bài làm tự luận), một truy vấn gộp. */
 export async function usedBytes(db: Db): Promise<number> {
   const res = await db.execute(
-    sql`select ((select coalesce(sum(${documents.bytes}), 0) from ${documents}) + (select coalesce(sum(${assets.bytes}), 0) from ${assets}))::text as total`,
+    sql`select ((select coalesce(sum(${documents.bytes}), 0) from ${documents}) + (select coalesce(sum(${assets.bytes}), 0) from ${assets}) + (select coalesce(sum(${essayImages.bytes}), 0) from ${essayImages}))::text as total`,
   );
   return Number((res as unknown as { rows: { total: string }[] }).rows[0]!.total);
 }
