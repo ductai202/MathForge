@@ -13,7 +13,7 @@ const stats = (o: Partial<StudentStats> = {}): StudentStats => ({
 });
 
 const item = (o: Partial<HistoryItem> = {}): HistoryItem => ({
-  attemptId: "at1", examTitle: "Kiểm tra chương Hàm số", mode: "test", score: 36, maxScore: 50,
+  attemptId: "at1", examTitle: "Kiểm tra chương Hàm số", mode: "test", score: 36, status: "submitted", hasEssay: false, maxScore: 50,
   submittedAt: "2026-12-05T03:00:00.000Z", durationMinutes: 42, scale: 10, ...o,
 });
 

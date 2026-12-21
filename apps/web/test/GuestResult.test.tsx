@@ -19,7 +19,7 @@ function view(o: Partial<GuestResultView> = {}, reveal: "full" | "score_only" = 
   return {
     result: {
       attempt: { id: "at1", mode: "test", startedAt: "2026-12-12T13:32:00Z", submittedAt: "2026-12-12T14:40:00Z",
-        autoSubmitted: false, durationSeconds: 4000, score: 31, maxScore: 50, examTitle: "Kiểm tra mẫu", studentName: "Trần Gia Bảo" },
+        autoSubmitted: false, durationSeconds: 4000, score: 31, status: "submitted", maxScore: 50, examTitle: "Kiểm tra mẫu", studentName: "Trần Gia Bảo" },
       summary: { correct: 31, wrong: 15, blank: 4 }, byTag: [], reveal, revealAt: null,
       questions: reveal === "full" ? [question] : [],
     },

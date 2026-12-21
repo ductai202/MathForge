@@ -21,7 +21,7 @@ const TYPES: { key: QuestionType; label: string }[] = [
   { key: "true_false", label: "Đúng / Sai" },
   { key: "short_answer", label: "Trả lời ngắn" },
 ];
-const TYPE_LABEL: Record<QuestionType, string> = { mcq: "Trắc nghiệm", true_false: "Đúng / Sai", short_answer: "Trả lời ngắn" };
+const TYPE_LABEL: Record<QuestionType, string> = { mcq: "Trắc nghiệm", true_false: "Đúng / Sai", short_answer: "Trả lời ngắn", essay: "Tự luận" };
 const CHIP = "bg-tab text-navy-2 rounded-md px-2 py-[3px]";
 const LEGEND = "text-xs font-bold text-muted pb-1.5 p-0";
 

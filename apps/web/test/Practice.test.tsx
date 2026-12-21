@@ -24,6 +24,7 @@ function view(o: { checked?: Reveal1[]; answers?: AttemptView["answers"]; mode?:
     ],
     answers: o.answers ?? [],
     checked: o.checked ?? [],
+    essayImages: {},
   };
 }
 

@@ -449,6 +449,11 @@ const app = createApp({
         ? { siteKey: process.env.TURNSTILE_SITE_KEY, secret: process.env.TURNSTILE_SECRET }
         : null,
   },
+  ai: {
+    keysSecret: process.env.AI_KEYS_SECRET ?? null,
+    publicOrigin: process.env.PUBLIC_ORIGIN ?? null,
+    fetch: (i, n) => globalThis.fetch(i, n),
+  },
 });
 
 createServer(async (req, res) => {

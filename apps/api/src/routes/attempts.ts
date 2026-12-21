@@ -8,7 +8,8 @@ import { saveAnswers, submitAttempt, validResponse } from "../attempts/ops";
 import { buildResult } from "../attempts/result";
 import { buildAttemptView, loadExamQuestions, toReveal } from "../attempts/view";
 import type { Db } from "../db/client";
-import { assignments, attemptAnswers, attempts, exams } from "../db/schema";
+import { assignments, attemptAnswers, attempts, essayImages, exams } from "../db/schema";
+import { essayImageUrl, receiveEssayImage } from "../essays/images";
 import { rowToQuestion } from "../exams/mapping";
 import { isObject, isUuid, readJson } from "../util";
 
@@ -91,6 +92,7 @@ attemptRoutes.post("/:id/check", studentOnly, async (c) => {
   const { questions: qs, groupKeys } = await loadExamQuestions(db, asg!.examId);
   const q = qs.find((x) => x.number === body.number);
   if (!q) return c.json(bad, 400);
+  if (q.type === "essay") return c.json({ error: "not_checkable" }, 400);
   if (body.response === null || !validResponse(q.type, body.response)) return c.json(bad, 400);
   const response = body.response as AnswerResponse;
   const tfScale = (asg!.tfScale as [number, number, number, number] | null) ?? DEFAULT_TF_SCALE;
@@ -118,6 +120,42 @@ attemptRoutes.post("/:id/check", studentOnly, async (c) => {
   if (outcome === "closed" || outcome === "expired") return c.json({ error: "attempt_closed", attemptId: a.id }, 409);
   if (outcome === "already_checked") return c.json({ error: "already_checked" }, 409);
   return c.json(toReveal(q, g.correct, g.points));
+});
+
+attemptRoutes.put("/:id/essay-images", studentOnly, async (c) => {
+  const db = c.get("db");
+  const now = c.get("now")();
+  const studentId = c.get("user").id;
+  await finalizeExpired(db, { studentId }, now);
+  const a = await ownAttempt(db, c.req.param("id"), studentId);
+  if (!a) return c.json({ error: "not_found" }, 404);
+  const r = await receiveEssayImage(c, a, c.req.query("number"), now);
+  if (!r.ok) return c.json({ error: r.error }, r.status);
+  return c.json({ id: r.id, url: essayImageUrl(r.id), position: r.position }, 201);
+});
+
+attemptRoutes.delete("/:id/essay-images/:imageId", studentOnly, async (c) => {
+  const db = c.get("db");
+  const now = c.get("now")();
+  const studentId = c.get("user").id;
+  await finalizeExpired(db, { studentId }, now);
+  const a = await ownAttempt(db, c.req.param("id"), studentId);
+  const imageId = c.req.param("imageId");
+  if (!a || !isUuid(imageId)) return c.json({ error: "not_found" }, 404);
+  // Khoá dòng attempt như lúc tải lên: nộp bài song song không thể chen vào giữa kiểm trạng thái và xoá.
+  const out = await db.transaction(async (tx) => {
+    const [cur] = await tx.select().from(attempts).where(eq(attempts.id, a.id)).for("update");
+    if (!cur) return { status: 404 as const };
+    const [row] = await tx.select().from(essayImages).where(and(eq(essayImages.id, imageId), eq(essayImages.attemptId, a.id))).limit(1);
+    if (!row) return { status: 404 as const };
+    if (cur.status !== "in_progress") return { status: 409 as const };
+    await tx.delete(essayImages).where(eq(essayImages.id, row.id));
+    return { status: 204 as const, key: row.r2Key, id: row.id };
+  });
+  if (out.status === 404) return c.json({ error: "not_found" }, 404);
+  if (out.status === 409) return c.json({ error: "attempt_closed", attemptId: a.id }, 409);
+  await c.get("blobs").delete(out.key).catch((e) => console.warn("essay_image_blob_delete_failed", out.id, e));
+  return c.body(null, 204);
 });
 
 attemptRoutes.get("/:id/result", studentOrTeacher, async (c) => {

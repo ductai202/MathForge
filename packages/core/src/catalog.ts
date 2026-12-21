@@ -45,7 +45,7 @@ export type LibraryFilter = (typeof LIBRARY_FILTERS)[number]["key"];
 
 export type LibraryEntryRef =
   | { kind: "document"; category: string }
-  | { kind: "exam"; purpose: CatalogPurpose }
+  | { kind: "exam"; purpose: CatalogPurpose; hasEssay?: boolean }
   | { kind: "node" };
 
 type EntryFilter = Exclude<LibraryFilter, "all">;
@@ -68,6 +68,6 @@ export function entryFilter(e: LibraryEntryRef): EntryFilter {
 
 export function entryBadge(e: LibraryEntryRef): string {
   if (e.kind === "document") return documentEntry(e.category).badge;
-  if (e.kind === "exam") return EXAM_BADGES[e.purpose];
+  if (e.kind === "exam") return e.hasEssay ? "TỰ LUẬN" : EXAM_BADGES[e.purpose];
   return "CHUYÊN ĐỀ";
 }

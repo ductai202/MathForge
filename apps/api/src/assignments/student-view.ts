@@ -59,6 +59,8 @@ export async function buildStudentAssignments(db: Db, studentId: string, rows: A
     const att = byAsg.get(r.id) ?? [];
     const cur = att.find((a) => a.status === "in_progress") ?? null;
     const subs = att.filter((a) => a.status === "submitted" && a.submittedAt);
+    // Bài đã nộp nhưng còn câu tự luận chờ thầy chấm: chưa có điểm, chưa tính vào `best`.
+    const pendingReview = att.some((a) => a.status === "awaiting_review");
     const best = subs.reduce<(typeof subs)[number] | null>(
       (b, a) => (!b || (a.score ?? 0) > (b.score ?? 0) ? a : b),
       null,
@@ -67,7 +69,7 @@ export async function buildStudentAssignments(db: Db, studentId: string, rows: A
     const exhausted = r.maxAttempts != null && att.length >= r.maxAttempts;
     const state: StudentAssignment["state"] = cur
       ? "in_progress"
-      : subs.length > 0 && (exhausted || pastDue)
+      : (subs.length > 0 && (exhausted || pastDue)) || (pendingReview && subs.length === 0)
         ? "done"
         : subs.length === 0 && pastDue && att.length === 0
           ? "closed"
@@ -83,6 +85,7 @@ export async function buildStudentAssignments(db: Db, studentId: string, rows: A
       dueAt: r.dueAt ? r.dueAt.toISOString() : null,
       maxAttempts: r.maxAttempts,
       attemptsUsed: att.length,
+      pendingReview,
       tags: ex.tags,
       topics: topics.get(r.examId) ?? [],
       state,

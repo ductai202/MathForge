@@ -6,7 +6,7 @@ import { requireUser, type AppEnv } from "../auth/middleware";
 import { finalizeExpired } from "../attempts/finalize";
 import { studentAudience } from "../attempts/ops";
 import { classStats } from "../classes/stats";
-import { assignments, attempts, classMembers, classes, exams, guests, questions, users } from "../db/schema";
+import { assignments, attempts, classMembers, classes, essayReviews, exams, guests, questions, users } from "../db/schema";
 import { FLAG_TAG } from "../exams/mapping";
 import { linkSummaries } from "../guests/links";
 
@@ -23,7 +23,7 @@ teacherRoutes.get("/overview", async (c) => {
   const ts = (d: Date) => sql`${d.toISOString()}::timestamptz`;
 
   const live = and(eq(classes.teacherId, me), sql`${classes.archivedAt} is null`);
-  const [openClasses, students, pending, resets, subs, flagged, open, classRows, guestStats, links] = await Promise.all([
+  const [openClasses, students, pending, resets, subs, flagged, open, classRows, guestStats, links, pendingEssays] = await Promise.all([
     db.select({ n: sql<number>`count(*)::int` }).from(classes).where(live),
     db
       .select({ n: sql<number>`count(distinct ${classMembers.userId})::int` })
@@ -74,6 +74,12 @@ teacherRoutes.get("/overview", async (c) => {
       .from(guests)
       .where(eq(guests.teacherId, me)),
     linkSummaries(db, me, now),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(essayReviews)
+      .innerJoin(attempts, eq(attempts.id, essayReviews.attemptId))
+      .innerJoin(assignments, eq(assignments.id, attempts.assignmentId))
+      .where(and(eq(assignments.teacherId, me), sql`${assignments.audience} <> 'guests'`, eq(essayReviews.status, "pending"))),
   ]);
 
   // Lớp đông học sinh nhất; điểm TB chỉ có khi lớp có bài nộp.
@@ -95,6 +101,7 @@ teacherRoutes.get("/overview", async (c) => {
       flaggedExams: flagged[0]!.exams,
       flaggedQuestions: flagged[0]!.qs,
       resetRequests: resets[0]!.n,
+      pendingEssays: pendingEssays[0]!.n,
     },
     openAssignments,
     guests: { new7d: guestStats[0]!.new7d, uncontacted: guestStats[0]!.uncontacted },

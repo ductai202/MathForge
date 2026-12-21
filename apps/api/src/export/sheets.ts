@@ -31,7 +31,7 @@ export function ymdVn(d: Date): string {
 
 const round1 = (x: number) => Math.round(x * 10) / 10;
 
-const TYPE_LABEL: Record<QuestionType, string> = { mcq: "Trắc nghiệm", true_false: "Đúng / Sai", short_answer: "Trả lời ngắn" };
+const TYPE_LABEL: Record<QuestionType, string> = { mcq: "Trắc nghiệm", true_false: "Đúng / Sai", short_answer: "Trả lời ngắn", essay: "Tự luận" };
 
 /** Câu chữ "sai nhiều nhất", đúng như định nghĩa thống kê. */
 export function commonWrongText(cw: CommonWrong | null): string | null {
@@ -57,6 +57,9 @@ export function scoresSheet(
   ];
   let rank = 0;
   const rows: SheetCell[][] = v.rows.map((r) => {
+    if (r.pendingReview) {
+      return [null, r.name, r.username, null, max, null, null, "Chờ chấm", null, ...numbers.map(() => null)];
+    }
     if (r.score == null || !r.attemptId) {
       return [null, r.name, r.username, null, max, null, null, "Chưa làm", null, ...numbers.map(() => null)];
     }

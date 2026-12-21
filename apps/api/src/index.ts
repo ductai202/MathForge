@@ -11,4 +11,5 @@ export default createWorker<Env>({
     turnstile:
       env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET ? { siteKey: env.TURNSTILE_SITE_KEY, secret: env.TURNSTILE_SECRET } : null,
   }),
+  ai: (env) => ({ keysSecret: env.AI_KEYS_SECRET ?? null, publicOrigin: env.PUBLIC_ORIGIN ?? null, fetch: (i, n) => globalThis.fetch(i, n) }),
 });

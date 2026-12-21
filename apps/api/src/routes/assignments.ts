@@ -230,7 +230,7 @@ type AssignmentRow = typeof assignments.$inferSelect;
 export async function buildScoresView(db: Db, a: AssignmentRow, now: Date): Promise<ScoresView> {
   await finalizeAssignmentExpired(db, a.id, now);
   const targeted = [...((await targetedStudents(db, [a.id])).get(a.id) ?? [])];
-  const [people, best, [summary]] = await Promise.all([
+  const [people, best, awaiting, [summary]] = await Promise.all([
     targeted.length
       ? db
           .select({ id: users.id, name: users.displayName, username: users.username })
@@ -250,20 +250,36 @@ export async function buildScoresView(db: Db, a: AssignmentRow, now: Date): Prom
       .from(attempts)
       .where(and(eq(attempts.assignmentId, a.id), eq(attempts.status, "submitted")))
       .orderBy(attempts.studentId, desc(attempts.score), attempts.submittedAt),
+    // Bài đã nộp nhưng còn câu tự luận chờ chấm (mới nhất của mỗi học sinh): chưa có điểm, chưa tính vào thống kê.
+    db
+      .selectDistinctOn([attempts.studentId], {
+        studentId: attempts.studentId,
+        id: attempts.id,
+        startedAt: attempts.startedAt,
+        submittedAt: attempts.submittedAt,
+        autoSubmitted: attempts.autoSubmitted,
+      })
+      .from(attempts)
+      .where(and(eq(attempts.assignmentId, a.id), eq(attempts.status, "awaiting_review")))
+      .orderBy(attempts.studentId, desc(attempts.submittedAt)),
     summarize(db, [a]),
   ]);
   const bestOf = new Map(best.map((b) => [b.studentId, b]));
+  const awaitingOf = new Map(awaiting.map((b) => [b.studentId, b]));
   const rows: ScoreRow[] = people.map((p) => {
     const b = bestOf.get(p.id);
+    const w = b ? undefined : awaitingOf.get(p.id);
+    const shown = b ?? w;
     return {
       studentId: p.id,
       name: p.name,
       username: p.username,
-      attemptId: b?.id ?? null,
+      attemptId: shown?.id ?? null,
       score: b ? Number(b.score ?? 0) : null,
-      durationMinutes: b?.submittedAt ? Math.round((b.submittedAt.getTime() - b.startedAt.getTime()) / 60000) : null,
-      submittedAt: b?.submittedAt ? b.submittedAt.toISOString() : null,
-      autoSubmitted: b?.autoSubmitted ?? false,
+      durationMinutes: shown?.submittedAt ? Math.round((shown.submittedAt.getTime() - shown.startedAt.getTime()) / 60000) : null,
+      submittedAt: shown?.submittedAt ? shown.submittedAt.toISOString() : null,
+      autoSubmitted: shown?.autoSubmitted ?? false,
+      pendingReview: w !== undefined,
     };
   });
   rows.sort(
@@ -281,6 +297,7 @@ export async function buildScoresView(db: Db, a: AssignmentRow, now: Date): Prom
     assignment: summary!,
     stats: {
       submitted: done.length,
+      awaitingReview: rows.filter((r) => r.pendingReview).length,
       targeted: rows.length,
       avgScore: avgScore == null ? null : Math.round(avgScore * 100) / 100,
       topScore: done.length ? done[0]!.score : null,
@@ -325,6 +342,9 @@ assignmentRoutes.get("/:id/export", async (c) => {
                 jsonb_typeof(${attemptAnswers.response}->'tf') <> 'array'
                 or not exists (
                   select 1 from jsonb_array_elements(${attemptAnswers.response}->'tf') e where jsonb_typeof(e) <> 'null'))
+              when jsonb_exists(${attemptAnswers.response}, 'essay') then (
+                jsonb_typeof(${attemptAnswers.response}->'essay') <> 'string'
+                or (btrim(${attemptAnswers.response}->>'essay', E' \t\r\n') = '' and ${attemptAnswers.points} is null))
               when jsonb_exists(${attemptAnswers.response}, 'text') then (
                 jsonb_typeof(${attemptAnswers.response}->'text') <> 'string'
                 or btrim(${attemptAnswers.response}->>'text', E' \t\r\n') = '')

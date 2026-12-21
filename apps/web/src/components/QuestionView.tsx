@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Block, QuestionInput } from "@ttc/core";
-import { FLAG_TAG } from "../lib/format";
+import { FLAG_TAG, formatScore } from "../lib/format";
 import { ASSET_BASE, RichContent } from "./RichContent";
 import { RichText } from "./RichText";
 
@@ -8,6 +8,7 @@ const TYPE_LABEL: Record<QuestionInput["type"], string> = {
   mcq: "Trắc nghiệm",
   true_false: "Đúng / Sai",
   short_answer: "Trả lời ngắn",
+  essay: "Tự luận",
 };
 const CHOICE = ["A", "B", "C", "D"] as const;
 const STATEMENT = ["a", "b", "c", "d"] as const;
@@ -136,6 +137,22 @@ export function QuestionView({
             );
           })}
         </div>
+      )}
+
+      {q.type === "essay" && showAnswer && (
+        <section aria-label="Thang chấm" className="flex flex-col gap-1.5 bg-bg rounded-lg px-3 py-2.5 text-sm">
+          <span className="font-semibold text-navy">
+            Thang chấm · tối đa {formatScore(q.rubric.reduce((s, x) => s + x.points, 0))} điểm
+          </span>
+          {q.rubric.map((s, i) => (
+            <div key={i} className="flex justify-between gap-3 border-t border-line-soft pt-1.5">
+              <span className="min-w-0 break-words">
+                Bước {i + 1}. <RichText inline text={s.text} />
+              </span>
+              <b className="whitespace-nowrap">{formatScore(s.points)}</b>
+            </div>
+          ))}
+        </section>
       )}
 
       {q.type === "short_answer" && showAnswer && (

@@ -11,11 +11,12 @@ import { TableScroll } from "../../components/TableScroll";
 
 const CARD = "bg-white rounded-xl px-4 py-3.5";
 
-function Card({ label, value, tone = "text-navy" }: { label: string; value: string; tone?: string }) {
+function Card({ label, value, tone = "text-navy", note }: { label: string; value: string; tone?: string; note?: string }) {
   return (
     <div className={CARD}>
       <span className="text-[13px] text-muted">{label}</span>
       <div className={`text-2xl font-extrabold ${tone}`}>{value}</div>
+      {note && <span className="text-xs text-warn-ink">{note}</span>}
     </div>
   );
 }
@@ -132,7 +133,11 @@ export default function Scores() {
       {v && (
         <>
           <div className="grid grid-cols-4 gap-3.5 max-[720px]:grid-cols-2">
-            <Card label="Đã nộp" value={`${v.stats.submitted} / ${v.stats.targeted}`} />
+            <Card
+              label="Đã nộp"
+              value={`${v.stats.submitted} / ${v.stats.targeted}`}
+              note={v.stats.awaitingReview > 0 ? `${v.stats.awaitingReview} bài chờ chấm` : undefined}
+            />
             <Card label="Điểm TB" value={v.stats.avgScore == null ? "—" : `${formatScore(v.stats.avgScore)} / ${formatScore(max)}`} />
             <Card label="Cao nhất" value={v.stats.topScore == null ? "—" : formatScore(v.stats.topScore)} tone="text-ok" />
             <Card label="Thời gian TB" value={v.stats.avgDurationMinutes == null ? "—" : `${formatScore(v.stats.avgDurationMinutes)} phút`} />
@@ -157,6 +162,18 @@ export default function Scores() {
                     const done = r.attemptId != null && r.score != null;
                     if (done) rank++;
                     const td = "px-3.5 py-[11px] border-b border-line-soft";
+                    if (r.attemptId != null && r.pendingReview && r.score == null)
+                      return (
+                        <tr key={r.studentId}>
+                          <td className={`${td} text-right text-muted`}>—</td>
+                          <th scope="row" className={`${td} font-semibold text-left`}>{r.name}</th>
+                          <td className={`${td} text-right`}>
+                            <Link to="/teacher/grading" className="text-warn-ink font-semibold">Chờ chấm</Link>
+                          </td>
+                          <td className={`${td} text-right`}>{r.durationMinutes == null ? "—" : `${formatScore(r.durationMinutes)}′`}</td>
+                          <td className={`${td} text-muted`}>{`${formatDayMonthHm(r.submittedAt)}${r.autoSubmitted ? " · tự nộp" : ""}`}</td>
+                        </tr>
+                      );
                     if (!done)
                       return (
                         <tr key={r.studentId}>

@@ -54,7 +54,15 @@ export default function History() {
                       <span className="text-sm font-semibold">{h.examTitle}</span>
                       <span className="text-xs text-muted">{formatDayMonth(h.submittedAt)} · {h.durationMinutes} phút</span>
                     </span>
-                    <span className="text-[15px] font-extrabold text-navy whitespace-nowrap">{formatHistoryScore(h.score, h.maxScore, h.scale)}</span>
+                    {h.status === "awaiting_review" || h.score == null ? (
+                      <span className="flex flex-col items-end gap-1 flex-none">
+                        {h.hasEssay && <span className="text-[11px] font-bold text-navy-2 bg-tab rounded-md px-2 py-[3px]">TỰ LUẬN</span>}
+                        <span className="text-[13px] font-bold text-warn-ink whitespace-nowrap">Chờ thầy chấm</span>
+                        <span className="text-xs font-semibold text-blue whitespace-nowrap">Xem bài ›</span>
+                      </span>
+                    ) : (
+                      <span className="text-[15px] font-extrabold text-navy whitespace-nowrap">{formatHistoryScore(h.score, h.maxScore, h.scale)}</span>
+                    )}
                   </Link>
                 </li>
               ))}

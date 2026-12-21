@@ -12,7 +12,7 @@ const asg = (o: Partial<AssignmentSummary> = {}): AssignmentSummary => ({
 const overview = (o: Partial<TeacherOverview> = {}): TeacherOverview => ({
   students: 38, openClasses: 2, submissions7d: 126, submissionsPrev7d: 108,
   topClass: { name: "HSA K25", avg10: 7.1 },
-  todos: { pendingMembers: 3, pendingClassId: "c1", flaggedExams: 1, flaggedQuestions: 3, resetRequests: 0 },
+  todos: { pendingMembers: 3, pendingClassId: "c1", flaggedExams: 1, flaggedQuestions: 3, resetRequests: 0, pendingEssays: 0 },
   openAssignments: [asg(), asg({ id: "a2", examTitle: "Ôn tập Mũ & logarit", mode: "practice", dueAt: null, submitted: 16, avgScore: null })],
   guests: { new7d: 0, uncontacted: 0 }, openGuestLinks: [],
   ...o,
@@ -45,7 +45,7 @@ describe("Teacher Overview", () => {
   });
 
   it("shows reset requests linking to the class list", async () => {
-    setup({ todos: { pendingMembers: 0, pendingClassId: null, flaggedExams: 0, flaggedQuestions: 0, resetRequests: 2 } });
+    setup({ todos: { pendingMembers: 0, pendingClassId: null, flaggedExams: 0, flaggedQuestions: 0, resetRequests: 2, pendingEssays: 0 } });
     renderRoute("/teacher");
     const row = (await screen.findByText("Yêu cầu đặt lại mật khẩu")).closest("a")!;
     expect(row).toHaveAttribute("href", "/teacher/classes");

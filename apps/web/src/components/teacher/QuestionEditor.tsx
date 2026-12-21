@@ -74,13 +74,16 @@ function buildPatch(q: QuestionInput, before: Draft, d: Draft) {
     patch.solution = s.length ? s : null;
   }
 
-  const was = answerPatch(q.type, before.answer);
-  const now = answerPatch(q.type, d.answer);
-  if (!same(was.answer, now.answer)) {
-    patch.answer = now.answer;
-    if (now.answer === "") blank.push("đáp án");
+  // Câu tự luận không có đáp án máy chấm; thang chấm sửa ở "Sửa thang chấm".
+  if (q.type !== "essay") {
+    const was = answerPatch(q.type, before.answer);
+    const now = answerPatch(q.type, d.answer);
+    if (!same(was.answer, now.answer)) {
+      patch.answer = now.answer;
+      if (now.answer === "") blank.push("đáp án");
+    }
+    if (!same(was.accept, now.accept)) patch.accept = now.accept;
   }
-  if (!same(was.accept, now.accept)) patch.accept = now.accept;
 
   if (tagsTouched(before, d)) patch.tags = draftTags(q, before, d);
   if (d.level !== before.level) patch.level = d.level || null;
@@ -96,7 +99,7 @@ function previewQuestion(q: QuestionInput, before: Draft, d: Draft): QuestionInp
     solution: cleaned(d.solution),
     tags: draftTags(q, before, d),
     level: d.level || undefined,
-    answer,
+    ...(q.type === "essay" ? {} : { answer }),
     ...(q.type === "mcq" ? { choices: d.parts.map(cleaned) } : {}),
     ...(q.type === "true_false" ? { statements: d.parts.map(cleaned) } : {}),
     ...(q.type === "short_answer" ? { accept } : {}),
@@ -260,9 +263,11 @@ export function QuestionEditor({
                 onChange={(b) => update({ parts: draft.parts.map((x, k) => (k === i ? b : x)) })}
               />
             ))}
-            <div className="flex items-end gap-2.5 flex-wrap bg-bg rounded-[10px] p-3">
-              <AnswerFields id={id} type={q.type} value={draft.answer} onChange={(answer) => update({ answer })} />
-            </div>
+            {q.type !== "essay" && (
+              <div className="flex items-end gap-2.5 flex-wrap bg-bg rounded-[10px] p-3">
+                <AnswerFields id={id} type={q.type} value={draft.answer} onChange={(answer) => update({ answer })} />
+              </div>
+            )}
             <BlocksField label="Lời giải" rows={4} blocks={draft.solution} onChange={(solution) => update({ solution })} />
             <div className="flex gap-2.5 flex-wrap">
               <div className="flex flex-col gap-1 flex-[1_1_220px]">

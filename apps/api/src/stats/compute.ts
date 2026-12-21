@@ -6,7 +6,7 @@ import {
   type AssignmentMode,
   type CommonWrong,
   type Letter,
-  type QuestionInput,
+  type AnswerKey,
   type QuestionStat,
   type QuestionType,
   type StudentStats,
@@ -18,7 +18,7 @@ import {
 export type StatQuestion = {
   number: number;
   type: QuestionType;
-  answer: QuestionInput["answer"];
+  answer: AnswerKey | null;
   tags: string[];
   level: string | null;
 };
@@ -88,7 +88,7 @@ export function computeQuestionStats(qs: StatQuestion[], countedIds: string[], a
           const tf = (r as { tf?: (boolean | null)[] }).tf ?? [];
           const ans = q.answer as boolean[];
           for (let i = 0; i < 4; i++) if (tf[i] != null && tf[i] !== ans[i]) statementsWrong[i]!++;
-        } else if (!isCorrect) {
+        } else if (q.type !== "essay" && !isCorrect) {
           const k = textKey((r as { text: string }).text);
           texts.set(k, (texts.get(k) ?? 0) + 1);
         }
@@ -116,6 +116,7 @@ export function computeQuestionStats(qs: StatQuestion[], countedIds: string[], a
         if (top && top.count >= 2) commonWrong = { kind: "statement", index: top.v, count: top.count };
         return { ...base, statementsWrong, commonWrong };
       }
+      if (q.type === "essay") return { ...base, commonWrong: null }; // tự luận: không có đáp án sai phổ biến
       const sorted = [...texts.entries()]
         .map(([text, count], order) => ({ text, count, order }))
         .sort((x, y) => y.count - x.count || x.order - y.order);

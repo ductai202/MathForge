@@ -133,6 +133,11 @@ export default function AssignmentDetail() {
             Kết quả tốt nhất: {formatScore(a.best.score)}/{formatScore(a.best.maxScore)} · Xem lại ›
           </Link>
         )}
+        {a.pendingReview && (
+          <p role="status" className="m-0 text-[13px] text-warn-ink bg-warn-bg rounded-lg px-3 py-2 text-center">
+            Có bài đang chờ thầy chấm. Điểm hiện khi thầy xác nhận.
+          </p>
+        )}
         {start.error && <p role="alert" className="m-0 text-[13px] text-bad text-center">{studentError(start.error)}</p>}
         {action}
       </div>

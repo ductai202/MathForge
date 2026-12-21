@@ -26,6 +26,15 @@ const MESSAGES: Record<string, string> = {
   length_mismatch: "Tải lên bị gián đoạn. Hãy chọn lại file và thử lại.",
   length_required: "Không xác định được dung lượng file. Hãy chọn lại file.",
   invalid_query: "Thông tin gửi lên chưa hợp lệ. Kiểm tra lại các ô đã nhập hoặc bộ lọc.",
+  exam_has_essay: "Đề có câu tự luận nên không dùng được cho link khách.",
+  rubric_locked: "Đã có bài nộp cho câu này nên không sửa được thang chấm.",
+  attempt_open: "Bài này học sinh chưa nộp nên chưa chấm được.",
+  ai_not_configured: "Máy chủ chưa bật tính năng AI chấm bài.",
+  ai_disabled: "AI chấm bài đang tắt. Bật ở Cài đặt AI.",
+  no_key: "Thầy cần lưu key của nhà cung cấp này trước.",
+  model_required: "Chưa nhập tên model cho nhà cung cấp AI này.",
+  ai_running: "AI đang chấm bài này. Đợi một lúc rồi thử lại.",
+  already_confirmed: "Câu này đã được xác nhận điểm.",
   not_pdf_document: "Tài liệu này không phải file PDF.",
 };
 

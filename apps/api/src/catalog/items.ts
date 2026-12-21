@@ -80,14 +80,20 @@ export async function syncDocumentLibrary(db: Db, documentId: string): Promise<v
 /** `CatalogItem[]` cho giáo viên, theo thứ tự sắp xếp của mục. */
 export async function loadItems(db: Db, where: SQL, limit = 500): Promise<CatalogItem[]> {
   const rows = await db
-    .select({ item: catalogItems, examTitle: exams.title, docTitle: documents.title, category: documents.category })
+    .select({
+      item: catalogItems,
+      examTitle: exams.title,
+      docTitle: documents.title,
+      category: documents.category,
+      hasEssay: sql<boolean>`exists (select 1 from questions q where q.exam_id = ${catalogItems.examId} and q.type = 'essay')`,
+    })
     .from(catalogItems)
     .leftJoin(exams, eq(exams.id, catalogItems.examId))
     .leftJoin(documents, eq(documents.id, catalogItems.documentId))
     .where(where)
     .orderBy(asc(catalogItems.sortOrder), asc(catalogItems.createdAt), asc(catalogItems.id))
     .limit(limit);
-  return rows.map(({ item, examTitle, docTitle, category }) => {
+  return rows.map(({ item, examTitle, docTitle, category, hasEssay }) => {
     const purpose = item.purpose as CatalogPurpose | null;
     return {
       id: item.id,
@@ -98,7 +104,7 @@ export async function loadItems(db: Db, where: SQL, limit = 500): Promise<Catalo
       title: examTitle ?? docTitle ?? "",
       purpose,
       category,
-      badge: purpose ? entryBadge({ kind: "exam", purpose }) : entryBadge({ kind: "document", category: category ?? "" }),
+      badge: purpose ? entryBadge({ kind: "exam", purpose, hasEssay }) : entryBadge({ kind: "document", category: category ?? "" }),
       sortOrder: item.sortOrder,
     };
   });

@@ -58,14 +58,14 @@ describe("\\dapso", () => {
     expect(j(e.questions.map((q) => q.content))).not.toMatch(/12|7/);
     const w: string[] = [];
     const r = attachAnswers(e.questions, undefined, (m) => w.push(m));
-    expect(r.map((q) => q.answer)).toEqual(["12,5", "7"]);
+    expect(r.map((q) => ("answer" in q ? q.answer : undefined))).toEqual(["12,5", "7"]);
     expect(r.some(flagged)).toBe(false);
   });
   it("lệch với bảng đáp án: giữ bảng, cảnh báo, gắn nhãn; khớp thì không", () => {
     const e = parse("\\cau{A}\\hsaO\\dapso{5}\n\\cau{B}\\hsaO\\dapso{0,5}");
     const w: string[] = [];
     const r = attachAnswers(e.questions, new Map([[1, "6"], [2, "1/2"]]), (m) => w.push(m));
-    expect(r.map((q) => q.answer)).toEqual(["6", "1/2"]);
+    expect(r.map((q) => ("answer" in q ? q.answer : undefined))).toEqual(["6", "1/2"]);
     expect(r.map(flagged)).toEqual([true, false]);
     expect(w).toHaveLength(1);
   });

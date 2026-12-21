@@ -1,7 +1,7 @@
-import { DEFAULT_TF_SCALE, gradeQuestion, type AnswerResponse } from "@ttc/core";
+import { DEFAULT_TF_SCALE, gradeQuestion, isAutoGraded, isBlank, type AnswerResponse } from "@ttc/core";
 import { and, asc, eq, isNotNull, sql, type SQL } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { assignments, attemptAnswers, attempts, exams } from "../db/schema";
+import { assignments, attemptAnswers, attempts, essayImages, essayReviews, exams } from "../db/schema";
 import { rowToQuestion } from "../exams/mapping";
 import { loadExamQuestions } from "./view";
 
@@ -11,21 +11,22 @@ export const GRACE_MS = 30_000;
 export const isExpired = (deadlineAt: Date | null, now: Date): boolean =>
   deadlineAt != null && now.getTime() > deadlineAt.getTime() + GRACE_MS;
 
+export type FinalizeResult = { score: number | null; maxScore: number; status: "submitted" | "awaiting_review" };
+
 /**
- * Chấm và chốt một attempt (idempotent: đã nộp thì trả điểm cũ).
- * Câu chưa trả lời cũng có dòng với `correct = false`, `points = 0`.
+ * Chấm và chốt một attempt (idempotent: đã nộp hoặc đang chờ chấm thì trả kết quả cũ).
+ * Câu máy chấm: như cũ, câu chưa trả lời có dòng `correct = false`, `points = 0`.
+ * Câu tự luận: `points = null` và một dòng `essay_reviews` `pending` (có chữ hoặc ảnh); câu bỏ trống hoàn toàn tự xác nhận 0 điểm.
+ * Còn review `pending` thì `status = 'awaiting_review'`, `score = null`; hết thì `submitted` kèm tổng điểm.
  * `submittedAt` = `deadlineAt` khi `auto`, ngược lại = `now`.
  */
-export async function finalizeAttempt(
-  db: Db,
-  attemptId: string,
-  now: Date,
-  auto: boolean,
-): Promise<{ score: number; maxScore: number }> {
+export async function finalizeAttempt(db: Db, attemptId: string, now: Date, auto: boolean): Promise<FinalizeResult> {
   return db.transaction(async (tx) => {
     const [a] = await tx.select().from(attempts).where(eq(attempts.id, attemptId)).for("update");
     if (!a) throw new Error(`attempt ${attemptId} not found`);
-    if (a.status === "submitted") return { score: a.score ?? 0, maxScore: a.maxScore };
+    if (a.status !== "in_progress") {
+      return { score: a.score ?? null, maxScore: a.maxScore, status: a.status as FinalizeResult["status"] };
+    }
 
     const [asg] = await tx
       .select({ examId: assignments.examId, tfScale: exams.tfScale })
@@ -37,12 +38,34 @@ export async function finalizeAttempt(
     const { questions: qs, groupKeys } = await loadExamQuestions(tx as unknown as Db, asg!.examId);
     const saved = await tx.select().from(attemptAnswers).where(eq(attemptAnswers.attemptId, a.id));
     const resp = new Map(saved.map((r) => [r.questionNumber, (r.response ?? null) as AnswerResponse | null]));
+    const imgCount = new Map(
+      (
+        await tx
+          .select({ n: essayImages.questionNumber, c: sql<number>`count(*)::int` })
+          .from(essayImages)
+          .where(eq(essayImages.attemptId, a.id))
+          .groupBy(essayImages.questionNumber)
+      ).map((r) => [r.n, r.c]),
+    );
 
     let score = 0;
+    let pending = 0;
+    const reviews: (typeof essayReviews.$inferInsert)[] = [];
     const rows = qs.map((q) => {
+      if (!isAutoGraded(q.type)) {
+        const answered = !isBlank(resp.get(q.number) ?? null) || (imgCount.get(q.number) ?? 0) > 0;
+        if (answered) {
+          pending++;
+          reviews.push({ attemptId: a.id, questionNumber: q.number, status: "pending", createdAt: now });
+          return { attemptId: a.id, questionNumber: q.number, correct: null as boolean | null, points: null as number | null, updatedAt: now };
+        }
+        const steps = ((q.rubric as { points: number }[] | null) ?? []).map(() => 0);
+        reviews.push({ attemptId: a.id, questionNumber: q.number, status: "confirmed", steps, points: 0, comment: null, confirmedBy: null, confirmedAt: now, createdAt: now });
+        return { attemptId: a.id, questionNumber: q.number, correct: false as boolean | null, points: 0 as number | null, updatedAt: now };
+      }
       const g = gradeQuestion(rowToQuestion(q, q.groupId ? (groupKeys.get(q.groupId) ?? null) : null), resp.get(q.number) ?? null, tfScale);
       score += g.points;
-      return { attemptId: a.id, questionNumber: q.number, correct: g.correct, points: g.points, updatedAt: now };
+      return { attemptId: a.id, questionNumber: q.number, correct: g.correct as boolean | null, points: g.points as number | null, updatedAt: now };
     });
     score = Math.round(score * 1e6) / 1e6;
     if (rows.length) {
@@ -54,12 +77,14 @@ export async function finalizeAttempt(
           set: { correct: sql`excluded.correct`, points: sql`excluded.points` },
         });
     }
+    if (reviews.length) await tx.insert(essayReviews).values(reviews).onConflictDoNothing();
     const autoSubmit = auto && a.deadlineAt != null;
+    const status: FinalizeResult["status"] = pending > 0 ? "awaiting_review" : "submitted";
     await tx
       .update(attempts)
-      .set({ status: "submitted", score, autoSubmitted: autoSubmit, submittedAt: autoSubmit ? a.deadlineAt : now })
+      .set({ status, score: pending > 0 ? null : score, autoSubmitted: autoSubmit, submittedAt: autoSubmit ? a.deadlineAt : now })
       .where(eq(attempts.id, a.id));
-    return { score, maxScore: a.maxScore };
+    return { score: pending > 0 ? null : score, maxScore: a.maxScore, status };
   });
 }
 

@@ -67,7 +67,7 @@ export default function StudentStats() {
                     <td className={`${TD} text-muted`}>{h.mode === "test" ? "Kiểm tra" : "Ôn tập"}</td>
                     <td className={`${TD} text-muted`}>{formatDayMonth(h.submittedAt)}</td>
                     <td className={`${TD} text-right`}>{h.durationMinutes} phút</td>
-                    <td className={`${TD} text-right font-bold`}>{formatHistoryScore(h.score, h.maxScore, h.scale)}</td>
+                    <td className={`${TD} text-right font-bold`}>{formatHistoryScore(h.score ?? 0, h.maxScore, h.scale)}</td>
                   </tr>
                 ))}
               </tbody>

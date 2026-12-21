@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
 import { findExposure } from "../assignments/exposure";
 import { finalizeExpired } from "../attempts/finalize";
-import { assignments, exams, guestLinks, teacherSettings } from "../db/schema";
+import { assignments, exams, guestLinks, questions, teacherSettings } from "../db/schema";
 import { inviteCode, publicCode } from "../guests/codes";
 import { linkSummaries } from "../guests/links";
 import { isObject, isUniqueViolation, isUuid, readJson, stripInvisible } from "../util";
@@ -43,6 +43,9 @@ guestLinkRoutes.post("/", async (c) => {
   if (!exam) return c.json({ error: "not_found" }, 404);
   if (exam.status !== "published") return c.json({ error: "exam_not_published" }, 409);
   if (exam.durationMinutes == null) return c.json({ error: "exam_no_duration" }, 409);
+  // Khách không có luồng chấm tay nên không làm được đề có câu tự luận.
+  const [essay] = await db.select({ id: questions.id }).from(questions).where(and(eq(questions.examId, exam.id), eq(questions.type, "essay"))).limit(1);
+  if (essay) return c.json({ error: "exam_has_essay" }, 409);
 
   if (body.force !== true) {
     const exposed = await findExposure(db, exam.id, now, "guest_link");
