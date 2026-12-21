@@ -9,6 +9,7 @@ export type WorkerDeps<E> = {
   store: (env: E) => BlobStore;
   /** Cấu hình công khai (vd link Zalo) lấy từ env. */
   config?: (env: E) => NonNullable<AppDeps["config"]>;
+  ai?: (env: E) => NonNullable<AppDeps["ai"]>;
   warm?: typeof warmDb;
   now?: () => Date;
 };
@@ -34,7 +35,7 @@ export function createWorker<E>(deps: WorkerDeps<E>) {
       }
       const handle = deps.connect(env);
       try {
-        const app = createApp({ db: handle.db, blobs: deps.store(env), config: deps.config?.(env) });
+        const app = createApp({ db: handle.db, blobs: deps.store(env), config: deps.config?.(env), ai: deps.ai?.(env) });
         return await app.fetch(req);
       } finally {
         ctx.waitUntil(handle.close().catch(() => {}));

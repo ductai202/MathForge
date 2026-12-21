@@ -23,6 +23,7 @@ import { guestPublicRoutes } from "./routes/guest-public";
 import { settingsRoutes } from "./routes/settings";
 import { guestRoutes } from "./routes/guests";
 import { requestGuard, rejectNul, securityHeaders } from "./guards";
+import { aiSecrets, type AiContext } from "./grading/secrets";
 import type { BlobStore } from "./storage";
 import { isInvalidInputError } from "./util";
 
@@ -33,12 +34,32 @@ export type AppDeps = {
   /** Mặc định lấy từ `crypto.getRandomValues`; test tiêm vào để cố định kết quả trộn. */
   rand?: () => number;
   config?: { zaloUrl?: string | null; turnstile?: TurnstileConfig | null };
+  /** AI chấm bài tự luận. Thiếu `keysSecret` (hoặc < 32 ký tự) thì AI và URL ảnh ký tắt hẳn, chấm tay vẫn chạy. */
+  ai?: { keysSecret: string | null; publicOrigin: string | null; fetch?: typeof fetch; maxRetries?: number };
 };
+
+let warnedNoAiSecret = false;
+
+function aiContext(ai: AppDeps["ai"]): AiContext {
+  const secrets = aiSecrets(ai?.keysSecret);
+  if (ai && !secrets && !warnedNoAiSecret) {
+    warnedNoAiSecret = true;
+    console.warn("ai_secret_missing");
+  }
+  return {
+    secrets,
+    publicOrigin: ai?.publicOrigin ?? null,
+    // Không có fetch tiêm vào thì không gọi mạng được (test không bao giờ chạm mạng); `index.ts` truyền `globalThis.fetch`.
+    fetch: ai?.fetch ?? (() => Promise.reject(new TypeError("ai fetch not configured"))),
+    maxRetries: ai?.maxRetries ?? 1,
+  };
+}
 
 export function createApp(deps: AppDeps) {
   const app = new Hono<AppEnv>().basePath("/api/v1");
   const now = deps.now ?? (() => new Date());
   const rand = deps.rand ?? cryptoRand;
+  const ai = aiContext(deps.ai);
 
   app.use("*", securityHeaders);
   app.use("*", rejectNul);
@@ -48,6 +69,7 @@ export function createApp(deps: AppDeps) {
     c.set("blobs", deps.blobs);
     c.set("now", now);
     c.set("rand", rand);
+    c.set("ai", ai);
     c.set("config", { zaloUrl: deps.config?.zaloUrl ?? null, turnstile: deps.config?.turnstile ?? null });
     await next();
   });

@@ -3,6 +3,7 @@ import type { Context, MiddlewareHandler } from "hono";
 import { getCookie } from "hono/cookie";
 import type { Db } from "../db/client";
 import { apiKeys, users } from "../db/schema";
+import type { AiContext } from "../grading/secrets";
 import type { BlobStore } from "../storage";
 import { SESSION_COOKIE, getSessionUser, type AuthUser } from "./session";
 import { sha256Hex } from "./tokens";
@@ -17,6 +18,7 @@ export type AppEnv = {
     rand: () => number;
     config: { zaloUrl: string | null; turnstile: TurnstileConfig | null };
     user: AuthUser;
+    ai: AiContext;
   };
 };
 
