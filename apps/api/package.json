@@ -11,9 +11,11 @@
     "ensure-teacher": "tsx scripts/ensure-teacher.ts",
     "backfill:search": "tsx scripts/backfill-search.ts",
     "db:generate": "drizzle-kit generate",
-    "dev:worker": "wrangler dev"
+    "dev:worker": "wrangler dev",
+    "bundle:check": "wrangler deploy --dry-run --outdir .wrangler/dry && tsx scripts/check-bundle-size.ts .wrangler/dry"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
     "@neondatabase/serverless": "^1.0.0",
     "@ttc/core": "workspace:*",
     "drizzle-orm": "^0.44.0",
