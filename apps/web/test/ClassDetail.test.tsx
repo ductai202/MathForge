@@ -54,7 +54,7 @@ describe("Teacher ClassDetail", () => {
     expect(screen.getByText("2 học sinh xin vào lớp")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Duyệt tất cả 2 ›" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Nhập danh sách từ Excel" })).toBeInTheDocument();
-    const table = screen.getByRole("table");
+    const table = within(screen.getByRole("region", { name: "Danh sách học sinh" })).getByRole("table");
     for (const h of ["Học sinh", "Đăng nhập", "Bài đã nộp", "Điểm TB", "Hoạt động", "Thao tác"]) {
       expect(within(table).getByRole("columnheader", { name: h })).toBeInTheDocument();
     }
@@ -136,7 +136,7 @@ describe("Teacher ClassDetail", () => {
   it("labels reset actions by state", async () => {
     setup();
     renderRoute("/teacher/classes/c1");
-    const table = await screen.findByRole("table");
+    const table = within(await screen.findByRole("region", { name: "Danh sách học sinh" })).getByRole("table");
     expect(within(table).getByRole("button", { name: "Xin đặt lại MK" })).toBeInTheDocument();
     expect(within(table).getByRole("button", { name: "Cấp lại mật khẩu tạm" })).toBeInTheDocument();
     expect(within(table).getByRole("button", { name: "Đặt lại mật khẩu" })).toBeInTheDocument();
@@ -176,5 +176,43 @@ describe("Teacher ClassDetail", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Không tìm thấy");
     expect(alert.textContent).not.toMatch(/not_found/);
+  });
+
+  it("saves the class grade, lists opened nodes and shows the grade table", async () => {
+    const api = mockApi({
+      "GET /auth/me": { json: { user: teacher } },
+      "GET /classes/c1": { json: { ...detail(), class: { ...detail().class, grade: "10" } } },
+      "GET /classes/c1/assignments": { json: [] },
+      "GET /classes/c1/catalog": {
+        json: [
+          { nodeId: "n1", track: "toan10", path: ["Toán 10", "Ôn tập"], depth: 1, opened: false },
+          { nodeId: "n2", track: "toan10", path: ["Toán 10", "Ôn tập", "Chương 4. Vectơ"], depth: 2, opened: true },
+        ],
+      },
+      "PATCH /classes/c1": { json: {} },
+      "DELETE /catalog/nodes/n2/classes/c1": { status: 204 },
+    });
+    renderRoute("/teacher/classes/c1");
+    const box = await screen.findByRole("checkbox", { name: "Toán 10 › Ôn tập › Chương 4. Vectơ" });
+    expect(box).toBeChecked();
+    expect(screen.getByRole("cell", { name: "Toán 11, Toán 12, THPTQG" })).toBeInTheDocument();
+    fireEvent.click(box);
+    await waitFor(() => expect(api.to("DELETE", "/catalog/nodes/n2/classes/c1")).toHaveLength(1));
+    // moving to a grade that no longer covers the opened node asks first
+    fireEvent.change(screen.getByLabelText("Khối"), { target: { value: "hsa" } });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(await screen.findByText("Đổi khối sẽ đóng các mục không thuộc khối mới. Tiếp tục?")).toBeInTheDocument();
+    expect(api.to("PATCH", "/classes/c1")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" }));
+    await waitFor(() => expect(api.to("PATCH", "/classes/c1")).toHaveLength(1));
+    expect(api.to("PATCH", "/classes/c1")[0]!.body).toEqual({ grade: "hsa" });
+  });
+
+  it("asks to choose a grade when the class has none", async () => {
+    setup();
+    renderRoute("/teacher/classes/c1");
+    expect(await screen.findByText("Chọn khối để mở thư viện cho lớp này.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Khối"), { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
   });
 });

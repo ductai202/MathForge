@@ -53,6 +53,12 @@ describe("ExamPreview page", () => {
     expect(screen.getByRole("link", { name: "Tới câu 4 (cần kiểm tra)" })).toHaveAttribute("href", "#q-4");
   });
 
+  it("offers placing the exam into the library", async () => {
+    setup();
+    renderRoute("/teacher/exams/e1");
+    expect(await screen.findByRole("heading", { name: "Xếp vào mục" })).toBeInTheDocument();
+  });
+
   it("renders the group passage once, before the first question of the group", async () => {
     setup();
     renderRoute("/teacher/exams/e1");
