@@ -91,12 +91,12 @@ describe("Student Documents", () => {
     expect(alert).not.toHaveTextContent("internal");
   });
 
-  it("tab bar has four tabs in order with Tài liệu active", async () => {
+  it("tab bar has four tabs in order; Tài liệu is no longer a tab", async () => {
     setup();
     renderRoute("/docs");
     const nav = await screen.findByRole("navigation", { name: "Điều hướng chính" });
-    expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual(["Trang chủ", "Kết quả", "Tài liệu", "Tài khoản"]);
-    expect(within(nav).getByRole("link", { name: "Tài liệu" })).toHaveClass("font-bold");
-    expect(within(nav).getByRole("link", { name: "Trang chủ" })).not.toHaveClass("font-bold");
+    expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual(["Thư viện", "Đề được giao", "Kết quả", "Tài khoản"]);
+    expect(within(nav).queryByRole("link", { name: "Tài liệu" })).toBeNull();
+    expect(within(nav).getByRole("link", { name: "Đề được giao" })).not.toHaveClass("font-bold");
   });
 });

@@ -41,6 +41,8 @@ const Library = page(() => import("./pages/teacher/Library"));
 const GuestLinks = page(() => import("./pages/teacher/GuestLinks"));
 const Guests = page(() => import("./pages/teacher/Guests"));
 const AssignmentDetail = page(() => import("./pages/student/AssignmentDetail"));
+const StudentLibrary = page(() => import("./pages/student/Library"));
+const Search = page(() => import("./pages/student/Search"));
 const History = page(() => import("./pages/student/History"));
 const Account = page(() => import("./pages/student/Account"));
 const TakeTest = page(() => import("./pages/student/TakeTest"));
@@ -70,6 +72,9 @@ const childRoutes: RouteObject[] = [
       { path: "attempts/:id", element: <TakeTest /> },
       { path: "attempts/:id/result", element: <Result /> },
       { path: "practice/:id", element: <Practice /> },
+      { path: "library", element: <StudentLibrary /> },
+      { path: "library/:nodeId", element: <StudentLibrary /> },
+      { path: "search", element: <Search /> },
       { path: "history", element: <History /> },
       { path: "docs", element: <StudentDocuments /> },
       { path: "me", element: <Account /> },
