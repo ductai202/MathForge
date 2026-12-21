@@ -105,6 +105,7 @@ export async function buildResult(db: Db, attemptId: string, viewer: Viewer, now
       autoSubmitted: a.autoSubmitted,
       durationSeconds: Math.max(0, Math.round((a.submittedAt.getTime() - a.startedAt.getTime()) / 1000)),
       score: a.score ?? 0,
+      status: "submitted",
       maxScore: a.maxScore,
       examTitle: row.examTitle,
       studentName: row.studentName,

@@ -4,13 +4,19 @@ import { DEFAULT_TF_SCALE, type QuestionInput } from "./format";
 export type Response =
   | { choice: "A" | "B" | "C" | "D" }
   | { tf: (boolean | null)[] }
-  | { text: string };
+  | { text: string }
+  | { essay: string };
 /** Alias để tránh đụng kiểu `Response` của DOM. */
 export type AnswerResponse = Response;
 
 export type GradeResult = { correct: boolean; points: number };
 
 const WRONG: GradeResult = { correct: false, points: 0 };
+
+/** Câu máy chấm được: mọi loại trừ tự luận. */
+export function isAutoGraded(type: string): boolean {
+  return type !== "essay";
+}
 
 export function gradeQuestion(
   q: QuestionInput,
@@ -37,6 +43,8 @@ export function gradeQuestion(
       if (typeof text !== "string") return WRONG;
       return shortAnswerMatches(text, q.answer, q.accept) ? { correct: true, points: pts } : WRONG;
     }
+    case "essay":
+      return WRONG;
   }
 }
 
@@ -46,5 +54,6 @@ export function isBlank(r: Response | null): boolean {
   if ("choice" in r) return !r.choice;
   if ("tf" in r) return !Array.isArray(r.tf) || r.tf.every((v) => v == null);
   if ("text" in r) return typeof r.text !== "string" || r.text.trim() === "";
+  if ("essay" in r) return typeof r.essay !== "string" || r.essay.trim() === "";
   return true;
 }

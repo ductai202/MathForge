@@ -5,7 +5,7 @@ import { mockApi, renderRoute, student } from "./helpers";
 
 const base: StudentAssignment = {
   id: "a1", examTitle: "Đề số 02", mode: "test", className: "HSA K25", questionCount: 50, durationMinutes: 75,
-  opensAt: "2026-12-14T01:00:00.000Z", dueAt: "2026-12-20T15:00:00.000Z", maxAttempts: 1, attemptsUsed: 0,
+  opensAt: "2026-12-14T01:00:00.000Z", dueAt: "2026-12-20T15:00:00.000Z", maxAttempts: 1, attemptsUsed: 0, pendingReview: false,
   tags: ["Hàm số"], topics: [], state: "not_started", current: null, best: null,
 };
 const inProgress: StudentAssignment = {

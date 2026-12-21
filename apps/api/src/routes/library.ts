@@ -169,6 +169,7 @@ async function toExams(db: Db, studentId: string, rows: ItemRecord[]): Promise<L
       purpose,
       badge: entryBadge({ kind: "exam", purpose }),
       questionCount: questionCount.get(r.examId!) ?? 0,
+      hasEssay: false,
       durationMinutes: r.durationMinutes,
       current: cur
         ? { attemptId: cur.id, answered: answers.filter((x) => x.attemptId === cur.id && !isBlank(x.response as never)).length }

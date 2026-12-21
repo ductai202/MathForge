@@ -264,6 +264,7 @@ export async function buildScoresView(db: Db, a: AssignmentRow, now: Date): Prom
       durationMinutes: b?.submittedAt ? Math.round((b.submittedAt.getTime() - b.startedAt.getTime()) / 60000) : null,
       submittedAt: b?.submittedAt ? b.submittedAt.toISOString() : null,
       autoSubmitted: b?.autoSubmitted ?? false,
+      pendingReview: false,
     };
   });
   rows.sort(
@@ -281,6 +282,7 @@ export async function buildScoresView(db: Db, a: AssignmentRow, now: Date): Prom
     assignment: summary!,
     stats: {
       submitted: done.length,
+      awaitingReview: 0,
       targeted: rows.length,
       avgScore: avgScore == null ? null : Math.round(avgScore * 100) / 100,
       topScore: done.length ? done[0]!.score : null,

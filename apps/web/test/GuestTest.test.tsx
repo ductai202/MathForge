@@ -26,6 +26,7 @@ function view(o: { status?: "in_progress" | "submitted"; deadlineMs?: number } =
     ],
     answers: [],
     checked: [],
+    essayImages: {},
   };
 }
 

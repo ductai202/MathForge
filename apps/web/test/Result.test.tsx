@@ -19,7 +19,7 @@ function questions(reveal: "full" | "pending" | "score_only"): ResultQuestion[] 
 function result(reveal: "full" | "pending" | "score_only", score = 38, extra: Partial<ResultView["attempt"]> = {}): ResultView {
   return {
     attempt: { id: "at1", mode: "test", startedAt: "2026-12-12T13:32:00Z", submittedAt: "2026-12-12T14:40:00Z",
-      autoSubmitted: false, durationSeconds: 68 * 60, score, maxScore: 50, examTitle: "De minh hoa", studentName: "Minh Anh", ...extra },
+      autoSubmitted: false, durationSeconds: 68 * 60, score, status: "submitted", maxScore: 50, examTitle: "De minh hoa", studentName: "Minh Anh", ...extra },
     summary: { correct: 38, wrong: 9, blank: 3 },
     byTag: [{ tag: "Hàm số", correct: 9, total: 10 }],
     reveal, revealAt: reveal === "pending" ? "2026-12-20T15:00:00Z" : null,

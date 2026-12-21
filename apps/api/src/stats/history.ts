@@ -18,6 +18,8 @@ export function toHistoryItem(r: HistoryRow): HistoryItem {
     examTitle: r.examTitle,
     mode: r.mode as HistoryItem["mode"],
     score: r.score ?? 0,
+    status: "submitted",
+    hasEssay: false,
     maxScore: r.maxScore,
     submittedAt: (r.submittedAt ?? new Date(0)).toISOString(),
     durationMinutes: r.submittedAt ? Math.max(0, Math.round((r.submittedAt.getTime() - r.startedAt.getTime()) / 60000)) : 0,

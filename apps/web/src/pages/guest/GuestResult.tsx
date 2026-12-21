@@ -68,7 +68,7 @@ export default function GuestResult() {
             aria-label="Điểm"
             className="w-[132px] h-[132px] rounded-full border-[10px] border-navy-2 box-border bg-navy flex flex-col items-center justify-center"
           >
-            <span className="text-[38px] font-extrabold leading-none">{formatScore(a.score)}</span>
+            <span className="text-[38px] font-extrabold leading-none">{formatScore(a.score ?? 0)}</span>
             <span className="text-[13px] text-[#B9D3E0]">/ {formatScore(a.maxScore)} điểm</span>
           </div>
           <span className="text-base font-bold">Mức đánh giá: {v.level}</span>

@@ -8,6 +8,7 @@ const TYPE_LABEL: Record<QuestionInput["type"], string> = {
   mcq: "Trắc nghiệm",
   true_false: "Đúng / Sai",
   short_answer: "Trả lời ngắn",
+  essay: "Tự luận",
 };
 const CHOICE = ["A", "B", "C", "D"] as const;
 const STATEMENT = ["a", "b", "c", "d"] as const;

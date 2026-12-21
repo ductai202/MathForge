@@ -125,5 +125,6 @@ export async function buildAttemptView(db: Db, a: AttemptRow, now: Date): Promis
     items,
     answers,
     checked,
+    essayImages: {},
   };
 }

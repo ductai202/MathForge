@@ -23,5 +23,6 @@ export function hasAnswer(r: AnswerResponse | null | undefined): boolean {
   if (!r) return false;
   if ("choice" in r) return true;
   if ("tf" in r) return r.tf.some((x) => x !== null);
+  if ("essay" in r) return r.essay.trim() !== "";
   return r.text.trim() !== "";
 }

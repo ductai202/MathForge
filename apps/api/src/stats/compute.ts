@@ -6,7 +6,7 @@ import {
   type AssignmentMode,
   type CommonWrong,
   type Letter,
-  type QuestionInput,
+  type AnswerKey,
   type QuestionStat,
   type QuestionType,
   type StudentStats,
@@ -18,7 +18,7 @@ import {
 export type StatQuestion = {
   number: number;
   type: QuestionType;
-  answer: QuestionInput["answer"];
+  answer: AnswerKey | null;
   tags: string[];
   level: string | null;
 };

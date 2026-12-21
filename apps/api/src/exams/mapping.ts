@@ -68,7 +68,7 @@ export function rowToQuestion(r: QuestionRow, groupKey: string | null): Question
     content: r.content,
     tags: r.tags,
     points: r.points,
-    answer: r.answer,
+    ...(r.type === "essay" ? {} : { answer: r.answer }),
   };
   if (r.type === "mcq") base.choices = r.choices;
   if (r.type === "true_false") base.statements = r.statements;
@@ -88,7 +88,7 @@ export function questionToRow(q: QuestionInput, examId: string, groupId: string 
     content: q.content,
     choices: q.type === "mcq" ? q.choices : null,
     statements: q.type === "true_false" ? q.statements : null,
-    answer: q.answer,
+    answer: q.type === "essay" ? (null as never) : q.answer,
     accept: q.type === "short_answer" ? (q.accept ?? null) : null,
     solution: q.solution ?? null,
     videoUrl: q.videoUrl ?? null,

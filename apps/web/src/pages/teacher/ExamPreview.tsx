@@ -186,7 +186,7 @@ function EditableQuestion({
   );
 }
 
-const TYPE_COUNT_LABEL = { mcq: "trắc nghiệm", true_false: "đúng/sai", short_answer: "trả lời ngắn" } as const;
+const TYPE_COUNT_LABEL = { mcq: "trắc nghiệm", true_false: "đúng/sai", short_answer: "trả lời ngắn", essay: "tự luận" } as const;
 
 export default function ExamPreview() {
   const { id = "" } = useParams();
@@ -285,7 +285,7 @@ export default function ExamPreview() {
   const filterActive = onlyFlagged && flagged.length > 0;
   const visible = filterActive ? questions.filter(isFlagged) : questions;
   const groups = new Map(data.groups.map((g) => [g.id, g.content]));
-  const counts = { mcq: 0, true_false: 0, short_answer: 0 };
+  const counts = { mcq: 0, true_false: 0, short_answer: 0, essay: 0 };
   for (const q of questions) counts[q.type]++;
   const busy = publish.isPending || unpublish.isPending;
   const durationShown = duration ?? (exam.durationMinutes != null ? String(exam.durationMinutes) : "");

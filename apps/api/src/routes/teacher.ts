@@ -95,6 +95,7 @@ teacherRoutes.get("/overview", async (c) => {
       flaggedExams: flagged[0]!.exams,
       flaggedQuestions: flagged[0]!.qs,
       resetRequests: resets[0]!.n,
+      pendingEssays: 0,
     },
     openAssignments,
     guests: { new7d: guestStats[0]!.new7d, uncontacted: guestStats[0]!.uncontacted },

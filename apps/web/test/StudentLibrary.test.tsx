@@ -20,7 +20,7 @@ const tree: StudentLibraryTree = {
   ],
 };
 const exam = (o: Partial<LibraryExam>): LibraryExam => ({
-  itemId: "i-p1", examId: "e1", title: "Luyện nhanh: phương, hướng, độ dài", purpose: "practice", badge: "ÔN TẬP", questionCount: 12,
+  itemId: "i-p1", examId: "e1", title: "Luyện nhanh: phương, hướng, độ dài", purpose: "practice", badge: "ÔN TẬP", questionCount: 12, hasEssay: false,
   durationMinutes: null, current: null, best: null, ...o,
 });
 const nodeN2: StudentLibraryNode = {
@@ -32,7 +32,7 @@ const nodeN3: StudentLibraryNode = {
   children: [],
   graded: [{
     id: "a7", examTitle: "Kiểm tra 15 phút — Chương 4. Vectơ", mode: "test", className: "10A1", questionCount: 10, durationMinutes: 15, opensAt: "2026-12-20T00:00:00Z",
-    dueAt: "2026-12-24T15:00:00Z", maxAttempts: 1, attemptsUsed: 0, tags: [], topics: [], state: "not_started", current: null, best: null,
+    dueAt: "2026-12-24T15:00:00Z", maxAttempts: 1, attemptsUsed: 0, pendingReview: false, tags: [], topics: [], state: "not_started", current: null, best: null,
   }],
   documents: [
     { itemId: "i-d1", documentId: "d1", title: "Lý thuyết: Các khái niệm mở đầu về vectơ", category: "Sách lý thuyết", badge: "LÝ THUYẾT", kind: "pdf", pageCount: 6, videoUrl: null, videoMinutes: null, fileUrl: "/api/v1/documents/d1/file" },

@@ -10,7 +10,7 @@ import { studentError } from "../../lib/student-errors";
 
 const LETTERS = ["A", "B", "C", "D"] as const;
 const STATEMENT = ["a", "b", "c", "d"] as const;
-const TYPE_LABEL = { mcq: "Trắc nghiệm", true_false: "Đúng / Sai", short_answer: "Trả lời ngắn" } as const;
+const TYPE_LABEL = { mcq: "Trắc nghiệm", true_false: "Đúng / Sai", short_answer: "Trả lời ngắn", essay: "Tự luận" } as const;
 
 type Status = "correct" | "wrong" | "blank";
 const statusOf = (q: ResultQuestion): Status => (!hasAnswer(q.response) ? "blank" : q.correct ? "correct" : "wrong");
@@ -198,7 +198,7 @@ function ResultBody({ r, backTo, teacher }: { r: ResultView; backTo: string; tea
           <div className="flex flex-col gap-0.5">
             <span className="text-xs text-[#B9D3E0]">{teacher ? "Điểm" : "Điểm của bạn"}</span>
             <span aria-label="Điểm" className="text-[44px] font-extrabold leading-none">
-              {formatScore(a.score)}
+              {formatScore(a.score ?? 0)}
               <span className="text-xl font-semibold text-[#B9D3E0]"> / {formatScore(a.maxScore)}</span>
             </span>
           </div>

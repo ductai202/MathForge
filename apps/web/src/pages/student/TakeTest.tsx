@@ -24,7 +24,7 @@ import { studentError } from "../../lib/student-errors";
 import { classLabel } from "../../lib/format";
 import { useIsDesktop } from "../../lib/useMediaQuery";
 
-const TYPE_LABEL = { mcq: "Trắc nghiệm", true_false: "Đúng / Sai", short_answer: "Trả lời ngắn" } as const;
+const TYPE_LABEL = { mcq: "Trắc nghiệm", true_false: "Đúng / Sai", short_answer: "Trả lời ngắn", essay: "Tự luận" } as const;
 const RETRY_SUBMIT_MS = 5000;
 
 const isClosed = (e: unknown) => e instanceof ApiError && e.status === 409 && e.code === "attempt_closed";

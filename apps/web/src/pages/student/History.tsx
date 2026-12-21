@@ -54,7 +54,7 @@ export default function History() {
                       <span className="text-sm font-semibold">{h.examTitle}</span>
                       <span className="text-xs text-muted">{formatDayMonth(h.submittedAt)} · {h.durationMinutes} phút</span>
                     </span>
-                    <span className="text-[15px] font-extrabold text-navy whitespace-nowrap">{formatHistoryScore(h.score, h.maxScore, h.scale)}</span>
+                    <span className="text-[15px] font-extrabold text-navy whitespace-nowrap">{formatHistoryScore(h.score ?? 0, h.maxScore, h.scale)}</span>
                   </Link>
                 </li>
               ))}

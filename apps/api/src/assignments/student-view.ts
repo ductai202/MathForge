@@ -83,6 +83,7 @@ export async function buildStudentAssignments(db: Db, studentId: string, rows: A
       dueAt: r.dueAt ? r.dueAt.toISOString() : null,
       maxAttempts: r.maxAttempts,
       attemptsUsed: att.length,
+      pendingReview: false,
       tags: ex.tags,
       topics: topics.get(r.examId) ?? [],
       state,
