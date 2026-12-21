@@ -25,6 +25,15 @@ const TYPE_LABEL: Record<QuestionType, string> = { mcq: "Trắc nghiệm", true_
 const CHIP = "bg-tab text-navy-2 rounded-md px-2 py-[3px]";
 const LEGEND = "text-xs font-bold text-muted pb-1.5 p-0";
 
+/** Lựa chọn mới khi bấm câu `q`. Câu lẻ: thêm/bỏ một id. Câu trong cụm: đang có bất kỳ id nào của cụm thì bỏ cả cụm,
+ *  chưa có thì nối các id còn thiếu theo `groupMemberIds`. Vượt `max` thì trả "too_many" và không đổi gì. */
+export function toggleSelection(selected: string[], q: Pick<BankQuestion, "id" | "groupMemberIds">, max: number): string[] | "too_many" {
+  const members = q.groupMemberIds ?? [q.id];
+  if (members.some((id) => selected.includes(id))) return selected.filter((id) => !members.includes(id));
+  const next = [...selected, ...members];
+  return next.length > max ? "too_many" : next;
+}
+
 function loadSelected(): string[] {
   try {
     const v: unknown = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "[]");
@@ -55,7 +64,7 @@ function Card({
   const content = <RichContent blocks={q.content} />;
   return (
     <article className={`bg-white rounded-xl px-4 py-3.5 flex gap-3 border-2 ${selected ? "border-blue" : "border-transparent"}`}>
-      <input type="checkbox" checked={selected} onChange={onToggle} aria-label={`Chọn câu ${q.number}`} className="w-[18px] h-[18px] mt-0.5 flex-none" />
+      <input type="checkbox" checked={selected} onChange={onToggle} aria-label={q.groupMemberIds && q.groupRange ? `Chọn cả nhóm câu ${q.groupRange[0]}–${q.groupRange[1]}` : `Chọn câu ${q.number}`} className="w-[18px] h-[18px] mt-0.5 flex-none" />
       <div className="flex flex-col gap-2 min-w-0 flex-1">
         {/* Bấm vào nội dung để xem đáp án; nút "Xem đáp án" bên dưới cho bàn phím. Đã mở thì chỉ nút "Thu gọn" mới đóng,
             để bôi đen chữ trong đáp án không làm thẻ co lại. */}
@@ -177,15 +186,13 @@ export default function Bank() {
       /* sessionStorage bị chặn: chỉ mất khả năng giữ qua tải lại */
     }
   }, [selected]);
-  const toggle = (id: string) => {
-    if (selected.includes(id)) {
-      setNotice(null);
-      setSelected(selected.filter((x) => x !== id));
-    } else if (selected.length >= MAX_QUESTIONS) {
+  const toggle = (q: BankQuestion) => {
+    const next = toggleSelection(selected, q, MAX_QUESTIONS);
+    if (next === "too_many") {
       setNotice(`Tối đa ${MAX_QUESTIONS} câu mỗi đề`);
     } else {
       setNotice(null);
-      setSelected([...selected, id]);
+      setSelected(next);
     }
   };
   const [composing, setComposing] = useState(false);
@@ -360,7 +367,7 @@ export default function Bank() {
             </div>
           )}
           {items.map((it) => (
-            <Card key={it.id} q={it} selected={selected.includes(it.id)} onToggle={() => toggle(it.id)} />
+            <Card key={it.id} q={it} selected={(it.groupMemberIds ?? [it.id]).every((id) => selected.includes(id))} onToggle={() => toggle(it)} />
           ))}
           {list.hasNextPage && (
             <button
