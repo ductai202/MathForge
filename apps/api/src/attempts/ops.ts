@@ -197,18 +197,19 @@ export async function saveAnswers(db: Db, a: AttemptRow, body: unknown, now: Dat
   return { ok: true, savedAt: now.toISOString() };
 }
 
-/** Nộp bài (idempotent). Quá `deadline + 30 giây` thì chốt như tự nộp. */
+/** Nộp bài (idempotent). Quá `deadline + 30 giây` thì chốt như tự nộp. Có câu tự luận chưa chấm thì `awaiting_review`, `score = null`. */
 export async function submitAttempt(
   db: Db,
   a: AttemptRow,
   now: Date,
-): Promise<{ attemptId: string; status: "submitted"; score: number; maxScore: number; autoSubmitted: boolean }> {
+): Promise<{ attemptId: string; status: "submitted" | "awaiting_review"; score: number | null; maxScore: number; autoSubmitted: boolean }> {
   if (a.status === "in_progress") await finalizeAttempt(db, a.id, now, isExpired(a.deadlineAt, now));
   const [done] = await db.select().from(attempts).where(eq(attempts.id, a.id));
+  const awaiting = done!.status === "awaiting_review";
   return {
     attemptId: done!.id,
-    status: "submitted",
-    score: done!.score ?? 0,
+    status: awaiting ? "awaiting_review" : "submitted",
+    score: awaiting ? null : (done!.score ?? 0),
     maxScore: done!.maxScore,
     autoSubmitted: done!.autoSubmitted,
   };

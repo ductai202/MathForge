@@ -1,7 +1,8 @@
-import { isBlank, type AnswerResponse, type Block, type ResultQuestion, type ResultView } from "@ttc/core";
+import { isBlank, type AnswerResponse, type Block, type EssayResult, type ResultQuestion, type ResultView, type RubricStep } from "@ttc/core";
 import { asc, eq, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { assignments, attemptAnswers, attempts, exams, guests, users } from "../db/schema";
+import { assignments, attemptAnswers, attempts, essayReviews, exams, guests, users } from "../db/schema";
+import { essayImagesOf } from "../essays/images";
 import { loadExamQuestions, toReveal, toStudentItems } from "./view";
 
 export type Viewer = { role: "teacher" | "student"; id: string } | { role: "guest"; guestId: string };
@@ -41,11 +42,14 @@ export async function buildResult(db: Db, attemptId: string, viewer: Viewer, now
         ? a.guestId != null && a.guestId === viewer.guestId
         : a.studentId != null && a.studentId === viewer.id;
   if (!allowed) return null;
-  if (a.status !== "submitted" || !a.submittedAt) throw new Error("not_submitted");
+  if ((a.status !== "submitted" && a.status !== "awaiting_review") || !a.submittedAt) throw new Error("not_submitted");
+  const awaiting = a.status === "awaiting_review";
 
   let reveal: ResultView["reveal"];
   let revealAt: string | null = null;
-  if (isTeacher || row.mode === "practice" || row.reveal === "after_submit") reveal = "full";
+  // Bài còn câu tự luận chờ chấm: học sinh chỉ thấy bài đã nộp, chưa có điểm hay đáp án; giáo viên xem đầy đủ.
+  if (awaiting && !isTeacher) reveal = "awaiting_review";
+  else if (isTeacher || row.mode === "practice" || row.reveal === "after_submit") reveal = "full";
   else if (row.reveal === "after_due") {
     if (row.dueAt == null || now >= row.dueAt) reveal = "full";
     else {
@@ -54,10 +58,13 @@ export async function buildResult(db: Db, attemptId: string, viewer: Viewer, now
     }
   } else reveal = "score_only";
 
-  const [{ questions: qs, groupKeys }, saved] = await Promise.all([
+  const [{ questions: qs, groupKeys }, saved, reviewRows, imgs] = await Promise.all([
     loadExamQuestions(db, row.examId),
     db.select().from(attemptAnswers).where(eq(attemptAnswers.attemptId, a.id)).orderBy(asc(attemptAnswers.questionNumber)),
+    db.select().from(essayReviews).where(eq(essayReviews.attemptId, a.id)),
+    essayImagesOf(db, a.id),
   ]);
+  const reviewOf = new Map(reviewRows.map((r) => [r.questionNumber, r]));
   const byAnswer = new Map(saved.map((r) => [r.questionNumber, r]));
   const items = toStudentItems(qs, groupKeys, a.questionOrder, a.choiceOrders);
   const byNo = new Map(qs.map((q) => [q.number, q]));
@@ -69,12 +76,28 @@ export async function buildResult(db: Db, attemptId: string, viewer: Viewer, now
     const q = byNo.get(item.number)!;
     const r = byAnswer.get(item.number);
     const response = (r?.response ?? null) as AnswerResponse | null;
-    const correct = r?.correct === true;
-    const points = r?.points ?? 0;
-    if (isBlank(response)) summary.blank++;
+    const isEssay = q.type === "essay";
+    const rev = isEssay ? reviewOf.get(q.number) : undefined;
+    const confirmed = rev?.status === "confirmed";
+    const images = imgs.get(q.number) ?? [];
+    const correct = isEssay ? confirmed && Number(rev!.points) === q.points : r?.correct === true;
+    const points = isEssay ? (confirmed ? Number(rev!.points) : 0) : (r?.points ?? 0);
+    if (isBlank(response) && images.length === 0) summary.blank++;
     else if (correct) summary.correct++;
     else summary.wrong++;
     const rq: ResultQuestion = { ...item, response, correct, points };
+    if (isEssay) {
+      const rubric = (q.rubric as RubricStep[] | null) ?? [];
+      const steps = (rev?.steps as number[] | null) ?? [];
+      const essay: EssayResult = {
+        text: response && "essay" in response ? response.essay : "",
+        images,
+        review: confirmed
+          ? { points, maxPoints: q.points, steps: rubric.map((s, i) => ({ text: s.text, max: s.points, points: steps[i] ?? 0 })), comment: rev!.comment }
+          : null,
+      };
+      rq.essay = essay;
+    }
     if (reveal === "full") {
       const rv = toReveal(q, correct, points);
       rq.answer = rv.answer;
@@ -96,24 +119,41 @@ export async function buildResult(db: Db, attemptId: string, viewer: Viewer, now
     }
   }
 
+  if (reveal === "awaiting_review") {
+    // Chỉ các câu tự luận đã nộp, không điểm, không đáp án, không thống kê.
+    const essays = full.filter((q) => q.type === "essay").map((q) => ({ ...q, correct: false, points: 0 }));
+    return {
+      attempt: attemptHeader(),
+      summary: { correct: 0, wrong: 0, blank: 0 },
+      byTag: [],
+      reveal,
+      revealAt: null,
+      questions: essays,
+    };
+  }
+
   return {
-    attempt: {
-      id: a.id,
-      mode: row.mode as ResultView["attempt"]["mode"],
-      startedAt: a.startedAt.toISOString(),
-      submittedAt: a.submittedAt.toISOString(),
-      autoSubmitted: a.autoSubmitted,
-      durationSeconds: Math.max(0, Math.round((a.submittedAt.getTime() - a.startedAt.getTime()) / 1000)),
-      score: a.score ?? 0,
-      status: "submitted",
-      maxScore: a.maxScore,
-      examTitle: row.examTitle,
-      studentName: row.studentName,
-    },
+    attempt: attemptHeader(),
     summary,
     byTag: [...tagStats].map(([tag, v]) => ({ tag, ...v })),
     reveal,
     revealAt,
     questions: reveal === "score_only" ? [] : full,
   };
+
+  function attemptHeader(): ResultView["attempt"] {
+    return {
+      id: a.id,
+      mode: row.mode as ResultView["attempt"]["mode"],
+      startedAt: a.startedAt.toISOString(),
+      submittedAt: a.submittedAt!.toISOString(),
+      autoSubmitted: a.autoSubmitted,
+      durationSeconds: Math.max(0, Math.round((a.submittedAt!.getTime() - a.startedAt.getTime()) / 1000)),
+      score: awaiting ? null : (a.score ?? 0),
+      status: awaiting ? "awaiting_review" : "submitted",
+      maxScore: a.maxScore,
+      examTitle: row.examTitle,
+      studentName: row.studentName,
+    };
+  }
 }

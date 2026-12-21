@@ -5,7 +5,7 @@ import { requireUser, type AppEnv } from "../auth/middleware";
 import type { Db } from "../db/client";
 import { regradeQuestion } from "../attempts/regrade";
 import { syncExamLibrary } from "../catalog/items";
-import { assignments, catalogItems, exams, questionGroups, questions } from "../db/schema";
+import { assignments, attempts, catalogItems, essayReviews, exams, questionGroups, questions } from "../db/schema";
 import {
   FLAG_TAG,
   assetIssues,
@@ -290,7 +290,7 @@ examRoutes.delete("/:id", manage, async (c) => {
 
 // ---------------------------------------------------------------- edit a question
 
-const EDITABLE = ["content", "choices", "statements", "answer", "accept", "tags", "level", "solution", "videoUrl"];
+const EDITABLE = ["content", "choices", "statements", "answer", "accept", "rubric", "tags", "level", "solution", "videoUrl"];
 /** Trường được xoá bằng cách gửi null. */
 const CLEARABLE = ["accept", "level", "solution"];
 /** Trường chứa block: ảnh trong trường vừa sửa phải trỏ tới asset có thật. */
@@ -332,9 +332,22 @@ examRoutes.patch("/:id/questions/:number", manage, async (c) => {
     const wrongType = [
       ...("choices" in body && row.type !== "mcq" ? ["choices"] : []),
       ...("statements" in body && row.type !== "true_false" ? ["statements"] : []),
+      ...("rubric" in body && row.type !== "essay" ? ["rubric"] : []),
+      ...(row.type === "essay" ? ["answer", "accept"].filter((k) => k in body) : []),
     ];
     if (wrongType.length) {
       return { issues: wrongType.map((path) => ({ path, message: "loại câu này không có trường đó" })) };
+    }
+
+    if (row.type === "essay" && "rubric" in body) {
+      // Đã có bài làm của câu này (kể cả đã xác nhận) thì không đổi thang chấm nữa.
+      const [used] = await tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(essayReviews)
+        .innerJoin(attempts, eq(attempts.id, essayReviews.attemptId))
+        .innerJoin(assignments, eq(assignments.id, attempts.assignmentId))
+        .where(and(eq(assignments.examId, e.id), eq(essayReviews.questionNumber, num)));
+      if (used!.n > 0) return { locked: true as const };
     }
 
     let group: { key: string; content: unknown } | null = null;
@@ -343,6 +356,7 @@ examRoutes.patch("/:id/questions/:number", manage, async (c) => {
       if (g) group = { key: g.key, content: g.content };
     }
     const merged: Record<string, unknown> = { ...rowToQuestion(row, group?.key ?? null) };
+    if (row.type === "essay") delete merged.points; // điểm câu tự luận luôn là tổng thang chấm
     for (const k of EDITABLE) {
       if (!(k in body)) continue;
       if (body[k] === null && CLEARABLE.includes(k)) delete merged[k];
@@ -370,10 +384,12 @@ examRoutes.patch("/:id/questions/:number", manage, async (c) => {
     const next = questionToRow(q, e.id, row.groupId);
     const set: Partial<typeof next> = { searchText: next.searchText };
     for (const k of EDITABLE) if (k in body) Object.assign(set, { [k]: next[k as keyof typeof next] });
+    if ("rubric" in body) set.points = next.points;
     const [updated] = await tx.update(questions).set(set).where(eq(questions.id, row.id)).returning();
     return { question: rowToQuestion(updated!, group?.key ?? null) };
   });
   if (!result) return c.json({ error: "not_found" }, 404);
+  if ("locked" in result) return c.json({ error: "rubric_locked" }, 409);
   if ("issues" in result) return c.json({ error: "invalid_question", issues: result.issues }, 400);
   // Đổi đáp án/chấp nhận: chấm lại mọi bài đã nộp của đề này để đáp án sai không còn tác động tới học sinh.
   const regraded = "answer" in body || "accept" in body ? await regradeQuestion(db, e.id, num, c.get("now")()) : 0;

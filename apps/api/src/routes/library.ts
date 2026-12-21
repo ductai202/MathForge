@@ -140,7 +140,7 @@ async function toExams(db: Db, studentId: string, rows: ItemRecord[]): Promise<L
   if (!rows.length) return [];
   const [counts, mine] = await Promise.all([
     db
-      .select({ examId: questions.examId, n: sql<number>`count(*)::int` })
+      .select({ examId: questions.examId, n: sql<number>`count(*)::int`, essays: sql<number>`(count(*) filter (where ${questions.type} = 'essay'))::int` })
       .from(questions)
       .where(inArray(questions.examId, rows.map((r) => r.examId!)))
       .groupBy(questions.examId),
@@ -157,6 +157,7 @@ async function toExams(db: Db, studentId: string, rows: ItemRecord[]): Promise<L
         .where(inArray(attemptAnswers.attemptId, open.map((a) => a.id)))
     : [];
   const questionCount = new Map(counts.map((r) => [r.examId, r.n]));
+  const hasEssay = new Map(counts.map((r) => [r.examId, r.essays > 0]));
   return rows.map((r) => {
     const att = mine.filter((a) => a.assignmentId === r.assignmentId);
     const cur = att.find((a) => a.status === "in_progress");
@@ -167,9 +168,9 @@ async function toExams(db: Db, studentId: string, rows: ItemRecord[]): Promise<L
       examId: r.examId!,
       title: r.examTitle!,
       purpose,
-      badge: entryBadge({ kind: "exam", purpose }),
+      badge: entryBadge({ kind: "exam", purpose, hasEssay: hasEssay.get(r.examId!) ?? false }),
       questionCount: questionCount.get(r.examId!) ?? 0,
-      hasEssay: false,
+      hasEssay: hasEssay.get(r.examId!) ?? false,
       durationMinutes: r.durationMinutes,
       current: cur
         ? { attemptId: cur.id, answered: answers.filter((x) => x.attemptId === cur.id && !isBlank(x.response as never)).length }

@@ -163,11 +163,13 @@ meRoutes.get("/attempts", async (c) => {
       submittedAt: attempts.submittedAt,
       startedAt: attempts.startedAt,
       scale: exams.scale,
+      status: attempts.status,
+      hasEssay: sql<boolean>`exists (select 1 from questions q where q.exam_id = ${assignments.examId} and q.type = 'essay')`,
     })
     .from(attempts)
     .innerJoin(assignments, eq(assignments.id, attempts.assignmentId))
     .innerJoin(exams, eq(exams.id, assignments.examId))
-    .where(and(eq(attempts.studentId, c.get("user").id), eq(attempts.status, "submitted")))
+    .where(and(eq(attempts.studentId, c.get("user").id), inArray(attempts.status, ["submitted", "awaiting_review"])))
     .orderBy(sql`${attempts.submittedAt} desc`, sql`${attempts.startedAt} desc`);
   const out = rows.map(toHistoryItem);
   return c.json(out);

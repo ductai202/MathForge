@@ -57,6 +57,9 @@ export function scoresSheet(
   ];
   let rank = 0;
   const rows: SheetCell[][] = v.rows.map((r) => {
+    if (r.pendingReview) {
+      return [null, r.name, r.username, null, max, null, null, "Chờ chấm", null, ...numbers.map(() => null)];
+    }
     if (r.score == null || !r.attemptId) {
       return [null, r.name, r.username, null, max, null, null, "Chưa làm", null, ...numbers.map(() => null)];
     }
