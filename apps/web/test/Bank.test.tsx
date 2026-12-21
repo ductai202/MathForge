@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BankFacets, BankPage, BankQuestion, BankQuestionDetail } from "@ttc/core";
+import { toggleSelection } from "../src/pages/teacher/Bank";
 import { mockApi, renderRoute, teacher, type Handler } from "./helpers";
 
 const facets: BankFacets = {
@@ -16,7 +17,7 @@ const facets: BankFacets = {
 
 const qn = (id: string, o: Partial<BankQuestion> = {}): BankQuestion => ({
   id, examId: "e1", examTitle: "Đề 01", number: 12, type: "mcq", tags: ["Mũ – logarit"], level: "TH",
-  content: [{ type: "text", text: `Đạo hàm của $y=\\ln(3^x+2)$ là ${id}` }], groupRange: null, flagged: false, counted: 0, pctCorrect: null, ...o,
+  content: [{ type: "text", text: `Đạo hàm của $y=\\ln(3^x+2)$ là ${id}` }], groupRange: null, groupMemberIds: null, flagged: false, counted: 0, pctCorrect: null, ...o,
 });
 
 const page = (items: BankQuestion[], o: Partial<BankPage> = {}): BankPage => ({ total: items.length, items, nextOffset: null, ...o });
@@ -45,7 +46,67 @@ const listCalls = (api: ReturnType<typeof mockApi>) => api.to("GET", "/bank/ques
 beforeEach(() => sessionStorage.clear());
 afterEach(() => vi.useRealTimers());
 
+describe("toggleSelection", () => {
+  const g = { id: "g2", groupMemberIds: ["g1", "g2", "g3"] };
+  it("adds and removes whole clusters, keeps singles as before", () => {
+    expect(toggleSelection(["x"], g, 200)).toEqual(["x", "g1", "g2", "g3"]);
+    expect(toggleSelection(["g3", "x"], g, 200)).toEqual(["x"]); // có một phần cụm thì bỏ cả cụm
+    expect(toggleSelection(["x", "g1", "g2", "g3"], g, 200)).toEqual(["x"]);
+    expect(toggleSelection(["x"], { id: "y", groupMemberIds: null }, 200)).toEqual(["x", "y"]);
+    expect(toggleSelection(["x", "y"], { id: "y", groupMemberIds: null }, 200)).toEqual(["x"]);
+    expect(toggleSelection(["a", "b"], g, 4)).toBe("too_many");
+  });
+});
+
 describe("Bank page", () => {
+  it("the filter card spans the full width on narrow screens", async () => {
+    setup();
+    renderRoute("/teacher/bank");
+    await screen.findByRole("heading", { name: "Ngân hàng câu hỏi" });
+    expect(document.querySelector("aside")).toHaveClass("max-w-none");
+  });
+
+  it("selecting one question of a cluster selects the whole cluster and compose sends all of it", async () => {
+    const api = setup({
+      "GET /bank/questions": { json: page([
+        qn("a"),
+        qn("c10", { number: 10, groupRange: [9, 11], groupMemberIds: ["c9", "c10", "c11"] }),
+      ]) },
+      "POST /bank/compose": { status: 201, json: { examId: "e9", questionCount: 4 } },
+    });
+    renderRoute("/teacher/bank");
+    const box = await screen.findByRole("checkbox", { name: "Chọn cả nhóm câu 9–11" });
+    fireEvent.click(box);
+    expect(screen.getByText("3 câu đã chọn")).toBeInTheDocument();
+    expect((box as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Chọn câu 12" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tạo đề từ câu đã chọn" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Lưu" }));
+    await waitFor(() => expect(api.to("POST", "/bank/compose")).toHaveLength(1));
+    expect((api.to("POST", "/bank/compose")[0]!.body as { questionIds: string[] }).questionIds).toEqual(["c9", "c10", "c11", "a"]);
+  });
+
+  it("unchecking a cluster removes all of it", async () => {
+    sessionStorage.setItem(KEY, JSON.stringify(["c9", "c10", "c11", "a"]));
+    setup({ "GET /bank/questions": { json: page([qn("a"), qn("c10", { number: 10, groupRange: [9, 11], groupMemberIds: ["c9", "c10", "c11"] })]) } });
+    renderRoute("/teacher/bank");
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Chọn cả nhóm câu 9–11" }));
+    expect(screen.getByText("1 câu đã chọn")).toBeInTheDocument();
+    expect(JSON.parse(sessionStorage.getItem(KEY)!)).toEqual(["a"]);
+  });
+
+  it("partial_group from the server shows a Vietnamese message", async () => {
+    setup({ "POST /bank/compose": { status: 400, json: { error: "partial_group" } } });
+    renderRoute("/teacher/bank");
+    fireEvent.click((await screen.findAllByRole("checkbox", { name: /^Chọn câu \d+$/ }))[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Tạo đề từ câu đã chọn" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Lưu" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(/chọn lại cả nhóm câu/);
+    expect(dialog).not.toHaveTextContent("partial_group");
+  });
+
   it("shows header counts, cards with chips, meta link and pct", async () => {
     setup();
     renderRoute("/teacher/bank");
@@ -170,10 +231,12 @@ describe("Bank page", () => {
     const mcq = await screen.findByRole("checkbox", { name: "Trắc nghiệm" });
     const tf = screen.getByRole("checkbox", { name: "Đúng / Sai" });
     const sa = screen.getByRole("checkbox", { name: "Trả lời ngắn" });
-    expect([mcq, tf, sa].every((x) => (x as HTMLInputElement).checked)).toBe(true);
+    const essay = screen.getByRole("checkbox", { name: "Tự luận" });
+    expect([mcq, tf, sa, essay].every((x) => (x as HTMLInputElement).checked)).toBe(true);
     expect(listCalls(api)[0]!.search).toBe("");
     fireEvent.click(mcq);
     fireEvent.click(tf);
+    fireEvent.click(essay);
     await waitFor(() => expect(sa).toBeDisabled());
     await waitFor(() => expect(listCalls(api).some((c) => c.search === "?types=short_answer")).toBe(true));
   });

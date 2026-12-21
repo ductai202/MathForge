@@ -27,7 +27,7 @@ export type ResultQuestion = StudentItem & { essay?: EssayResult; response: Answ
   answer?: AnswerKey; accept?: string[]; solution?: Block[]; videoUrl?: string | null };
 export type ResultView = { attempt: { id: string; mode: AssignmentMode; startedAt: string; submittedAt: string;
   autoSubmitted: boolean; durationSeconds: number; score: number | null; status: "submitted" | "awaiting_review"; maxScore: number; examTitle: string; studentName: string };
-  summary: { correct: number; wrong: number; blank: number }; byTag: { tag: string; correct: number; total: number }[];
+  summary: { correct: number; wrong: number; blank: number; /** Tự luận chấm được một phần điểm. */ partial?: number }; byTag: { tag: string; correct: number; total: number }[];
   reveal: "full" | "pending" | "score_only" | "awaiting_review"; revealAt: string | null; questions: ResultQuestion[] };
 export type StudentAssignment = { id: string; examTitle: string; mode: AssignmentMode; className: string | null;
   questionCount: number; durationMinutes: number | null; opensAt: string; dueAt: string | null; maxAttempts: number | null;
@@ -35,7 +35,7 @@ export type StudentAssignment = { id: string; examTitle: string; mode: Assignmen
   current: { attemptId: string; answered: number; deadlineAt: string | null } | null;
   best: { attemptId: string; score: number; maxScore: number; submittedAt: string; durationMinutes: number } | null };
 export type StudentAssignmentDetail = StudentAssignment & { description: string | null; reveal: Reveal;
-  shuffleQuestions: boolean; shuffleChoices: boolean };
+  shuffleQuestions: boolean; shuffleChoices: boolean; hasEssay?: boolean };
 export type HistoryItem = { attemptId: string; examTitle: string; mode: AssignmentMode; score: number | null; status: "submitted" | "awaiting_review"; hasEssay: boolean;
   maxScore: number; submittedAt: string;
   durationMinutes: number; scale: number | null };
@@ -113,7 +113,9 @@ export type StudentDocument = { id: string; title: string; category: string; kin
   pageCount: number | null; videoUrl: string | null; videoMinutes: number | null; audience: string;
   fileUrl: string | null; createdAt: string };
 export type BankQuestion = { id: string; examId: string; examTitle: string; number: number; type: QuestionType;
-  tags: string[]; level: string | null; content: Block[]; groupRange: [number, number] | null; flagged: boolean;
+  tags: string[]; level: string | null; content: Block[]; groupRange: [number, number] | null;
+  /** id mọi câu cùng nhóm, theo number tăng dần; null nếu câu lẻ. */
+  groupMemberIds: string[] | null; flagged: boolean;
   counted: number; pctCorrect: number | null };
 export type BankPage = { total: number; items: BankQuestion[]; nextOffset: number | null };
 export type BankFacets = { totalQuestions: number; totalExams: number;

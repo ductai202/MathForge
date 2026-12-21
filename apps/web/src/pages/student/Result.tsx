@@ -13,15 +13,16 @@ const LETTERS = ["A", "B", "C", "D"] as const;
 const STATEMENT = ["a", "b", "c", "d"] as const;
 const TYPE_LABEL = { mcq: "Trắc nghiệm", true_false: "Đúng / Sai", short_answer: "Trả lời ngắn", essay: "Tự luận" } as const;
 
-type Status = "correct" | "wrong" | "blank";
+type Status = "correct" | "partial" | "wrong" | "blank";
 const statusOf = (q: ResultQuestion): Status =>
   q.type === "essay"
-    ? !hasAnswer(q.response) && !(q.essay?.images.length ?? 0) ? "blank" : q.correct ? "correct" : "wrong"
+    ? !hasAnswer(q.response) && !(q.essay?.images.length ?? 0) ? "blank" : q.correct ? "correct" : q.points > 0 ? "partial" : "wrong"
     : !hasAnswer(q.response) ? "blank" : q.correct ? "correct" : "wrong";
-const STATUS_LABEL: Record<Status, string> = { correct: "Đúng", wrong: "Sai", blank: "Bỏ trống" };
-const STATUS_COLOR: Record<Status, string> = { correct: "text-ok", wrong: "text-bad", blank: "text-muted" };
+const STATUS_LABEL: Record<Status, string> = { correct: "Đúng", partial: "Một phần", wrong: "Sai", blank: "Bỏ trống" };
+const STATUS_COLOR: Record<Status, string> = { correct: "text-ok", partial: "text-warn-ink", wrong: "text-bad", blank: "text-muted" };
 const CELL: Record<Status, string> = {
   correct: "bg-ok-bg text-ok py-[5px]",
+  partial: "bg-warn-bg text-warn-ink py-[5px]",
   wrong: "bg-bad-bg text-bad py-[5px]",
   blank: "border border-border text-muted py-1",
 };
@@ -171,7 +172,7 @@ export function ReviewSection({ r }: { r: ResultView }) {
     <section className="bg-white rounded-xl p-3.5 flex flex-col gap-2.5">
       <div className="flex justify-between items-baseline">
         <h2 className="m-0 text-sm text-navy">Xem lại từng câu</h2>
-        <span className="text-[11px] text-muted"><span className="text-ok">■</span> đúng <span className="text-bad">■</span> sai □ trống</span>
+        <span className="text-[11px] text-muted"><span className="text-ok">■</span> đúng <span className="text-warn-ink">■</span> một phần <span className="text-bad">■</span> sai □ trống</span>
       </div>
       <div aria-label="Lưới câu" className="grid grid-cols-10 gap-1 text-[11px] font-semibold text-center">
         {questions.map((q) => {
@@ -250,10 +251,11 @@ function ResultBody({ r, backTo, teacher }: { r: ResultView; backTo: string; tea
           </span>
         </div>
         {r.reveal !== "awaiting_review" && (
-        <div className="grid grid-cols-3 gap-2">
+        <div className={`grid gap-2 ${s.partial ? "grid-cols-4" : "grid-cols-3"}`}>
           {(
             [
               ["Đúng", s.correct],
+              ...(s.partial ? ([["Một phần", s.partial]] as const) : []),
               ["Sai", s.wrong],
               ["Bỏ trống", s.blank],
             ] as const
@@ -279,7 +281,7 @@ function ResultBody({ r, backTo, teacher }: { r: ResultView; backTo: string; tea
                   <div className="flex justify-between text-[13px]">
                     <span>{t.tag}</span>
                     <span className={`font-semibold ${weak ? "text-bad" : ""}`}>
-                      {t.correct}/{t.total}
+                      {formatScore(t.correct)}/{t.total}
                     </span>
                   </div>
                   <div className="h-2 bg-chip rounded">

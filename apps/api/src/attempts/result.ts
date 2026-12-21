@@ -69,7 +69,7 @@ export async function buildResult(db: Db, attemptId: string, viewer: Viewer, now
   const items = toStudentItems(qs, groupKeys, a.questionOrder, a.choiceOrders);
   const byNo = new Map(qs.map((q) => [q.number, q]));
 
-  const summary = { correct: 0, wrong: 0, blank: 0 };
+  const summary: NonNullable<ResultView["summary"]> = { correct: 0, wrong: 0, blank: 0 };
   const tagStats = new Map<string, { correct: number; total: number }>();
   const full: ResultQuestion[] = [];
   for (const item of items) {
@@ -84,6 +84,7 @@ export async function buildResult(db: Db, attemptId: string, viewer: Viewer, now
     const points = isEssay ? (confirmed ? Number(rev!.points) : 0) : (r?.points ?? 0);
     if (isBlank(response) && images.length === 0) summary.blank++;
     else if (correct) summary.correct++;
+    else if (isEssay && points > 0) summary.partial = (summary.partial ?? 0) + 1;
     else summary.wrong++;
     const rq: ResultQuestion = { ...item, response, correct, points };
     if (isEssay) {
@@ -111,11 +112,15 @@ export async function buildResult(db: Db, attemptId: string, viewer: Viewer, now
 
   // Thống kê theo tag đi theo thứ tự số câu (không theo thứ tự trộn của attempt) để kết quả ổn định.
   for (const q of qs) {
-    const correct = byAnswer.get(q.number)?.correct === true;
+    // Tự luận tính theo tỉ lệ điểm đạt được (đã chấm xong mới có điểm), các loại khác đúng/sai.
+    const earned =
+      q.type === "essay"
+        ? q.points > 0 ? (full.find((x) => x.number === q.number)?.points ?? 0) / q.points : 0
+        : byAnswer.get(q.number)?.correct === true ? 1 : 0;
     for (const tag of new Set(q.tags)) {
       const t = tagStats.get(tag) ?? { correct: 0, total: 0 };
       t.total++;
-      if (correct) t.correct++;
+      t.correct = Math.round((t.correct + earned) * 1e6) / 1e6;
       tagStats.set(tag, t);
     }
   }

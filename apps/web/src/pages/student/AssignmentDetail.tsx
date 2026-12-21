@@ -22,11 +22,13 @@ function notes(a: StudentAssignmentDetail): React.ReactNode[] {
   else if (a.shuffleQuestions) out.push("Thứ tự câu được xáo trộn riêng cho bạn.");
   else if (a.shuffleChoices) out.push("Thứ tự đáp án được xáo trộn riêng cho bạn.");
   out.push(
-    a.reveal === "after_due"
-      ? "Xem điểm ngay khi nộp. Lời giải mở sau hạn nộp."
-      : a.reveal === "after_submit"
-        ? "Xem đáp án ngay khi nộp."
-        : "Chỉ xem điểm.",
+    a.hasEssay
+      ? "Câu tự luận do thầy chấm. Điểm hiện sau khi thầy chấm xong."
+      : a.reveal === "after_due"
+        ? "Xem điểm ngay khi nộp. Lời giải mở sau hạn nộp."
+        : a.reveal === "after_submit"
+          ? "Xem đáp án ngay khi nộp."
+          : "Chỉ xem điểm.",
   );
   return out;
 }

@@ -14,7 +14,7 @@ export async function buildStudentAssignments(db: Db, studentId: string, rows: A
   const [exs, qs, myClasses, mine] = await Promise.all([
     db.select().from(exams).where(inArray(exams.id, examIds)),
     db
-      .select({ examId: questions.examId, tags: questions.tags })
+      .select({ examId: questions.examId, tags: questions.tags, type: questions.type })
       .from(questions)
       .where(inArray(questions.examId, examIds))
       .orderBy(asc(questions.examId), asc(questions.number)),
@@ -39,9 +39,11 @@ export async function buildStudentAssignments(db: Db, studentId: string, rows: A
 
   const exById = new Map(exs.map((e) => [e.id, e]));
   const qCount = new Map<string, number>();
+  const essayExams = new Set<string>();
   const topics = new Map<string, string[]>();
   for (const q of qs) {
     qCount.set(q.examId, (qCount.get(q.examId) ?? 0) + 1);
+    if (q.type === "essay") essayExams.add(q.examId);
     const t = topics.get(q.examId) ?? [];
     // Chuyên đề cấp câu hỏi: gộp theo tagKey, bỏ nhãn cờ, tối đa 12 (giữ thứ tự gặp đầu tiên).
     for (const tag of q.tags) {
@@ -108,6 +110,7 @@ export async function buildStudentAssignments(db: Db, studentId: string, rows: A
       reveal: r.reveal as StudentAssignmentDetail["reveal"],
       shuffleQuestions: r.shuffleQuestions,
       shuffleChoices: r.shuffleChoices,
+      hasEssay: essayExams.has(r.examId),
     };
     return detail;
   });

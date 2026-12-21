@@ -153,6 +153,8 @@ describe("student result", () => {
     await confirm(a, 2, [0.75, 0.75, 0.25], "Em nhớ ghi dấu vectơ ở kết luận.");
     const r = await j(await h.req("GET", `/attempts/${a}/result`, { cookie: fx.s.cookie }));
     expect(r.attempt).toMatchObject({ score: 2.75, status: "submitted" });
+    // 1.75/2 là một phần, không phải sai; câu 3 chưa làm là bỏ trống.
+    expect(r.summary).toEqual({ correct: 1, partial: 1, wrong: 0, blank: 1 });
     expect(r.questions.find((q: any) => q.number === 2).essay.review).toEqual({
       points: 1.75, maxPoints: 2, comment: "Em nhớ ghi dấu vectơ ở kết luận.",
       steps: [{ text: expect.any(String), max: 0.75, points: 0.75 }, { text: expect.any(String), max: 0.75, points: 0.75 }, { text: expect.any(String), max: 0.5, points: 0.25 }],
