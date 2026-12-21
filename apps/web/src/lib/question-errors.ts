@@ -9,6 +9,7 @@ const NAMES: Record<string, string> = {
   statements: "các ý",
   solution: "lời giải",
   answer: "đáp án",
+  rubric: "thang chấm",
   accept: "đáp án chấp nhận thêm",
   tags: "nhãn",
   level: "mức độ",

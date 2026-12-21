@@ -31,7 +31,7 @@ const MESSAGES: Record<string, string> = {
   attempt_open: "Bài này học sinh chưa nộp nên chưa chấm được.",
   ai_not_configured: "Máy chủ chưa bật tính năng AI chấm bài.",
   ai_disabled: "AI chấm bài đang tắt. Bật ở Cài đặt AI.",
-  no_key: "Chưa có key cho nhà cung cấp AI này. Nhập key ở Cài đặt AI.",
+  no_key: "Thầy cần lưu key của nhà cung cấp này trước.",
   model_required: "Chưa nhập tên model cho nhà cung cấp AI này.",
   ai_running: "AI đang chấm bài này. Đợi một lúc rồi thử lại.",
   already_confirmed: "Câu này đã được xác nhận điểm.",

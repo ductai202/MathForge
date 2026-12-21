@@ -179,10 +179,13 @@ export default function Overview() {
               {t.resetRequests > 0 && (
                 <Todo n={t.resetRequests} text="Yêu cầu đặt lại mật khẩu" action="Xử lý" to="/teacher/classes" tone="info" />
               )}
+              {t.pendingEssays > 0 && (
+                <Todo n={t.pendingEssays} text="bài tự luận chờ chấm" action="Chấm" to="/teacher/grading" tone="warn" />
+              )}
               {o.guests.uncontacted > 0 && (
                 <Todo n={o.guests.uncontacted} text="Khách chưa được liên hệ" action="Gọi" to="/teacher/guests" tone="info" />
               )}
-              {t.pendingMembers + t.flaggedExams + t.resetRequests + o.guests.uncontacted === 0 && (
+              {t.pendingMembers + t.flaggedExams + t.resetRequests + t.pendingEssays + o.guests.uncontacted === 0 && (
                 <span className="text-sm text-muted py-3">Không có việc cần làm.</span>
               )}
             </section>

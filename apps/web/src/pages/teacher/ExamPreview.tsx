@@ -7,6 +7,7 @@ import { QuestionView, isFlagged } from "../../components/QuestionView";
 import { RichContent } from "../../components/RichContent";
 import { AnswerFields, CHOICES, STATEMENTS, answerDraft, answerPatch } from "../../components/teacher/AnswerFields";
 import { QuestionEditor } from "../../components/teacher/QuestionEditor";
+import { RubricEditor } from "../../components/teacher/RubricEditor";
 import { api, ApiError, errorMessage } from "../../lib/api";
 import { questionSaveError } from "../../lib/question-errors";
 import { teacherError } from "../../lib/teacher-errors";
@@ -145,7 +146,8 @@ function EditableQuestion({
         footer={
           <>
             {stat && <QuestionStatLine q={q} stat={stat} />}
-            {editing && (
+            {q.type === "essay" && <RubricEditor key={JSON.stringify(q.rubric)} examId={examId} number={q.number} rubric={q.rubric} />}
+            {q.type !== "essay" && editing && (
               // key: đáp án đổi từ hộp "Sửa câu" thì form nhanh nạp lại, không giữ giá trị cũ.
               <QuickEdit
                 key={JSON.stringify(answerDraft(q))}
@@ -165,7 +167,7 @@ function EditableQuestion({
               >
                 Sửa câu
               </button>
-              {!editing && (
+              {q.type !== "essay" && !editing && (
                 <button
                   type="button"
                   onClick={() => setOpen(true)}

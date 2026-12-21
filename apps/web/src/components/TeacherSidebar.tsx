@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 
-export type SidebarKey = "tongquan" | "de" | "nhap" | "huongdan" | "nganhang" | "tailieu" | "thuvien" | "lop" | "giao" | "diem" | "api" | "link" | "khach" | "caidat" | "";
+export type SidebarKey = "tongquan" | "de" | "nhap" | "huongdan" | "nganhang" | "tailieu" | "thuvien" | "lop" | "giao" | "diem" | "chamtuluan" | "api" | "link" | "khach" | "caidat" | "";
 
 const GROUPS: { label: string; items: { key: SidebarKey; label: string; to: string }[] }[] = [
   { label: "CHUNG", items: [{ key: "tongquan", label: "Tổng quan", to: "/teacher" }] },
@@ -21,6 +21,7 @@ const GROUPS: { label: string; items: { key: SidebarKey; label: string; to: stri
       { key: "lop", label: "Lớp & học sinh", to: "/teacher/classes" },
       { key: "giao", label: "Giao đề", to: "/teacher/assign" },
       { key: "diem", label: "Bảng điểm", to: "/teacher/scores" },
+      { key: "chamtuluan", label: "Chấm tự luận", to: "/teacher/grading" },
     ],
   },
   {

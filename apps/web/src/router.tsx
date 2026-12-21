@@ -30,6 +30,9 @@ const ExamPreview = page(() => import("./pages/teacher/ExamPreview"));
 const Assign = page(() => import("./pages/teacher/Assign"));
 const StudentStats = page(() => import("./pages/teacher/StudentStats"));
 const Scores = page(() => import("./pages/teacher/Scores"));
+const EssayQueue = page(() => import("./pages/teacher/EssayQueue"));
+const EssayGrade = page(() => import("./pages/teacher/EssayGrade"));
+const AiSettings = page(() => import("./pages/teacher/AiSettings"));
 const Import = page(() => import("./pages/teacher/Import"));
 const ApiKeys = page(() => import("./pages/teacher/ApiKeys"));
 const Guide = page(() => import("./pages/teacher/Guide"));
@@ -100,7 +103,10 @@ const childRoutes: RouteObject[] = [
       { path: "api-keys", element: <ApiKeys /> },
       { path: "guest-links", element: <GuestLinks /> },
       { path: "guests", element: <Guests /> },
+      { path: "grading", element: <EssayQueue /> },
+      { path: "grading/:attemptId/:number", element: <EssayGrade /> },
       { path: "settings", element: <Settings /> },
+      { path: "settings/ai", element: <AiSettings /> },
       { path: "attempts/:id", element: <Result /> },
     ],
   },
