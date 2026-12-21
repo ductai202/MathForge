@@ -1,4 +1,5 @@
 import type { EssayResult as EssayResultData } from "@ttc/core";
+import { RichText } from "../RichText";
 import { formatScore } from "../../lib/format";
 
 /** Ảnh và chữ học sinh đã nộp ("Bài em đã nộp"). */
@@ -16,7 +17,7 @@ export function SubmittedEssay({ essay }: { essay: EssayResultData }) {
               rel="noopener noreferrer"
               className="relative block aspect-[3/4] rounded-[10px] border border-border bg-white overflow-hidden min-w-0"
             >
-              <img src={img.url} alt={`Bài làm trang ${i + 1}`} className="absolute inset-0 w-full h-full object-cover" />
+              <img src={img.url} alt={`Bài làm trang ${i + 1}`} className="absolute inset-0 w-full h-full object-contain" />
               <span className="absolute left-1.5 bottom-1.5 text-xs font-bold bg-white rounded-md px-2 py-0.5 text-navy">Trang {i + 1}</span>
             </a>
           ))}
@@ -50,7 +51,7 @@ export function EssayResult({ essay, awaiting }: { essay: EssayResultData; await
           </div>
           {r.steps.map((s, i) => (
             <div key={i} className="border-t border-line-soft py-2.5 flex justify-between gap-2.5 text-sm font-semibold">
-              <span className="min-w-0 break-words">{s.text}</span>
+              <span className="min-w-0 break-words"><RichText inline text={s.text} /></span>
               <span className={`whitespace-nowrap ${s.points >= s.max ? "text-ok" : "text-warn-ink"}`}>
                 {formatScore(s.points)} / {formatScore(s.max)}
               </span>

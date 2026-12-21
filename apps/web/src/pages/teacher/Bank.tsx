@@ -20,6 +20,7 @@ const TYPES: { key: QuestionType; label: string }[] = [
   { key: "mcq", label: "Trắc nghiệm" },
   { key: "true_false", label: "Đúng / Sai" },
   { key: "short_answer", label: "Trả lời ngắn" },
+  { key: "essay", label: "Tự luận" },
 ];
 const TYPE_LABEL: Record<QuestionType, string> = { mcq: "Trắc nghiệm", true_false: "Đúng / Sai", short_answer: "Trả lời ngắn", essay: "Tự luận" };
 const CHIP = "bg-tab text-navy-2 rounded-md px-2 py-[3px]";
@@ -249,7 +250,7 @@ export default function Bank() {
       )}
 
       <div className="flex gap-5 flex-wrap items-start">
-        <aside className="flex-[1_1_220px] max-w-[250px] bg-white rounded-xl p-4 flex flex-col gap-4 text-sm">
+        <aside className="flex-[1_1_220px] max-w-none min-[640px]:max-w-[250px] bg-white rounded-xl p-4 flex flex-col gap-4 text-sm">
           <fieldset className="border-none m-0 p-0 flex flex-col gap-2">
             <legend className={LEGEND}>CHUYÊN ĐỀ</legend>
             {facets.isSuccess && tags.length === 0 && <span className="text-[13px] text-muted">Chưa có nhãn chuyên đề nào.</span>}

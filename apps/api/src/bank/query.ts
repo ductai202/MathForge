@@ -23,7 +23,7 @@ export const BANK_MAX_Q = 100;
 const MAX_FILTER_TAGS = 100;
 const MAX_TAG_LEN = 200;
 const LEVELS = ["NB", "TH", "VD", "VDC"] as const;
-const TYPES: QuestionType[] = ["mcq", "true_false", "short_answer"];
+const TYPES: QuestionType[] = ["mcq", "true_false", "short_answer", "essay"];
 
 /**
  * Phạm vi ngân hàng: câu của mọi đề chưa lưu trữ (P1 coi đề là kho chung, hiện một giáo viên).

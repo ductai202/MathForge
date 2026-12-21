@@ -90,7 +90,7 @@ meRoutes.get("/assignments", async (c) => {
   if (!rows.length) return c.json([]);
   const out = await buildStudentAssignments(db, c.get("user").id, rows, now);
   // Danh sách không kèm trường chi tiết.
-  return c.json(out.map(({ description: _d, reveal: _r, shuffleQuestions: _sq, shuffleChoices: _sc, ...a }) => a));
+  return c.json(out.map(({ description: _d, reveal: _r, shuffleQuestions: _sq, shuffleChoices: _sc, hasEssay: _he, ...a }) => a));
 });
 
 meRoutes.get("/assignments/:id", async (c) => {

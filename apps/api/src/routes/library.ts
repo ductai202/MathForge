@@ -205,7 +205,7 @@ async function gradedAssignments(
     .limit(20);
   if (!rows.length) return [];
   const out = await buildStudentAssignments(db, studentId, rows, now);
-  return out.map(({ description: _d, reveal: _r, shuffleQuestions: _sq, shuffleChoices: _sc, ...a }) => a);
+  return out.map(({ description: _d, reveal: _r, shuffleQuestions: _sq, shuffleChoices: _sc, hasEssay: _he, ...a }) => a);
 }
 
 libraryRoutes.get("/nodes/:id", async (c) => {

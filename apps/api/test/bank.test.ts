@@ -189,7 +189,7 @@ describe("GET /bank/questions", () => {
   });
 
   it("rejects bad queries with 400 invalid_query", async () => {
-    for (const q of ["offset=3030", "offset=15", "offset=-30", "offset=abc", "levels=XX", "types=essay", "types=", `q=${"a".repeat(101)}`]) {
+    for (const q of ["offset=3030", "offset=15", "offset=-30", "offset=abc", "levels=XX", "types=essay,bogus", "types=", `q=${"a".repeat(101)}`]) {
       const res = await bank(`/questions?${q}`);
       expect(res.status, q).toBe(400);
       expect((await j(res)).error).toBe("invalid_query");
@@ -222,6 +222,11 @@ describe("GET /bank/questions", () => {
     const rows = (await h.db.select().from(questions).where(eq(questions.examId, Y))).filter((r) => r.number >= 9).sort((a, b) => a.number - b.number);
     expect(grouped.groupMemberIds).toEqual(rows.map((r) => r.id));
     expect((await j(await bank("/questions?q=logarit"))).items[0].groupMemberIds).toBeNull();
+  });
+
+  it("the essay type is a valid filter", async () => {
+    expect((await bank("/questions?types=essay")).status).toBe(200);
+    expect((await bank("/questions?types=mcq,essay")).status).toBe(200);
   });
 
   it("archived exams are out of scope", async () => {

@@ -54,6 +54,19 @@ it("phone: tab bar starts with Thư viện; locked tracks are marked; sections l
   expect(screen.getByRole("link", { name: "Tìm bài, đề, sách" })).toHaveAttribute("href", "/search");
 });
 
+it("a graded item with its attempts used up links to the result", async () => {
+  stubViewport(1280);
+  const done = { ...nodeN3.graded[0]!, attemptsUsed: 1, state: "done" as const, best: { attemptId: "at1", score: 8, maxScore: 10, submittedAt: "2026-12-21T01:00:00Z", durationMinutes: 12 } };
+  mockApi({
+    "GET /auth/me": { json: { user: student } },
+    "GET /me/library": { json: tree },
+    "GET /me/library/nodes/n3": { json: { ...nodeN3, graded: [done] } },
+  });
+  renderRoute("/library/n3");
+  expect(await screen.findByRole("link", { name: "Xem kết quả" })).toHaveAttribute("href", "/attempts/at1/result");
+  expect(screen.queryByRole("link", { name: "Vào làm" })).toBeNull();
+});
+
 it("desktop: aside tree + node page with filters and graded banner; starting practice navigates to /practice", async () => {
   stubViewport(1280);
   const api = mockApi({

@@ -119,7 +119,7 @@ function Grader({ v }: { v: EssayReviewView }) {
                     onClick={() => setZoom(i)}
                     className="relative aspect-[3/4] rounded-[10px] border border-border bg-white overflow-hidden p-0 min-w-0 cursor-zoom-in"
                   >
-                    <img src={img.url} alt={`Ảnh bài làm trang ${i + 1}`} className="absolute inset-0 w-full h-full object-cover" />
+                    <img src={img.url} alt={`Ảnh bài làm trang ${i + 1}`} className="absolute inset-0 w-full h-full object-contain" />
                   </button>
                 ))}
               </div>

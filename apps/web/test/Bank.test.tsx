@@ -59,6 +59,13 @@ describe("toggleSelection", () => {
 });
 
 describe("Bank page", () => {
+  it("the filter card spans the full width on narrow screens", async () => {
+    setup();
+    renderRoute("/teacher/bank");
+    await screen.findByRole("heading", { name: "Ngân hàng câu hỏi" });
+    expect(document.querySelector("aside")).toHaveClass("max-w-none");
+  });
+
   it("selecting one question of a cluster selects the whole cluster and compose sends all of it", async () => {
     const api = setup({
       "GET /bank/questions": { json: page([
@@ -224,10 +231,12 @@ describe("Bank page", () => {
     const mcq = await screen.findByRole("checkbox", { name: "Trắc nghiệm" });
     const tf = screen.getByRole("checkbox", { name: "Đúng / Sai" });
     const sa = screen.getByRole("checkbox", { name: "Trả lời ngắn" });
-    expect([mcq, tf, sa].every((x) => (x as HTMLInputElement).checked)).toBe(true);
+    const essay = screen.getByRole("checkbox", { name: "Tự luận" });
+    expect([mcq, tf, sa, essay].every((x) => (x as HTMLInputElement).checked)).toBe(true);
     expect(listCalls(api)[0]!.search).toBe("");
     fireEvent.click(mcq);
     fireEvent.click(tf);
+    fireEvent.click(essay);
     await waitFor(() => expect(sa).toBeDisabled());
     await waitFor(() => expect(listCalls(api).some((c) => c.search === "?types=short_answer")).toBe(true));
   });
