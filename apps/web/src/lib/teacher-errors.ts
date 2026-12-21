@@ -29,6 +29,12 @@ const MESSAGES: Record<string, string> = {
   exam_has_essay: "Đề có câu tự luận nên không dùng được cho link khách.",
   rubric_locked: "Đã có bài nộp cho câu này nên không sửa được thang chấm.",
   attempt_open: "Bài này học sinh chưa nộp nên chưa chấm được.",
+  ai_not_configured: "Máy chủ chưa bật tính năng AI chấm bài.",
+  ai_disabled: "AI chấm bài đang tắt. Bật ở Cài đặt AI.",
+  no_key: "Chưa có key cho nhà cung cấp AI này. Nhập key ở Cài đặt AI.",
+  model_required: "Chưa nhập tên model cho nhà cung cấp AI này.",
+  ai_running: "AI đang chấm bài này. Đợi một lúc rồi thử lại.",
+  already_confirmed: "Câu này đã được xác nhận điểm.",
   not_pdf_document: "Tài liệu này không phải file PDF.",
 };
 

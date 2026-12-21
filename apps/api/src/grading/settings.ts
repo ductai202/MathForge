@@ -42,3 +42,12 @@ export async function storedKey(db: Db, secrets: AiSecrets, teacherId: string, p
   if (apiKey == null) return { error: "key_unreadable" as const };
   return { ok: true as const, apiKey, model };
 }
+
+/** AI dùng được cho giáo viên này: có secret, đã bật, nhà cung cấp có key và có model. Không giải mã key. */
+export async function aiAvailable(db: Db, secrets: AiSecrets | null, teacherId: string): Promise<boolean> {
+  if (!secrets) return false;
+  const [s] = await db.select().from(teacherAiSettings).where(eq(teacherAiSettings.teacherId, teacherId));
+  if (!s?.enabled || !s.provider) return false;
+  const [k] = await db.select().from(teacherAiKeys).where(and(eq(teacherAiKeys.teacherId, teacherId), eq(teacherAiKeys.provider, s.provider)));
+  return !!k?.keyEnc && !!(k.model ?? DEFAULT_AI_MODELS[s.provider as AiProvider]);
+}
