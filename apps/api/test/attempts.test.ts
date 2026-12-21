@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { buildChoiceOrders, buildQuestionOrder } from "../src/attempts/shuffle";
+import { toStudentItems, type QuestionRow } from "../src/attempts/view";
 import { attemptAnswers, attempts } from "../src/db/schema";
 import { createHarness, deepKeys, makeBundle, type Harness } from "./harness";
 import { j, seedClass, seedStudent } from "./helpers";
@@ -30,6 +31,49 @@ describe("buildQuestionOrder / buildChoiceOrders", () => {
       expect([...o].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6]);
       const i = o.indexOf(2);
       expect(o.slice(i, i + 3)).toEqual([2, 3, 4]);
+    }
+  });
+
+  // Đề kiểu HSA: 3 cụm (2, 3, 4 câu) xen câu lẻ, đưa vào không theo thứ tự.
+  const hsa = [
+    ...[1, 2].map((n) => ({ number: n, groupKey: "a" })),
+    { number: 3, groupKey: null },
+    ...[4, 5, 6].map((n) => ({ number: n, groupKey: "b" })),
+    { number: 7, groupKey: null },
+    { number: 8, groupKey: null },
+    ...[9, 10, 11, 12].map((n) => ({ number: n, groupKey: "c" })),
+  ].reverse();
+  const CLUSTERS = { a: [1, 2], b: [4, 5, 6], c: [9, 10, 11, 12] };
+
+  it("keeps every cluster contiguous and in number order for 500 seeds, and actually shuffles", () => {
+    const seen = new Set<string>();
+    for (let s = 1; s <= 500; s++) {
+      const o = buildQuestionOrder(hsa, true, seeded(s));
+      expect([...o].sort((x, y) => x - y)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+      for (const members of Object.values(CLUSTERS)) {
+        const i = o.indexOf(members[0]!);
+        expect(o.slice(i, i + members.length), `seed ${s}`).toEqual(members);
+      }
+      seen.add(o.join(","));
+    }
+    expect(seen.size).toBeGreaterThan(50);
+  });
+
+  it("display positions of a cluster are consecutive after shuffling", () => {
+    const rows = hsa.map((q) => ({
+      number: q.number, type: "short_answer", content: [], choices: null, statements: null,
+      groupId: q.groupKey ? `id-${q.groupKey}` : null,
+    })) as unknown as QuestionRow[];
+    const keys = new Map(Object.keys(CLUSTERS).map((k) => [`id-${k}`, k]));
+    for (let s = 1; s <= 200; s++) {
+      const items = toStudentItems(rows, keys, buildQuestionOrder(hsa, true, seeded(s)), null);
+      expect(items.map((it) => it.position)).toEqual(items.map((_, i) => i + 1));
+      for (const [k, members] of Object.entries(CLUSTERS)) {
+        const pos = items.filter((it) => it.groupKey === k).map((it) => it.position);
+        expect(pos).toHaveLength(members.length);
+        expect(pos[pos.length - 1]! - pos[0]!, `seed ${s} cluster ${k}`).toBe(members.length - 1);
+        expect(items.filter((it) => it.groupKey === k).map((it) => it.number)).toEqual(members);
+      }
     }
   });
 
