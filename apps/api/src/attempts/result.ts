@@ -59,7 +59,7 @@ export async function buildResult(db: Db, attemptId: string, viewer: Viewer, now
   } else reveal = "score_only";
 
   const [{ questions: qs, groupKeys }, saved, reviewRows, imgs] = await Promise.all([
-    loadExamQuestions(db, row.examId),
+    loadExamQuestions(db, row.examId, a.examRevision),
     db.select().from(attemptAnswers).where(eq(attemptAnswers.attemptId, a.id)).orderBy(asc(attemptAnswers.questionNumber)),
     db.select().from(essayReviews).where(eq(essayReviews.attemptId, a.id)),
     essayImagesOf(db, a.id),

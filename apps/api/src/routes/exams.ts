@@ -391,6 +391,6 @@ examRoutes.patch("/:id/questions/:number", manage, async (c) => {
   if ("locked" in result) return c.json({ error: "rubric_locked" }, 409);
   if ("issues" in result) return c.json({ error: "invalid_question", issues: result.issues }, 400);
   // Đổi đáp án/chấp nhận: chấm lại mọi bài đã nộp của đề này để đáp án sai không còn tác động tới học sinh.
-  const regraded = "answer" in body || "accept" in body ? await regradeQuestion(db, e.id, num, c.get("now")()) : 0;
+  const regraded = "answer" in body || "accept" in body ? (await regradeQuestion(db, e.id, num)).regraded : 0;
   return c.json({ question: result.question, regraded });
 });

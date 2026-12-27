@@ -62,3 +62,18 @@ export function stripInvisible(s: string): string {
 export const DATE_MIN = Date.UTC(2000, 0, 1);
 export const DATE_MAX = Date.UTC(2101, 0, 1);
 export const inDateRange = (d: Date): boolean => d.getTime() >= DATE_MIN && d.getTime() < DATE_MAX;
+
+/** So sánh sâu hai giá trị JSON: không phụ thuộc thứ tự khoá, coi `null` bằng `undefined`. */
+export function sameJson(a: unknown, b: unknown): boolean {
+  if (a == null && b == null) return true;
+  if (a == null || b == null) return false;
+  if (typeof a !== "object" || typeof b !== "object") return a === b;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => sameJson(x, b[i]));
+  }
+  const ao = a as Record<string, unknown>;
+  const bo = b as Record<string, unknown>;
+  const keys = new Set([...Object.keys(ao), ...Object.keys(bo)]);
+  for (const k of keys) if (!sameJson(ao[k], bo[k])) return false;
+  return true;
+}

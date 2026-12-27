@@ -6,7 +6,7 @@ import { ESSAY_TEXT_MAX } from "@ttc/core";
 import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { examMaxScores } from "../assignments/access";
 import type { Db } from "../db/client";
-import { assignments, attemptAnswers, attempts, questionGroups, questions } from "../db/schema";
+import { assignments, attemptAnswers, attempts, exams, questionGroups, questions } from "../db/schema";
 import { isObject } from "../util";
 import { finalizeAttempt, isExpired } from "./finalize";
 import { buildChoiceOrders, buildQuestionOrder } from "./shuffle";
@@ -61,6 +61,9 @@ export async function createAttempt(
   now: Date,
   rand: () => number,
 ): Promise<string> {
+  // Đọc phiên bản đề TRƯỚC khi đọc câu hỏi: nếu đề bị sửa ngay sau đó, attempt vẫn đọc đúng bản cũ qua lịch sử.
+  const [ex] = await db.select({ revision: exams.revision }).from(exams).where(eq(exams.id, asg.examId)).limit(1);
+  const examRevision = ex?.revision ?? 1;
   const [qs, groups, maxes] = await Promise.all([
     db.select({ number: questions.number, type: questions.type, groupId: questions.groupId }).from(questions).where(eq(questions.examId, asg.examId)),
     db.select({ id: questionGroups.id, key: questionGroups.key }).from(questionGroups).where(eq(questionGroups.examId, asg.examId)),
@@ -96,6 +99,7 @@ export async function createAttempt(
       questionOrder,
       choiceOrders,
       maxScore: maxes.get(asg.examId) ?? 0,
+      examRevision,
     })
     .returning({ id: attempts.id });
   return row!.id;

@@ -3,6 +3,7 @@ import { AI_ERROR_MESSAGES, type AiErrorCode, type Block, type EssayRef, type Es
 import type { Db } from "../db/client";
 import { assets, assignments, attemptAnswers, attempts, essayImages, essayReviews, questionGroups, questions } from "../db/schema";
 import { essayReview } from "../essays/review";
+import { overlayRevisions } from "../exams/revisions";
 import { gradePrompt, blocksToText, SYSTEM_PROMPT } from "./prompt";
 import { PROVIDERS } from "./providers";
 import { redact, TIMEOUT_MS, type GradeInput } from "./providers/types";
@@ -22,7 +23,7 @@ export async function buildGradeInput(
   deps: { secrets: AiSecrets; origin: string | null; now: Date },
 ): Promise<{ ok: true; input: GradeInput } | { ok: false; code: "image_url_not_public" }> {
   const [r] = await db
-    .select({ q: questions, group: questionGroups.content })
+    .select({ q: questions, group: questionGroups.content, examRevision: attempts.examRevision })
     .from(attempts)
     .innerJoin(assignments, eq(assignments.id, attempts.assignmentId))
     .innerJoin(questions, and(eq(questions.examId, assignments.examId), eq(questions.number, ref.number)))
@@ -40,11 +41,12 @@ export async function buildGradeInput(
     .where(and(eq(essayImages.attemptId, ref.attemptId), eq(essayImages.questionNumber, ref.number)))
     .orderBy(asc(essayImages.position));
   if (!r) throw new Error("essay question not found");
+  const [q] = await overlayRevisions(db, [r.q], r.examRevision);
 
   const group = r.group == null ? null : blocksToText(r.group as Block[], deps.origin);
-  const question = blocksToText(r.q.content as Block[], deps.origin, { firstImage: (group?.imageUrls.length ?? 0) + 1 });
-  const solution = r.q.solution == null ? null : blocksToText(r.q.solution as Block[], deps.origin, { images: false });
-  const rubric = (r.q.rubric as RubricStep[] | null) ?? [];
+  const question = blocksToText(q!.content as Block[], deps.origin, { firstImage: (group?.imageUrls.length ?? 0) + 1 });
+  const solution = q!.solution == null ? null : blocksToText(q!.solution as Block[], deps.origin, { images: false });
+  const rubric = (q!.rubric as RubricStep[] | null) ?? [];
   const questionImageUrls = [...(group?.imageUrls ?? []), ...question.imageUrls];
   const ids = [...(group?.imageIds ?? []), ...question.imageIds];
   const mimeRows = ids.length ? await db.select({ id: assets.id, mime: assets.mime }).from(assets).where(inArray(assets.id, ids)) : [];

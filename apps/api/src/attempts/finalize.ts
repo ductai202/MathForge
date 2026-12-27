@@ -35,7 +35,7 @@ export async function finalizeAttempt(db: Db, attemptId: string, now: Date, auto
       .where(eq(assignments.id, a.assignmentId))
       .limit(1);
     const tfScale = (asg!.tfScale as [number, number, number, number] | null) ?? DEFAULT_TF_SCALE;
-    const { questions: qs, groupKeys } = await loadExamQuestions(tx as unknown as Db, asg!.examId);
+    const { questions: qs, groupKeys } = await loadExamQuestions(tx as unknown as Db, asg!.examId, a.examRevision);
     const saved = await tx.select().from(attemptAnswers).where(eq(attemptAnswers.attemptId, a.id));
     const resp = new Map(saved.map((r) => [r.questionNumber, (r.response ?? null) as AnswerResponse | null]));
     const imgCount = new Map(

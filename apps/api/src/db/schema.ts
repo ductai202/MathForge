@@ -105,6 +105,8 @@ export const exams = pgTable(
     publishedAt: ts("published_at"),
     /** Đường dẫn gợi ý trong thư viện lúc nhập đề (`exam.catalog`). */
     catalogPath: text("catalog_path").array(),
+    /** Tăng mỗi khi nội dung/đáp án câu hỏi thay đổi sau khi đã có bài làm; attempt ghim bản này lúc bắt đầu. */
+    revision: integer("revision").notNull().default(1),
   },
   (t) => [
     check("exams_status_check", sql`${t.status} in ('draft','published','archived')`),
@@ -159,6 +161,29 @@ export const questions = pgTable(
       "questions_essay_fields_check",
       sql`(${t.type} = 'essay') = (${t.rubric} is not null) and (${t.type} = 'essay') = (${t.answer} is null)`,
     ),
+  ],
+);
+
+/** Bản chụp nội dung cũ của câu hỏi (copy-on-write): attempt ghim `exam_revision` R dùng dòng có `last_revision` nhỏ nhất >= R. */
+export const questionRevisions = pgTable(
+  "question_revisions",
+  {
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "cascade" }),
+    lastRevision: integer("last_revision").notNull(),
+    content: jsonb("content").notNull(),
+    choices: jsonb("choices"),
+    statements: jsonb("statements"),
+    answer: jsonb("answer"),
+    accept: jsonb("accept"),
+    solution: jsonb("solution"),
+    replacedAt: ts("replaced_at").notNull().defaultNow(),
+    replacedBy: uuid("replaced_by").references(() => users.id),
+  },
+  (t) => [
+    primaryKey({ columns: [t.questionId, t.lastRevision] }),
+    check("question_revisions_last_check", sql`${t.lastRevision} >= 1`),
   ],
 );
 
@@ -265,6 +290,8 @@ export const attempts = pgTable(
     choiceOrders: jsonb<Record<string, ("A" | "B" | "C" | "D")[]> | null>("choice_orders"),
     score: numeric("score", { mode: "number" }),
     maxScore: numeric("max_score", { mode: "number" }).notNull(),
+    /** Phiên bản đề lúc học sinh bắt đầu làm bài; mọi chỗ đọc câu hỏi của bài này đều đi qua bản ghim. */
+    examRevision: integer("exam_revision").notNull().default(1),
   },
   (t) => [
     unique("attempts_assignment_student_no").on(t.assignmentId, t.studentId, t.attemptNo),

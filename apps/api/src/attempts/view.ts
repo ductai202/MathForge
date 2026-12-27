@@ -7,6 +7,7 @@ import { examSections, type AnswerResponse, type AttemptView, type Block, type L
 import { and, asc, eq } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { essayImagesOf } from "../essays/images";
+import { overlayRevisions } from "../exams/revisions";
 import { assignmentTargets, assignments, attemptAnswers, attempts, classMembers, classes, exams, questionGroups, questions } from "../db/schema";
 
 const LETTERS: Letter[] = ["A", "B", "C", "D"];
@@ -14,14 +15,15 @@ const LETTERS: Letter[] = ["A", "B", "C", "D"];
 export type QuestionRow = typeof questions.$inferSelect;
 export type AttemptRow = typeof attempts.$inferSelect;
 
-/** Câu hỏi của đề (theo `number`) và bảng groupId -> key, nội dung nhóm. */
-export async function loadExamQuestions(db: Db, examId: string) {
+/** Câu hỏi của đề (theo `number`, phủ bản ghim `revision`) và bảng groupId -> key, nội dung nhóm. */
+export async function loadExamQuestions(db: Db, examId: string, revision: number) {
   const [qs, gs] = await Promise.all([
     db.select().from(questions).where(eq(questions.examId, examId)).orderBy(asc(questions.number)),
     db.select().from(questionGroups).where(eq(questionGroups.examId, examId)),
   ]);
+  const pinned = await overlayRevisions(db, qs, revision);
   const groupKeys = new Map(gs.map((g) => [g.id, g.key]));
-  return { questions: qs, groupKeys, groups: gs };
+  return { questions: pinned, groupKeys, groups: gs };
 }
 
 /** Dựng `StudentItem[]` theo thứ tự `order`; chỉ giữ các trường của `StudentItem`. */
@@ -101,7 +103,7 @@ export async function buildAttemptView(db: Db, a: AttemptRow, now: Date): Promis
     .where(eq(assignments.id, a.assignmentId))
     .limit(1);
   const [{ questions: qs, groupKeys, groups }, rows, className, imgs] = await Promise.all([
-    loadExamQuestions(db, asg!.examId),
+    loadExamQuestions(db, asg!.examId, a.examRevision),
     db.select().from(attemptAnswers).where(eq(attemptAnswers.attemptId, a.id)).orderBy(asc(attemptAnswers.questionNumber)),
     classNameFor(db, a.assignmentId, a.studentId),
     essayImagesOf(db, a.id),
