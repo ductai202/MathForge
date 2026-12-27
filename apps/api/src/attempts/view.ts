@@ -3,7 +3,7 @@
  * Không bao giờ chép `answer`, `accept`, `solution`, `videoUrl` vào item; chỉ `checked`
  * (câu đã kiểm tra ở chế độ ôn tập) mới mang lời giải.
  */
-import type { AnswerResponse, AttemptView, Block, Letter, Reveal1, SavedAnswer, StudentItem } from "@ttc/core";
+import { examSections, type AnswerResponse, type AttemptView, type Block, type Letter, type Reveal1, type SavedAnswer, type StudentItem } from "@ttc/core";
 import { and, asc, eq } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { essayImagesOf } from "../essays/images";
@@ -52,7 +52,19 @@ export function toStudentItems(
     if (q.type === "essay") item.maxPoints = q.points; // thang chấm không gửi cho học sinh trong lúc làm
     items.push(item);
   }
+  addSections(qs, groupKeys, items);
   return items;
+}
+
+/** Gắn `section` cho từng câu. Bài cũ đã trộn lẫn các phần thì giữ nguyên thứ tự đã lưu và không gắn nhãn phần. */
+function addSections(qs: QuestionRow[], groupKeys: Map<string, string>, items: StudentItem[]): void {
+  const sections = examSections(
+    qs.map((q) => ({ number: q.number, type: q.type, groupKey: q.groupId ? (groupKeys.get(q.groupId) ?? null) : null })),
+  );
+  if (!sections) return;
+  const seq = items.map((it) => sections.get(it.number)!);
+  if (seq.some((s, i) => i > 0 && s < seq[i - 1]!)) return;
+  items.forEach((it, i) => (it.section = seq[i]!));
 }
 
 /** Lời giải của một câu đã kiểm tra (chỉ dùng cho chế độ ôn tập). */

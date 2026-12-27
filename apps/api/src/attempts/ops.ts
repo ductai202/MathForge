@@ -68,7 +68,7 @@ export async function createAttempt(
   ]);
   const groupKey = new Map(groups.map((g) => [g.id, g.key]));
   const questionOrder = buildQuestionOrder(
-    qs.map((q) => ({ number: q.number, groupKey: q.groupId ? (groupKey.get(q.groupId) ?? null) : null })),
+    qs.map((q) => ({ number: q.number, type: q.type, groupKey: q.groupId ? (groupKey.get(q.groupId) ?? null) : null })),
     asg.shuffleQuestions,
     rand,
   );

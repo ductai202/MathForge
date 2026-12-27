@@ -12,6 +12,7 @@ export type Reveal = "after_submit" | "after_due" | "never";
 export type Me = { id: string; role: "teacher" | "student"; username: string; displayName: string;
   phone: string | null; mustChangePassword: boolean };
 export type StudentItem = { position: number; number: number; type: "mcq" | "true_false" | "short_answer" | "essay";
+  /** Phần của đề (1 = I), chỉ có khi đề chia phần và thứ tự của bài làm không trộn lẫn các phần. */ section?: number;
   maxPoints?: number; groupKey: string | null; content: Block[]; choices?: { key: Letter; content: Block[] }[]; statements?: Block[][] };
 export type EssayImage = { id: string; url: string };
 export type SavedAnswer = { number: number; response: AnswerResponse | null; flagged: boolean };

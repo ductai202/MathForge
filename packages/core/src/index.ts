@@ -13,3 +13,4 @@ export * from "./tags";
 export * from "./documents";
 export * from "./sheet";
 export * from "./catalog";
+export * from "./sections";
