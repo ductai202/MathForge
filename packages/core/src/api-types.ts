@@ -24,11 +24,11 @@ export type AttemptView = { attempt: { id: string; assignmentId: string; mode: A
   essayImages: Record<string, EssayImage[]> };
 export type EssayResult = { text: string; images: EssayImage[]; review: { points: number; maxPoints: number;
   steps: { text: string; max: number; points: number }[]; comment: string | null } | null };
-export type ResultQuestion = StudentItem & { essay?: EssayResult; response: AnswerResponse | null; correct: boolean; points: number;
+export type ResultQuestion = StudentItem & { essay?: EssayResult; /** Số ý đúng (0..4), chỉ ở câu đúng/sai. */ tfCorrect?: number; response: AnswerResponse | null; correct: boolean; points: number;
   answer?: AnswerKey; accept?: string[]; solution?: Block[]; videoUrl?: string | null };
 export type ResultView = { attempt: { id: string; mode: AssignmentMode; startedAt: string; submittedAt: string;
   autoSubmitted: boolean; durationSeconds: number; score: number | null; status: "submitted" | "awaiting_review"; maxScore: number; examTitle: string; studentName: string };
-  summary: { correct: number; wrong: number; blank: number; /** Tự luận chấm được một phần điểm. */ partial?: number }; byTag: { tag: string; correct: number; total: number }[];
+  summary: { correct: number; wrong: number; blank: number; /** Tự luận được một phần điểm, hoặc cụm đúng/sai đúng 1–3 ý. */ partial?: number }; byTag: { tag: string; correct: number; total: number }[];
   reveal: "full" | "pending" | "score_only" | "awaiting_review"; revealAt: string | null; questions: ResultQuestion[] };
 export type StudentAssignment = { id: string; examTitle: string; mode: AssignmentMode; className: string | null;
   questionCount: number; durationMinutes: number | null; opensAt: string; dueAt: string | null; maxAttempts: number | null;

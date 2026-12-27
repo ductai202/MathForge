@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { AttemptView, EssayImage, Reveal1, StudentItem } from "@ttc/core";
+import { tfCorrectCount, type AnswerResponse, type AttemptView, type EssayImage, type Reveal1, type StudentItem } from "@ttc/core";
 import { RichContent } from "../../components/RichContent";
 import { AnswerInput } from "../../components/student/AnswerInput";
 import { QuestionGridPanel, type GridCell, type GridTone } from "../../components/student/QuestionGridPanel";
 import { api, ApiError } from "../../lib/api";
 import { hasAnswer, initialAnswers, type Local } from "../../lib/attempt-state";
 import { attachLeaveFlush, bestEffortFlush, createAutosaver, pendingKey, type Autosaver } from "../../lib/autosave";
-import { itemSection, itemTypeLabel } from "../../lib/format";
+import { itemSection, itemTypeLabel, tfPartialLabel } from "../../lib/format";
 import { studentError } from "../../lib/student-errors";
 import { useIsDesktop } from "../../lib/useMediaQuery";
 
@@ -20,6 +20,10 @@ function answerText(a: Reveal1["answer"], choices?: StudentItem["choices"]): str
   const at = choices?.findIndex((c) => c.key === a) ?? -1;
   return at >= 0 ? "ABCD"[at]! : String(a);
 }
+
+/** Số ý đúng khi cụm đúng/sai chỉ đúng một phần (1–3 ý), ngược lại 0. */
+const partialCount = (r: Reveal1, response: AnswerResponse | null | undefined): number =>
+  r.correct ? 0 : tfCorrectCount(r.answer, response ?? null);
 
 function Centered({ children }: { children: React.ReactNode }) {
   return <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted">{children}</div>;
@@ -217,9 +221,17 @@ function PracticeSession({ view }: { view: AttemptView }) {
   const gridCells: GridCell[] = items.map((it) => {
     const r = checked.get(it.number);
     const answered = hasAnswer(answers.get(it.number)?.response) || (it.type === "essay" && (images[it.number]?.length ?? 0) > 0);
-    const tone: GridTone = r ? (r.correct ? "correct" : "wrong") : answered ? "done" : "blank";
-    return { position: it.position, tone, section: itemSection(it), label: `Câu ${it.position}${r ? (r.correct ? ", đúng" : ", sai") : ""}` };
+    const checkedTone = r && (r.correct ? "correct" : partialCount(r, answers.get(it.number)?.response) > 0 ? "partial" : "wrong");
+    const tone: GridTone = checkedTone ? checkedTone : answered ? "done" : "blank";
+    return { position: it.position, tone, section: itemSection(it), label: `Câu ${it.position}${checkedTone ? { correct: ", đúng", partial: ", đúng một phần", wrong: ", sai" }[checkedTone] : ""}` };
   });
+
+  const partial = reveal ? partialCount(reveal, cur.response) : 0;
+  const verdict = reveal && (reveal.correct
+    ? { text: "Chính xác!", box: "bg-ok-soft border-ok", ink: "text-ok" }
+    : partial > 0
+      ? { text: `${tfPartialLabel(partial, reveal.points)}.`, box: "bg-warn-bg border-warn-border", ink: "text-warn-ink" }
+      : { text: "Chưa đúng.", box: "bg-bad-bg border-bad", ink: "text-bad" });
 
   const question = (
     <>
@@ -257,18 +269,16 @@ function PracticeSession({ view }: { view: AttemptView }) {
         />
       </section>
 
-      {reveal && (
+      {reveal && verdict && (
         <section
           aria-label="Kết quả kiểm tra"
-          className={`rounded-xl border-[1.5px] p-3.5 flex flex-col gap-2.5 ${
-            reveal.correct ? "bg-ok-soft border-ok" : "bg-bad-bg border-bad"
-          }`}
+          className={`rounded-xl border-[1.5px] p-3.5 flex flex-col gap-2.5 ${verdict.box}`}
         >
-          <span className={`flex items-center gap-2 text-[15px] font-extrabold ${reveal.correct ? "text-ok" : "text-bad"}`}>
+          <span className={`flex items-center gap-2 text-[15px] font-extrabold ${verdict.ink}`}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden="true">
               <path d={reveal.correct ? "M5 12l5 5L20 7" : "M6 6l12 12M18 6L6 18"} />
             </svg>
-            {reveal.correct ? "Chính xác!" : "Chưa đúng."} Đáp án: {answerText(reveal.answer, item.choices)}
+            {verdict.text} Đáp án: {answerText(reveal.answer, item.choices)}
           </span>
           {reveal.solution && reveal.solution.length > 0 && (
             <div className="text-sm leading-[1.65]">
@@ -359,7 +369,7 @@ function PracticeSession({ view }: { view: AttemptView }) {
             current={item.position}
             onPick={goToPosition}
             top={<span className="text-[13px] font-bold text-navy">{`${done}/${total} câu đã kiểm tra`}</span>}
-            legend="Xanh lá: đúng · Đỏ: sai · Viền xanh: câu hiện tại"
+            legend="Xanh lá: đúng · Vàng: đúng một phần · Đỏ: sai · Viền xanh: câu hiện tại"
           />
         </div>
       ) : (

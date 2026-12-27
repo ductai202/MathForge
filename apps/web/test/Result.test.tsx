@@ -51,6 +51,22 @@ describe("Result", () => {
     expect(screen.getByText("Loi giai cau 3")).toBeTruthy();
   });
 
+  it.each([
+    [0, 0, "Sai"], [1, 0.1, "Đúng một phần – 1/4 ý – 0,10 điểm"], [2, 0.25, "Đúng một phần – 2/4 ý – 0,25 điểm"],
+    [3, 0.5, "Đúng một phần – 3/4 ý – 0,50 điểm"], [4, 1, "Đúng"],
+  ])("true/false cluster with %i right statements", async (k, points, label) => {
+    const answer = [true, false, true, false];
+    const r = result("full");
+    r.questions = [{ position: 1, number: 13, type: "true_false", groupKey: null, content: t("Cum"), statements: ["a", "b", "c", "d"].map(t),
+      response: { tf: answer.map((v, i) => (i < k ? v : !v)) }, correct: k === 4, points, tfCorrect: k, answer }];
+    mockApi({ "GET /auth/me": { json: { user: teacher } }, "GET /attempts/at1/result": { json: r } });
+    renderRoute("/teacher/attempts/at1");
+    expect((await screen.findByText(/^Câu 1 ·/)).textContent).toBe(`Câu 1 · ${label}`);
+    const cell = screen.getByRole("button", { name: "Câu 1" });
+    expect(cell).toHaveClass(k === 0 ? "bg-bad-bg" : k === 4 ? "bg-ok-bg" : "bg-warn-bg");
+    expect(screen.getAllByText(/^Bạn chọn: /).filter((e) => e.classList.contains("text-ok"))).toHaveLength(k);
+  });
+
   it("groups the grid by part when the exam has parts", async () => {
     const r = result("full");
     r.questions = r.questions.map((q, i) => (i < 2 ? { ...q, section: 1 } : { ...q, section: 2, type: "short_answer", choices: undefined, answer: "5", response: { text: "5" } }));

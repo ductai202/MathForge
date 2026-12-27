@@ -18,6 +18,13 @@ export function isAutoGraded(type: string): boolean {
   return type !== "essay";
 }
 
+/** Số ý (0..4) trả lời đúng của một cụm đúng/sai; sai dạng hoặc bỏ trống là 0. */
+export function tfCorrectCount(answer: unknown, r: Response | null): number {
+  const tf = r != null && typeof r === "object" ? (r as { tf?: unknown }).tf : undefined;
+  if (!Array.isArray(tf) || tf.length !== 4 || !Array.isArray(answer)) return 0;
+  return answer.filter((a, i) => tf[i] === a).length;
+}
+
 export function gradeQuestion(
   q: QuestionInput,
   r: Response | null,
@@ -31,10 +38,7 @@ export function gradeQuestion(
       return choice === q.answer ? { correct: true, points: pts } : WRONG;
     }
     case "true_false": {
-      const tf = (r as { tf?: unknown }).tf;
-      if (!Array.isArray(tf) || tf.length !== 4) return WRONG;
-      let k = 0;
-      for (let i = 0; i < 4; i++) if (tf[i] === q.answer[i]) k++;
+      const k = tfCorrectCount(q.answer, r);
       if (k === 0) return WRONG;
       return { correct: k === 4, points: tfScale[k - 1]! * pts };
     }

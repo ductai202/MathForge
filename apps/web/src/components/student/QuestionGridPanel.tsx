@@ -2,7 +2,7 @@ import { Fragment, type ReactNode } from "react";
 import { cellLabel, type NavCell } from "./QuestionNavSheet";
 import { SectionBreak } from "./SectionBreak";
 
-export type GridTone = "done" | "flagged" | "blank" | "correct" | "wrong";
+export type GridTone = "done" | "flagged" | "blank" | "correct" | "partial" | "wrong";
 export type GridCell = { position: number; tone: GridTone; label: string; section?: string };
 
 const TONE: Record<GridTone, string> = {
@@ -10,6 +10,7 @@ const TONE: Record<GridTone, string> = {
   flagged: "bg-warn-chip text-warn-ink",
   blank: "bg-white text-ink",
   correct: "bg-ok text-white",
+  partial: "bg-warn-bg text-warn-ink",
   wrong: "bg-bad text-white",
 };
 
@@ -18,6 +19,7 @@ const BORDER: Record<GridTone, string> = {
   flagged: "border border-warn-border",
   blank: "border border-border",
   correct: "border-none",
+  partial: "border border-warn-border",
   wrong: "border-none",
 };
 

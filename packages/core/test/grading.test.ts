@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gradeQuestion, type QuestionInput } from "../src/index";
+import { gradeQuestion, tfCorrectCount, type QuestionInput } from "../src/index";
 
 const c = [{ type: "text" as const, text: "x" }];
 const mcq = (extra: object = {}): QuestionInput =>
@@ -41,6 +41,13 @@ describe("gradeQuestion true_false", () => {
     const flips = (n: number) => ans.map((v, i) => (i < n ? !v : v));
     const pts = [1, 0.5, 0.25, 0.1, 0];
     pts.forEach((p, n) => expect(gradeQuestion(tf(), { tf: flips(n) }).points).toBe(p));
+  });
+  it("tfCorrectCount counts matching statements, 0 for blank or bad shapes", () => {
+    const ans = [T, F, T, T];
+    expect(tfCorrectCount(ans, { tf: [T, F, T, F] })).toBe(3);
+    expect(tfCorrectCount(ans, { tf: [T, null, null, null] })).toBe(1);
+    expect(tfCorrectCount(ans, { tf: ans })).toBe(4);
+    for (const r of [null, { tf: [null, null, null, null] }, { text: "x" }, { tf: [T, F] }] as any[]) expect(tfCorrectCount(ans, r)).toBe(0);
   });
   it("null response and wrong shape", () => {
     expect(gradeQuestion(tf(), null)).toEqual({ correct: false, points: 0 });

@@ -1,4 +1,4 @@
-import { isBlank, type AnswerResponse, type Block, type EssayResult, type ResultQuestion, type ResultView, type RubricStep } from "@ttc/core";
+import { isBlank, tfCorrectCount, type AnswerResponse, type Block, type EssayResult, type ResultQuestion, type ResultView, type RubricStep } from "@ttc/core";
 import { asc, eq, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { assignments, attemptAnswers, attempts, essayReviews, exams, guests, users } from "../db/schema";
@@ -82,11 +82,13 @@ export async function buildResult(db: Db, attemptId: string, viewer: Viewer, now
     const images = imgs.get(q.number) ?? [];
     const correct = isEssay ? confirmed && Number(rev!.points) === q.points : r?.correct === true;
     const points = isEssay ? (confirmed ? Number(rev!.points) : 0) : (r?.points ?? 0);
+    const tfCorrect = q.type === "true_false" ? tfCorrectCount(q.answer, response) : undefined;
     if (isBlank(response) && images.length === 0) summary.blank++;
     else if (correct) summary.correct++;
-    else if (isEssay && points > 0) summary.partial = (summary.partial ?? 0) + 1;
+    else if (isEssay ? points > 0 : (tfCorrect ?? 0) > 0) summary.partial = (summary.partial ?? 0) + 1;
     else summary.wrong++;
     const rq: ResultQuestion = { ...item, response, correct, points };
+    if (tfCorrect !== undefined) rq.tfCorrect = tfCorrect;
     if (isEssay) {
       const rubric = (q.rubric as RubricStep[] | null) ?? [];
       const steps = (rev?.steps as number[] | null) ?? [];

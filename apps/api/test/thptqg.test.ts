@@ -77,6 +77,10 @@ describe("THPTQG mock exam from the library", () => {
       expect(sum(1)).toBeCloseTo(2.5, 6);
       expect(sum(2)).toBeCloseTo(0.85, 6);
       expect(sum(3)).toBeCloseTo(2, 6);
+      const clusters = r.questions.filter((q: any) => q.type === "true_false").sort((a: any, b: any) => a.number - b.number);
+      expect(clusters.map((q: any) => [q.tfCorrect, q.points, q.correct])).toEqual([[0, 0, false], [1, 0.1, false], [2, 0.25, false], [3, 0.5, false]]);
+      // 10 + 4 câu đúng; 3 cụm đúng một phần; sai: 2 trắc nghiệm, 1 cụm 0 ý, 2 trả lời ngắn.
+      expect(r.summary).toEqual({ correct: 14, partial: 3, wrong: 5, blank: 0 });
     }
   });
 

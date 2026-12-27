@@ -56,6 +56,12 @@ export function formatScore(n: number): string {
   return n.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
 }
 
+/** "Đúng một phần – 3/4 ý – 0,50 điểm": cụm đúng/sai đúng 1–3 ý. */
+export function tfPartialLabel(count: number, points: number): string {
+  const p = points.toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `Đúng một phần – ${count}/4 ý – ${p} điểm`;
+}
+
 /** "Thứ Tư, 16/12/2026" (giờ Việt Nam). */
 export function formatLongDate(d: Date = new Date()): string {
   const wd = d.toLocaleDateString("vi-VN", { timeZone: TZ, weekday: "long" });
