@@ -253,6 +253,21 @@ describe("account", () => {
     expect(api.to("POST", "/me/classes/join")[0]!.body).toEqual({ code: "HKG-01" });
   });
 
+  it("logs out from the page header", async () => {
+    const api = mockApi({
+      "GET /auth/me": { json: { user: student } },
+      "GET /public/config": { json: { zaloUrl: null } },
+      "GET /me/classes": { json: [] },
+      "POST /auth/logout": { status: 204 },
+    });
+    const { router } = renderRoute("/me");
+    const header = (await screen.findByRole("heading", { name: "Nguyễn Minh Anh" })).closest("header")!;
+    expect(screen.getAllByRole("button", { name: "Đăng xuất" })).toHaveLength(1);
+    fireEvent.click(within(header).getByRole("button", { name: "Đăng xuất" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+    expect(api.to("POST", "/auth/logout")).toHaveLength(1);
+  });
+
   it("maps join errors", async () => {
     mockApi({
       "GET /auth/me": { json: { user: student } },
