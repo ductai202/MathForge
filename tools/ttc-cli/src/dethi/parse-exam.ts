@@ -1,7 +1,8 @@
-import { FLAG_TAG, type Block, type TableBlock } from "@ttc/core";
+import { FLAG_TAG, hasVariationArrows, variationFromTable, type Block, type TableBlock } from "@ttc/core";
 import { latexToMarkup } from "../tex/inline";
 import { TexError, maskMath, readGroup, readOptional, skipSpaces, stripComments } from "../tex/reader";
 import { findEndTabular, tabularToTable } from "../tex/tabular";
+import { tkzTabToVariation } from "../tex/tkztab";
 import { answerCellToValue } from "./parse-dapan";
 
 export type FigureRef =
@@ -158,6 +159,7 @@ export function scanItems(raw: string, warn: (m: string) => void): Item[] {
 class Ctx {
   figures: FigureRef[] = [];
   warnings: string[] = [];
+  flaggedQuestions = new Set<number>();
   private counters = new Map<string, number>();
   constructor(public code: string) {}
   warn(m: string) {
@@ -197,11 +199,32 @@ function materialize(items: Item[], scope: Scope, ctx: Ctx): Block[] {
       continue;
     }
     flush();
-    if (it.k === "fig") blocks.push(addFig(it.spec));
-    else {
+    if (it.k === "fig") {
+      if (it.spec.kind === "tikz" && /\\tkzTabVar(?![A-Za-z])/.test(it.spec.source)) {
+        const v = tkzTabToVariation(it.spec.source);
+        if (v) {
+          blocks.push(v);
+          continue;
+        }
+      }
+      blocks.push(addFig(it.spec));
+    } else {
       const t: TableBlock | null = tabularToTable(it.src, (m) => ctx.warn(`${label}: ${m}`));
-      if (t) blocks.push(t);
-      else {
+      if (t) {
+        if (hasVariationArrows(t)) {
+          const v = variationFromTable(t);
+          if (v) {
+            ctx.warn(`${label}: đã dựng lại bảng biến thiên từ tabular, hãy đối chiếu`);
+            blocks.push(v);
+          } else {
+            ctx.warn(`${label}: bảng biến thiên dạng tabular không chuyển được, chuyển thành ảnh`);
+            if (scope.kind === "q") ctx.flaggedQuestions.add(scope.number);
+            blocks.push(addFig({ kind: "tex-render", source: it.src }));
+          }
+        } else {
+          blocks.push(t);
+        }
+      } else {
         ctx.warn(`${label}: bảng phức tạp (lồng nhau hoặc môi trường lạ), chuyển thành ảnh`);
         blocks.push(addFig({ kind: "tex-render", source: it.src }));
       }
@@ -585,7 +608,7 @@ export function parseDethiExam(tex: string, file: string): ParsedExam {
       return materialize(scanItems(inner.rest, (m) => ctx.warn(`lời giải câu ${number_}: ${m}`)), { kind: "q", number: number_ }, ctx);
     });
     if (solution.length) q.solution = solution;
-    if (flag) flagQuestion(q);
+    if (flag || ctx.flaggedQuestions.has(number_)) flagQuestion(q);
 
     // gắn nhóm
     let chosen: PendingGroup | undefined;

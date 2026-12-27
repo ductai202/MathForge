@@ -261,3 +261,49 @@ describe("hồi quy từ dữ liệu thật (nguồn tự soạn)", () => {
     expect(e.warnings).toEqual([]);
   });
 });
+
+describe("bảng biến thiên trong parseDethiExam", () => {
+  const tkzSrc = String.raw`\begin{tikzpicture}
+\tkzTabInit[lgt=1.5,espcl=2]{$x$/1,$y'$/1,$y$/2}{$-\infty$,$0$,$2$,$+\infty$}
+\tkzTabLine{,+,0,-,0,+,}
+\tkzTabVar{-/$-\infty$,+/$0$,-/$-4$,+/$+\infty$}
+\end{tikzpicture}`;
+
+  it("tikzpicture có tkz-tab -> khối variation, figures rỗng", () => {
+    const e = parse(`\\cau{Cho bảng biến thiên: ${tkzSrc}}\\hsaO`);
+    const v = e.questions[0].content.find((b) => b.type === "variation");
+    expect(v).toBeDefined();
+    expect(v && v.type === "variation" && v.signs).toEqual(["+", "-", "+"]);
+    expect(e.figures).toEqual([]);
+    expect(e.warnings).toEqual([]);
+  });
+
+  it("tabular có mũi tên hợp lệ -> khối variation + cảnh báo đối chiếu", () => {
+    const tab = String.raw`\begin{tabular}{|c|ccccccc|}
+$x$ & $-\infty$ & & $0$ & & $2$ & & $+\infty$ \\
+$y'$ & & $+$ & $0$ & $-$ & $0$ & $+$ & \\
+$y$ & $-\infty$ & $\nearrow$ & $0$ & $\searrow$ & $-4$ & $\nearrow$ & $+\infty$
+\end{tabular}`;
+    const e = parse(`\\cau{Cho bảng biến thiên: ${tab}}\\hsaO`);
+    const v = e.questions[0].content.find((b) => b.type === "variation");
+    expect(v).toBeDefined();
+    expect(v && v.type === "variation" && v.signs).toEqual(["+", "-", "+"]);
+    expect(e.figures).toEqual([]);
+    expect(e.warnings.some((w) => w.includes("đã dựng lại bảng biến thiên từ tabular, hãy đối chiếu"))).toBe(true);
+  });
+
+  it("tabular có mũi tên nhưng dấu mâu thuẫn -> ảnh tex-render + can-kiem-tra + cảnh báo", () => {
+    const tab = String.raw`\begin{tabular}{|c|ccccccc|}
+$x$ & $-\infty$ & & $0$ & & $2$ & & $+\infty$ \\
+$y'$ & & $-$ & $0$ & $-$ & $0$ & $+$ & \\
+$y$ & $-\infty$ & $\nearrow$ & $0$ & $\searrow$ & $-4$ & $\nearrow$ & $+\infty$
+\end{tabular}`;
+    const e = parse(`\\cau{Cho bảng biến thiên: ${tab}}\\hsaO`);
+    expect(e.questions[0].content.some((b) => b.type === "image")).toBe(true);
+    expect(e.questions[0].content.some((b) => b.type === "variation")).toBe(false);
+    expect(e.figures).toHaveLength(1);
+    expect(e.figures[0].kind).toBe("tex-render");
+    expect(e.questions[0].tags).toContain("can-kiem-tra");
+    expect(e.warnings.some((w) => w.includes("bảng biến thiên"))).toBe(true);
+  });
+});

@@ -140,7 +140,7 @@ NGUỒN LÀ WORD, PDF, ẢNH: tự viết bundle-out/<mã-đề>/exam.json (UTF-
    "rubric":[{"text":"Bước 1. ...","points":0.75},{"text":"Bước 2. ...","points":0.75},{"text":"Bước 3. Kết luận","points":0.5}],"solution":[{"type":"text","text":"Lời giải tham khảo"}]}
  ]}
 Câu tự luận: "rubric" gồm 1 đến 10 bước, điểm mỗi bước là bội của 0,25, tổng là điểm câu (không cần "points", không có "answer"). Công cụ chuyển LaTeX chưa đọc câu tự luận: thêm câu tự luận trực tiếp vào exam.json.
-Để "groups":[] nếu không có đoạn dẫn. Số phút, level (NB, TH, VD, VDC), tags, solution, videoUrl (https) không bắt buộc. Bảng: {"type":"table","headerRows":1,"rows":[[{"text":"x"},{"text":"y"}]]}. Trường viết sai tên bị bỏ qua âm thầm.
+Để "groups":[] nếu không có đoạn dẫn. Số phút, level (NB, TH, VD, VDC), tags, solution, videoUrl (https) không bắt buộc. Bảng: {"type":"table","headerRows":1,"rows":[[{"text":"x"},{"text":"y"}]]}. Bảng biến thiên KHÔNG dùng "table": dùng {"type":"variation","points":[{"x":"$-\\infty$","f":{"text":"$-\\infty$","at":"low"}},{"x":"$0$","d":"0","f":{"text":"$0$","at":"high"}},{"x":"$+\\infty$","f":{"text":"$-\\infty$","at":"low"}}],"signs":["+","-"]}. "at" là vị trí cao/thấp (high, mid, low) và phải khớp dấu. Bảng có khoảng không xác định thì dùng ảnh. Trường viết sai tên bị bỏ qua âm thầm.
 
 QUY TẮC BẮT BUỘC
 1. Không sửa file gốc; làm trên bản sao. Không bịa đề, không tự giải để điền đáp án khi nguồn không có. Thiếu hoặc không chắc thì thêm "can-kiem-tra" vào tags của câu và báo lại.
@@ -201,7 +201,9 @@ bo-de/
 | `\includegraphics`, `\hinhpng` | Hình từ file (png, jpg, webp, pdf) |
 | `\hinh{trang}{l b r t}`, `\hinhto`, `\hinhopt` | Cắt hình từ `src/book.pdf` |
 | `tikzpicture` | Vẽ thành ảnh |
+| `\tkzTabInit`, `\tkzTabLine`, `\tkzTabVar` | Bảng biến thiên |
 | `tabular` (cả `\multicolumn`, `\multirow`) | Bảng |
+| `tabular` có mũi tên | Bảng biến thiên hoặc ảnh, xem lại |
 | `\loigiai{...}` hoặc môi trường `loigiai` | Lời giải của câu đó |
 | `\dapso{5}` | Đáp án trả lời ngắn khi `dapan.tex` thiếu |
 | `$...$`, `$$...$$`, `\(...\)`, `\[...\]` | Công thức |
@@ -310,6 +312,24 @@ Trả lời ngắn so theo giá trị: `4/3` bằng `8/6`, `1,5` bằng `1.5`; c
 | Chữ | `type: "text"`, `text` |
 | Hình | `type: "image"`, `src: "images/ten.png"`, thêm được `alt`, `widthPct` (10 đến 100) |
 | Bảng | `type: "table"`, `headerRows`, `rows` (mỗi ô có `text`, thêm được `colSpan`, `rowSpan`) |
+| Bảng biến thiên | `type: "variation"`, `points`, `signs`, `labels` |
+
+Ví dụ khối `variation` (bảng biến thiên của $y = x^3 - 3x^2$):
+
+```json
+{
+  "type": "variation",
+  "points": [
+    { "x": "$-\\infty$", "f": { "text": "$-\\infty$", "at": "low" } },
+    { "x": "$0$", "d": "0", "f": { "text": "$0$", "at": "high" } },
+    { "x": "$2$", "d": "0", "f": { "text": "$-4$", "at": "low" } },
+    { "x": "$+\\infty$", "f": { "text": "$+\\infty$", "at": "high" } }
+  ],
+  "signs": ["+", "-", "+"]
+}
+```
+
+Trong đó: `at` là vị trí cao/thấp của giá trị (`"high"`, `"mid"`, `"low"`) và phải khớp dấu trong `signs`; `d` là ký hiệu trên dòng đạo hàm (`"0"` hoặc `"||"`, bỏ qua nếu trống); tại điểm có hai gạch đứng dùng `left` và `right` (giới hạn trái/phải) thay cho `f`.
 
 Công thức: `$...$` trong dòng, `$$...$$` riêng dòng; trong JSON mỗi dấu `\` viết thành `\\`. Đậm `**chữ**`, nghiêng `*chữ*`, tách đoạn bằng một dòng trống.
 

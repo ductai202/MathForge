@@ -130,7 +130,24 @@ describe("renderFigure", () => {
     expect(texSrc).toContain("\\usepackage{xcolor}");
     expect(texSrc).toContain("\\draw (0,0)--(1,1);");
     expect(texSrc).toContain("\\begin{document}");
+    expect(texSrc).not.toContain("\\usepackage{tkz-tab}");
     expect((await sharp(o.outFile).metadata()).format).toBe("webp");
+  });
+  it("tikz có \\tkzTab thì tự thêm \\usepackage{tkz-tab} vào fig.tex", async () => {
+    const dir = await tmpDir();
+    let texSrc = "";
+    const exec: ExecFn = async (cmd, _args, ex) => {
+      if (cmd === "xelatex") texSrc = await readFile(join(ex!.cwd!, "fig.tex"), "utf8");
+      if (cmd === "pdftocairo") await writeFile(join(ex!.cwd!, "fig.png"), await pngBuf());
+      return { code: 0, stdout: "", stderr: "" };
+    };
+    const o = opts(dir, { exec, preamble: "\\usepackage{tikz}" });
+    const w = await renderFigure(
+      { id: "de01-c05-1", kind: "tikz", source: "\\begin{tikzpicture}\\tkzTabInit{$x$/1,$y'$/1,$y$/2}{$0$,$1$}\\end{tikzpicture}" },
+      o,
+    );
+    expect(w).toBeNull();
+    expect(texSrc).toContain("\\usepackage{tkz-tab}");
   });
   it("file png -> webp bằng sharp (không cần công cụ ngoài); thiếu phần mở rộng thì dò", async () => {
     const dir = await tmpDir();
