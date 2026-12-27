@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { VariationBlockSchema } from "./variation";
 
 export const TextBlockSchema = z.object({ type: z.literal("text"), text: z.string() });
 
@@ -25,6 +26,7 @@ export const BlockSchema = z.discriminatedUnion("type", [
   TextBlockSchema,
   ImageBlockSchema,
   TableBlockSchema,
+  VariationBlockSchema,
 ]);
 
 /** Ô có thấy được gì không: chữ khác khoảng trắng/ký tự ẩn, ảnh, hoặc bảng. */

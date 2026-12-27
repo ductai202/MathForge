@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { FLAG_TAG, hasVisibleContent, type Block, type QuestionInput } from "@ttc/core";
+import { FLAG_TAG, hasVisibleContent, variationText, type Block, type QuestionInput } from "@ttc/core";
 import { api } from "../../lib/api";
 import { questionSaveError } from "../../lib/question-errors";
 import { useDialogFocus } from "../../lib/useDialogFocus";
 import { QuestionView, isFlagged } from "../QuestionView";
 import { RichContent } from "../RichContent";
+import { RichText } from "../RichText";
 import { AnswerFields, CHOICES, STATEMENTS, answerDraft, answerPatch, splitList, type AnswerDraft } from "./AnswerFields";
 import { TableScroll } from "../TableScroll";
 
@@ -163,6 +164,7 @@ function BlocksField({ label, blocks, onChange, rows = 2 }: { label: string; blo
             </TableScroll>
           );
         }
+        if (b.type === "variation") return <RichText key={i} text={variationText(b)} />;
         return (
           <div key={i} className="flex items-center gap-2 bg-bg rounded-lg p-2">
             <div className="w-24">

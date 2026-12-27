@@ -81,6 +81,27 @@ describe("questionSearchText", () => {
     expect(s).toContain("bang so");
     expect(s).toContain("y mot");
   });
+
+  it("includes variation block points and values", () => {
+    const q: QuestionInput = {
+      number: 4,
+      type: "short_answer",
+      content: [
+        {
+          type: "variation",
+          points: [
+            { x: "$-\\infty$", f: { text: "$-\\infty$", at: "low" } },
+            { x: "$0$", d: "0", f: { text: "$0$", at: "high" } },
+            { x: "$2$", d: "0", f: { text: "$-4$", at: "low" } },
+            { x: "$+\\infty$", f: { text: "$+\\infty$", at: "high" } },
+          ],
+          signs: ["+", "-", "+"],
+        },
+      ],
+      answer: "1",
+    };
+    expect(questionSearchText(q)).toContain("-4");
+  });
 });
 
 describe("limits", () => {

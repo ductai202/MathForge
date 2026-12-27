@@ -1,6 +1,8 @@
+import { variationText, type VariationBlock } from "@ttc/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { attempts, essayReviews, teacherAiKeys, users } from "../src/db/schema";
+import { blocksToText } from "../src/grading/prompt";
 import { aiSecrets } from "../src/grading/secrets";
 import { seedEssayExam, type EssayFx } from "./essay-fixture";
 import { fakeFetch, json, type FakeCall } from "./fake-fetch";
@@ -198,5 +200,19 @@ describe("AI grading run", () => {
     for (const leak of ["SECRETSIG", "essay-images/0b1d", "sk-ant-api03", "7Q2F", FAKE_KEY]) expect(text).not.toContain(leak);
     const [row] = await h.db.select().from(essayReviews).where(eq(essayReviews.attemptId, a));
     expect(`${row!.aiErrorMessage}`).not.toContain("SECRETSIG");
+  });
+
+  it("formats variation blocks as text in blocksToText", () => {
+    const cubic: VariationBlock = {
+      type: "variation",
+      points: [
+        { x: "$-\\infty$", f: { text: "$-\\infty$", at: "low" } },
+        { x: "$0$", d: "0", f: { text: "$0$", at: "high" } },
+        { x: "$2$", d: "0", f: { text: "$-4$", at: "low" } },
+        { x: "$+\\infty$", f: { text: "$+\\infty$", at: "high" } },
+      ],
+      signs: ["+", "-", "+"],
+    };
+    expect(blocksToText([cubic], null).text).toBe(variationText(cubic));
   });
 });
