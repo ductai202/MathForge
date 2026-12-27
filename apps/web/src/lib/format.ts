@@ -1,4 +1,4 @@
-import type { CommonWrong, StudentItem } from "@ttc/core";
+import { sectionLabel, type CommonWrong, type StudentItem } from "@ttc/core";
 
 const TZ = "Asia/Ho_Chi_Minh";
 
@@ -127,6 +127,11 @@ export function initials(name: string): string {
 }
 
 const ITEM_TYPE_LABEL = { mcq: "Trắc nghiệm", true_false: "Đúng / Sai", short_answer: "Trả lời ngắn", essay: "Tự luận" } as const;
+
+/** "Phần I · Trắc nghiệm", hoặc undefined khi đề không chia phần. */
+export function itemSection(item: Pick<StudentItem, "section" | "type">): string | undefined {
+  return item.section ? sectionLabel(item.section, item.type) : undefined;
+}
 
 /** Nhãn loại câu của học sinh: tự luận kèm điểm tối đa ("Tự luận · 2 điểm"). */
 export function itemTypeLabel(item: Pick<StudentItem, "type" | "maxPoints">): string {

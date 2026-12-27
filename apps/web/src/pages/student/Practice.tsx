@@ -8,7 +8,7 @@ import { QuestionGridPanel, type GridCell, type GridTone } from "../../component
 import { api, ApiError } from "../../lib/api";
 import { hasAnswer, initialAnswers, type Local } from "../../lib/attempt-state";
 import { attachLeaveFlush, bestEffortFlush, createAutosaver, pendingKey, type Autosaver } from "../../lib/autosave";
-import { itemTypeLabel } from "../../lib/format";
+import { itemSection, itemTypeLabel } from "../../lib/format";
 import { studentError } from "../../lib/student-errors";
 import { useIsDesktop } from "../../lib/useMediaQuery";
 
@@ -218,7 +218,7 @@ function PracticeSession({ view }: { view: AttemptView }) {
     const r = checked.get(it.number);
     const answered = hasAnswer(answers.get(it.number)?.response) || (it.type === "essay" && (images[it.number]?.length ?? 0) > 0);
     const tone: GridTone = r ? (r.correct ? "correct" : "wrong") : answered ? "done" : "blank";
-    return { position: it.position, tone, label: `Câu ${it.position}${r ? (r.correct ? ", đúng" : ", sai") : ""}` };
+    return { position: it.position, tone, section: itemSection(it), label: `Câu ${it.position}${r ? (r.correct ? ", đúng" : ", sai") : ""}` };
   });
 
   const question = (
@@ -234,6 +234,7 @@ function PracticeSession({ view }: { view: AttemptView }) {
         </section>
       )}
       <section className="bg-white rounded-xl px-3.5 py-4 flex flex-col gap-3">
+        {itemSection(item) && <span className="self-start rounded-md bg-tab px-2 py-1 text-xs font-bold text-navy-2">{itemSection(item)}</span>}
         <span className="text-[13px] font-bold text-navy">
           Câu {item.position} · {itemTypeLabel(item)}
         </span>

@@ -2,7 +2,7 @@ import { PlaceInCatalog } from "../../components/teacher/PlaceInCatalog";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import type { Block, QuestionInput, QuestionStat, QuestionStatsView } from "@ttc/core";
+import { examSections, sectionLabel, type Block, type QuestionInput, type QuestionStat, type QuestionStatsView } from "@ttc/core";
 import { QuestionView, isFlagged } from "../../components/QuestionView";
 import { RichContent } from "../../components/RichContent";
 import { AnswerFields, CHOICES, STATEMENTS, answerDraft, answerPatch } from "../../components/teacher/AnswerFields";
@@ -266,6 +266,17 @@ export default function ExamPreview() {
     }
     return { first, members };
   }, [data]);
+  /** Số câu mở đầu mỗi phần -> tên phần; cùng cách chia phần với bài làm của học sinh. */
+  const sectionStart = useMemo(() => {
+    const qs = data?.questions ?? [];
+    const sections = examSections(qs.map((q) => ({ number: q.number, type: q.type, groupKey: q.groupId ?? null })));
+    const out = new Map<number, string>();
+    if (sections) qs.forEach((q, i) => {
+      const s = sections.get(q.number)!;
+      if (i === 0 || sections.get(qs[i - 1]!.number) !== s) out.set(q.number, sectionLabel(s, q.type));
+    });
+    return out;
+  }, [data]);
 
   if (detail.isPending) return <span className="text-sm text-muted">Đang tải…</span>;
   if (detail.isError || !data) {
@@ -425,6 +436,7 @@ export default function ExamPreview() {
             const nums = g ? (groupFirst.members.get(g) ?? []) : [];
             return (
               <div key={q.number} className="flex flex-col gap-3.5">
+                {!filterActive && sectionStart.has(q.number) && <h2 className="m-0 text-base text-navy">{sectionStart.get(q.number)}</h2>}
                 {showGroup && (
                   <section
                     aria-label="Đoạn dẫn chung"

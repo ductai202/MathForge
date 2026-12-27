@@ -21,7 +21,7 @@ import {
 import { hasAnswer, initialAnswers, readPending, type Local } from "../../lib/attempt-state";
 import { formatClock, remainingMs, serverOffsetMs } from "../../lib/clock";
 import { studentError } from "../../lib/student-errors";
-import { classLabel, itemTypeLabel } from "../../lib/format";
+import { classLabel, itemSection, itemTypeLabel } from "../../lib/format";
 import { useIsDesktop } from "../../lib/useMediaQuery";
 
 const RETRY_SUBMIT_MS = 5000;
@@ -276,7 +276,7 @@ export function TestSession({ view, endpoints, layout = "auto" }: { view: Attemp
     () =>
       items.map((it) => {
         const a = answers.get(it.number);
-        return { position: it.position, answered: hasAnswer(a?.response) || (it.type === "essay" && (images[it.number]?.length ?? 0) > 0), flagged: !!a?.flagged };
+        return { position: it.position, answered: hasAnswer(a?.response) || (it.type === "essay" && (images[it.number]?.length ?? 0) > 0), flagged: !!a?.flagged, section: itemSection(it) };
       }),
     [items, answers, images],
   );
@@ -324,6 +324,7 @@ export function TestSession({ view, endpoints, layout = "auto" }: { view: Attemp
           </section>
         )}
         <section className="bg-white rounded-xl px-3.5 py-4 flex flex-col gap-3.5 shadow-[0_1px_2px_rgba(7,59,82,0.08)]">
+          {itemSection(item) && <span className="self-start rounded-md bg-tab px-2 py-1 text-xs font-bold text-navy-2">{itemSection(item)}</span>}
           <div className="flex items-center justify-between gap-2">
             <span className="text-[13px] font-bold text-navy">
               Câu {pos} · {itemTypeLabel(item)}

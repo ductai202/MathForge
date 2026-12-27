@@ -61,6 +61,46 @@ function setup(v: AttemptView, extra: Parameters<typeof mockApi>[0] = {}) {
 
 const choices = () => within(screen.getByRole("group", { name: "Phương án" })).getAllByRole("button");
 
+describe("TakeTest sections", () => {
+  beforeEach(() => localStorage.clear());
+
+  function sectioned() {
+    const v = view();
+    // Đề chia phần: 2 trắc nghiệm (I), 1 đúng/sai (II), 1 trả lời ngắn (III).
+    const [mcq1, tf, mcq2, short] = v.items as [any, any, any, any];
+    v.groups = [];
+    v.items = [{ ...mcq1, section: 1 }, { ...mcq2, section: 1 }, { ...tf, section: 2 }, { ...short, section: 3 }]
+      .map((it, i) => ({ ...it, position: i + 1, groupKey: null }));
+    return v;
+  }
+
+  it("shows the part above the question and as headings in the question sheet", async () => {
+    setup(sectioned());
+    renderTake();
+    expect(await screen.findByText("Phần I · Trắc nghiệm")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Danh sách câu hỏi" }));
+    const sheet = screen.getByRole("dialog", { name: "Danh sách câu" });
+    expect(within(sheet).getAllByText(/^Phần /).map((e) => e.textContent)).toEqual([
+      "Phần I · Trắc nghiệm", "Phần II · Đúng / Sai", "Phần III · Trả lời ngắn",
+    ]);
+    fireEvent.click(within(sheet).getByRole("button", { name: "Câu 3" }));
+    expect(screen.getByText("Phần II · Đúng / Sai")).toBeInTheDocument();
+  });
+
+  it("desktop grid has the headings too; an exam without parts has none", async () => {
+    stubViewport(1280);
+    setup(sectioned());
+    const { unmount } = renderTake();
+    const panel = await screen.findByRole("complementary", { name: "Bảng số câu" });
+    expect(within(panel).getAllByText(/^Phần /)).toHaveLength(3);
+    unmount();
+    setup(view());
+    renderTake();
+    await screen.findByText("Câu hỏi một");
+    expect(screen.queryByText(/^Phần /)).toBeNull();
+  });
+});
+
 describe("TakeTest", () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });

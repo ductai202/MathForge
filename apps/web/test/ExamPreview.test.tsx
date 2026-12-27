@@ -53,6 +53,19 @@ describe("ExamPreview page", () => {
     expect(screen.getByRole("link", { name: "Tới câu 4 (cần kiểm tra)" })).toHaveAttribute("href", "#q-4");
   });
 
+  it("labels parts I, II, III like the student attempt, and not when the exam has none", async () => {
+    const d = detail();
+    setup({ ...d, questions: d.questions.filter((q) => q.number !== 4) }); // trắc nghiệm, đúng/sai, rồi trả lời ngắn
+    const { unmount } = renderRoute("/teacher/exams/e1");
+    const heads = await screen.findAllByRole("heading", { name: /^Phần / });
+    expect(heads.map((e) => e.textContent)).toEqual(["Phần I · Trắc nghiệm", "Phần II · Đúng / Sai", "Phần III · Trả lời ngắn"]);
+    unmount();
+    setup(); // trả lời ngắn nằm hai khối: không chia phần
+    renderRoute("/teacher/exams/e1");
+    await screen.findByText("Còn 1 câu cần kiểm tra");
+    expect(screen.queryByRole("heading", { name: /^Phần / })).toBeNull();
+  });
+
   it("offers placing the exam into the library", async () => {
     setup();
     renderRoute("/teacher/exams/e1");

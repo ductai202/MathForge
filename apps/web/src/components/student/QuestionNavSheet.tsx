@@ -1,7 +1,8 @@
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { formatRemainingLong } from "../../lib/clock";
+import { SectionBreak } from "./SectionBreak";
 
-export type NavCell = { position: number; answered: boolean; flagged: boolean };
+export type NavCell = { position: number; answered: boolean; flagged: boolean; /** Tên phần của đề, nếu có. */ section?: string };
 
 type Props = {
   title: string;
@@ -100,25 +101,27 @@ export function QuestionNavSheet({ title, cells, current, remainingMs, clock, es
             </span>
           </div>
           <div className="grid grid-cols-8 gap-1.5">
-            {cells.map((c) => {
+            {cells.map((c, i) => {
               const cls = c.flagged
                 ? "bg-warn-chip text-warn-ink border border-warn-border"
                 : c.answered
                   ? "bg-blue text-white border-none"
                   : "bg-white text-muted border-[1.5px] border-border";
               return (
-                <button
-                  key={c.position}
-                  type="button"
-                  aria-label={cellLabel(c)}
-                  aria-current={c.position === current ? "true" : undefined}
-                  onClick={() => onPick(c.position)}
-                  className={`h-[38px] rounded-lg text-[13px] font-semibold box-border ${cls} ${
-                    c.position === current ? "outline-2 outline-offset-1 outline-navy" : ""
-                  }`}
-                >
-                  {c.position}
-                </button>
+                <Fragment key={c.position}>
+                  <SectionBreak cells={cells} index={i} />
+                  <button
+                    type="button"
+                    aria-label={cellLabel(c)}
+                    aria-current={c.position === current ? "true" : undefined}
+                    onClick={() => onPick(c.position)}
+                    className={`h-[38px] rounded-lg text-[13px] font-semibold box-border ${cls} ${
+                      c.position === current ? "outline-2 outline-offset-1 outline-navy" : ""
+                    }`}
+                  >
+                    {c.position}
+                  </button>
+                </Fragment>
               );
             })}
           </div>

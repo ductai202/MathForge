@@ -51,6 +51,15 @@ describe("Result", () => {
     expect(screen.getByText("Loi giai cau 3")).toBeTruthy();
   });
 
+  it("groups the grid by part when the exam has parts", async () => {
+    const r = result("full");
+    r.questions = r.questions.map((q, i) => (i < 2 ? { ...q, section: 1 } : { ...q, section: 2, type: "short_answer", choices: undefined, answer: "5", response: { text: "5" } }));
+    mockApi({ "GET /auth/me": { json: { user: student } }, "GET /attempts/at1/result": { json: r } });
+    renderRoute("/attempts/at1/result");
+    const grid = await screen.findByLabelText("Lưới câu");
+    expect([...grid.children].map((e) => e.textContent)).toEqual(["Phần I · Trắc nghiệm", "1", "2", "Phần II · Trả lời ngắn", "3", "4"]);
+  });
+
   it("pending: colored grid only, no answers, shows reveal time", async () => {
     mockApi({ "GET /auth/me": { json: { user: student } }, "GET /attempts/at1/result": { json: result("pending") } });
     renderRoute("/attempts/at1/result");
