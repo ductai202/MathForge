@@ -23,6 +23,7 @@ export async function loadSettings(
     logoUrl: s?.logoAssetId ? `/api/v1/assets/${s.logoAssetId}` : null,
     defaults: {
       shuffle: s?.defaultShuffle ?? true,
+      shuffleChoices: s?.defaultShuffleChoices ?? true,
       revealAfterDue: s?.defaultRevealAfterDue ?? true,
       autoApprove: s?.defaultAutoApprove ?? false,
     },

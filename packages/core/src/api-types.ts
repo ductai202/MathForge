@@ -86,7 +86,7 @@ export type GuestRow = { id: string; name: string; phone: string; school: string
   maxScore: number | null; startedAt: string; submittedAt: string | null; status: GuestStatus; callbackRequestedAt: string | null };
 export type GuestListView = { total: number; counts: { all: number; wants_callback: number; new: number };
   page: number; pageSize: number; rows: GuestRow[] };
-export type TeacherDefaults = { shuffle: boolean; revealAfterDue: boolean; autoApprove: boolean };
+export type TeacherDefaults = { /** Trộn thứ tự câu. */ shuffle: boolean; shuffleChoices: boolean; revealAfterDue: boolean; autoApprove: boolean };
 export type TeacherSettings = { displayName: string; username: string; logoUrl: string | null; cta: GuestCta; defaults: TeacherDefaults };
 export type TeacherSettingsInput = { displayName: string; logoAssetId?: string | null; cta: GuestCta; defaults: TeacherDefaults };
 

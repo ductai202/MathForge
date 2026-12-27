@@ -470,7 +470,10 @@ export const teacherSettings = pgTable("teacher_settings", {
   zaloUrl: text("zalo_url"),
   facebookUrl: text("facebook_url"),
   logoAssetId: uuid("logo_asset_id").references(() => assets.id),
+  /** Trộn thứ tự câu (đề có phần thì chỉ trộn trong từng phần). */
   defaultShuffle: boolean("default_shuffle").notNull().default(true),
+  /** Trộn phương án A–D của câu trắc nghiệm. */
+  defaultShuffleChoices: boolean("default_shuffle_choices").notNull().default(true),
   defaultRevealAfterDue: boolean("default_reveal_after_due").notNull().default(true),
   defaultAutoApprove: boolean("default_auto_approve").notNull().default(false),
   updatedAt: ts("updated_at").notNull().defaultNow(),

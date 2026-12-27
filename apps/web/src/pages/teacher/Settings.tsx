@@ -31,6 +31,7 @@ type Form = {
   zaloUrl: string;
   facebookUrl: string;
   shuffle: boolean;
+  shuffleChoices: boolean;
   revealAfterDue: boolean;
   autoApprove: boolean;
 };
@@ -42,6 +43,7 @@ const fromSettings = (s: TeacherSettings): Form => ({
   zaloUrl: s.cta.zaloUrl ?? "",
   facebookUrl: s.cta.facebookUrl ?? "",
   shuffle: s.defaults.shuffle,
+  shuffleChoices: s.defaults.shuffleChoices,
   revealAfterDue: s.defaults.revealAfterDue,
   autoApprove: s.defaults.autoApprove,
 });
@@ -99,7 +101,7 @@ export default function Settings() {
         displayName: f.displayName.trim(),
         ...(logo ? { logoAssetId: logo.id } : {}),
         cta: { title: f.title, body: f.body, zaloUrl: f.zaloUrl.trim() || null, facebookUrl: f.facebookUrl.trim() || null },
-        defaults: { shuffle: f.shuffle, revealAfterDue: f.revealAfterDue, autoApprove: f.autoApprove },
+        defaults: { shuffle: f.shuffle, shuffleChoices: f.shuffleChoices, revealAfterDue: f.revealAfterDue, autoApprove: f.autoApprove },
       };
       return api<TeacherSettings>("/teacher/settings", { method: "PUT", json: body });
     },
@@ -171,7 +173,7 @@ export default function Settings() {
   };
 
   const canSave = dirty && !save.isPending && !upload.isPending && form.displayName.trim().length > 0;
-  const check = (k: "shuffle" | "revealAfterDue" | "autoApprove", label: string) => (
+  const check = (k: "shuffle" | "shuffleChoices" | "revealAfterDue" | "autoApprove", label: string) => (
     <label className="flex gap-2.5 items-center min-h-6">
       <input type="checkbox" checked={form[k]} onChange={(e) => set(k, e.target.checked)} className="w-[18px] h-[18px]" />
       {label}
@@ -275,7 +277,9 @@ export default function Settings() {
 
         <section className={`${CARD} !gap-3 text-sm`} aria-label="Mặc định khi giao đề">
           <h2 className="m-0 text-base text-navy">Mặc định khi giao đề</h2>
-          {check("shuffle", "Trộn thứ tự câu và phương án")}
+          {check("shuffle", "Trộn thứ tự câu (đề có phần I, II, III chỉ trộn trong từng phần)")}
+          {check("shuffleChoices", "Trộn phương án A–D")}
+          <p className="m-0 text-[13px] text-muted">Bỏ chọn cả hai để giữ đúng thứ tự của đề gốc (PDF). Áp dụng cho cả đề thi thử trong thư viện, từ lượt làm sau.</p>
           {check("revealAfterDue", "Chỉ hiện lời giải sau hạn nộp")}
           {check("autoApprove", "Cho học sinh tự đăng ký không cần duyệt")}
         </section>

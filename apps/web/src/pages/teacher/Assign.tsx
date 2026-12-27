@@ -42,7 +42,7 @@ export default function Assign() {
   const [shuffleChoicesTouched, setShuffleChoices] = useState<boolean | null>(null);
   const [revealTouched, setReveal] = useState<Reveal | null>(null);
   const shuffleQuestions = shuffleQuestionsTouched ?? defaults?.shuffle ?? true;
-  const shuffleChoices = shuffleChoicesTouched ?? defaults?.shuffle ?? true;
+  const shuffleChoices = shuffleChoicesTouched ?? defaults?.shuffleChoices ?? true;
   const reveal: Reveal = revealTouched ?? (defaults?.revealAfterDue ? "after_due" : "after_submit");
 
   const exams = useQuery({ queryKey: ["exams"], queryFn: () => api<{ items: ExamListItem[] }>("/exams") });

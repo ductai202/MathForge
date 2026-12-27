@@ -79,14 +79,14 @@ describe("create / list / lock", () => {
     expect(a!.reveal).toBe("never");
   });
 
-  it("uses teacher_settings.defaultShuffle", async () => {
+  it("uses teacher_settings.defaultShuffle and defaultShuffleChoices", async () => {
     const T = await h.login();
-    await h.db.insert(teacherSettings).values({ teacherId: T.id, defaultShuffle: false });
+    await h.db.insert(teacherSettings).values({ teacherId: T.id, defaultShuffle: true, defaultShuffleChoices: false });
     const examId = await exam({ cookie: T.cookie });
     const s = await j(await create({ examId }, T.cookie));
     const [l] = await h.db.select().from(guestLinks).where(eq(guestLinks.id, s.id));
     const [a] = await h.db.select().from(assignments).where(eq(assignments.id, l!.assignmentId));
-    expect(a).toMatchObject({ shuffleQuestions: false, shuffleChoices: false });
+    expect(a).toMatchObject({ shuffleQuestions: true, shuffleChoices: false });
   });
 
   it("validation and exam rules", async () => {

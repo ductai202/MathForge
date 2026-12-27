@@ -80,6 +80,21 @@ describe("THPTQG mock exam from the library", () => {
     }
   });
 
+  it("PDF order: with both switches off, new attempts keep the exam order and A-D", async () => {
+    const s = await get("/teacher/settings", teacher);
+    const put = (defaults: object) =>
+      h.req("PUT", "/teacher/settings", { cookie: teacher, body: { displayName: s.displayName, cta: s.cta, defaults: { ...s.defaults, ...defaults } } });
+    expect((await put({ shuffle: false, shuffleChoices: false })).status).toBe(200);
+    const id = await start();
+    const v = await get(`/attempts/${id}`, student);
+    expect(v.items.map((i: any) => i.number)).toEqual(Array.from({ length: 22 }, (_, i) => i + 1));
+    for (const i of v.items.slice(0, 12)) expect(i.choices.map((c: any) => c.key)).toEqual(["A", "B", "C", "D"]);
+    // Đổi cài đặt giữa chừng không đổi lượt đang làm.
+    expect((await put({ shuffle: true, shuffleChoices: true })).status).toBe(200);
+    expect((await get(`/attempts/${id}`, student)).items).toEqual(v.items);
+    await finish(id, 0, [0, 0, 0, 0], 0);
+  });
+
   it("all correct is 10/10 and nothing reaches the class gradebook", async () => {
     expect(await finish(await start(), 12, [4, 4, 4, 4], 6)).toMatchObject({ score: 10, maxScore: 10 });
     expect(await get("/assignments", teacher)).toEqual([]);

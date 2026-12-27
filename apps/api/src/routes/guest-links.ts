@@ -55,7 +55,8 @@ guestLinkRoutes.post("/", async (c) => {
   await finalizeExpired(db, { teacherId }, now);
 
   const [settings] = await db.select().from(teacherSettings).where(eq(teacherSettings.teacherId, teacherId)).limit(1);
-  const shuffle = settings?.defaultShuffle ?? true;
+  const shuffleQuestions = settings?.defaultShuffle ?? true;
+  const shuffleChoices = settings?.defaultShuffleChoices ?? true;
   const showAnswers = body.showAnswers;
 
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -72,8 +73,8 @@ guestLinkRoutes.post("/", async (c) => {
             opensAt: now,
             dueAt: null,
             maxAttempts: null,
-            shuffleQuestions: shuffle,
-            shuffleChoices: shuffle,
+            shuffleQuestions,
+            shuffleChoices,
             reveal: showAnswers ? "after_submit" : "never",
             audience: "guests",
           })

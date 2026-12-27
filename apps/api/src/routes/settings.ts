@@ -1,8 +1,8 @@
 import type { TeacherSettings } from "@ttc/core";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
-import { assets, teacherSettings, users } from "../db/schema";
+import { assets, assignments, teacherSettings, users } from "../db/schema";
 import { loadSettings, normalizeUrl } from "../settings/load";
 import { isObject, isUuid, readJson } from "../util";
 
@@ -45,10 +45,14 @@ settingsRoutes.put("/", async (c) => {
   if (zalo === "invalid" || fb === "invalid") return c.json({ error: "invalid_url" }, 400);
   if (
     typeof defaults.shuffle !== "boolean" ||
+    (defaults.shuffleChoices !== undefined && typeof defaults.shuffleChoices !== "boolean") ||
     typeof defaults.revealAfterDue !== "boolean" ||
     typeof defaults.autoApprove !== "boolean"
   )
     return c.json(bad, 400);
+
+  // Tab cũ chưa tải lại chỉ gửi `shuffle`: hiểu như trước đây, một công tắc cho cả câu và phương án.
+  const shuffleChoices = (defaults.shuffleChoices as boolean | undefined) ?? defaults.shuffle;
 
   const db = c.get("db");
   const me = c.get("user").id;
@@ -69,6 +73,7 @@ settingsRoutes.put("/", async (c) => {
     zaloUrl: zalo,
     facebookUrl: fb,
     defaultShuffle: defaults.shuffle,
+    defaultShuffleChoices: shuffleChoices,
     defaultRevealAfterDue: defaults.revealAfterDue,
     defaultAutoApprove: defaults.autoApprove,
     ...(logo.set ? { logoAssetId: logo.id } : {}),
@@ -77,6 +82,11 @@ settingsRoutes.put("/", async (c) => {
   await db.transaction(async (tx) => {
     await tx.insert(teacherSettings).values({ teacherId: me, ...values }).onConflictDoUpdate({ target: teacherSettings.teacherId, set: values });
     await tx.update(users).set({ displayName }).where(eq(users.id, me));
+    // Đề thi thử trong thư viện theo cài đặt này; chỉ lượt làm bắt đầu từ giờ đổi, lượt cũ giữ thứ tự đã lưu.
+    await tx
+      .update(assignments)
+      .set({ shuffleQuestions: values.defaultShuffle, shuffleChoices })
+      .where(and(eq(assignments.teacherId, me), eq(assignments.audience, "library"), eq(assignments.mode, "test")));
   });
   return c.json(await build(c));
 });
