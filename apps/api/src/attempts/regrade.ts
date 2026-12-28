@@ -14,8 +14,9 @@ const CHUNK = 500;
  * `skipped`: số bài `submitted`/`awaiting_review` có `answer`/`accept` bản ghim khác bản hiện tại.
  * Trả `{ regraded, skipped }`. Attempt đang làm không bị đụng.
  */
-export async function regradeQuestion(db: Db, examId: string, number: number): Promise<{ regraded: number; skipped: number }> {
-  const [row] = await db
+/** Thực thi chấm lại trong transaction sẵn có của caller (hoặc từ `regradeQuestion`). */
+export async function regradeQuestionInTx(tx: Db, examId: string, number: number): Promise<{ regraded: number; skipped: number }> {
+  const [row] = await tx
     .select({ q: questions, groupKey: questionGroups.key, tfScale: exams.tfScale })
     .from(questions)
     .innerJoin(exams, eq(exams.id, questions.examId))
@@ -26,13 +27,13 @@ export async function regradeQuestion(db: Db, examId: string, number: number): P
   if (!isAutoGraded(row.q.type)) return { regraded: 0, skipped: 0 }; // câu tự luận chỉ chấm tay
   const tfScale = (row.tfScale as [number, number, number, number] | null) ?? DEFAULT_TF_SCALE;
 
-  const revs = await db
+  const revs = await tx
     .select()
     .from(questionRevisions)
     .where(eq(questionRevisions.questionId, row.q.id))
     .orderBy(asc(questionRevisions.lastRevision));
 
-  const cur = await db
+  const cur = await tx
     .select({
       attemptId: attemptAnswers.attemptId,
       response: attemptAnswers.response,
@@ -68,33 +69,35 @@ export async function regradeQuestion(db: Db, examId: string, number: number): P
   }
   if (!changed.length) return { regraded: 0, skipped };
 
-  await db.transaction(async (tx) => {
-    for (let i = 0; i < changed.length; i += CHUNK) {
-      const part = changed.slice(i, i + CHUNK);
-      const vals = sql.join(
-        part.map((c) => sql`(${c.id}::uuid, ${c.correct}::boolean, ${c.points}::numeric)`),
-        sql`, `,
-      );
-      await tx.execute(sql`
-        update attempt_answers aa set correct = v.correct, points = v.points
-        from (values ${vals}) as v(attempt_id, correct, points)
-        where aa.attempt_id = v.attempt_id and aa.question_number = ${number}`);
-      // Bài đang chờ chấm chưa có điểm: tổng sẽ được tính khi giáo viên xác nhận câu tự luận cuối cùng.
-      await tx
-        .update(attempts)
-        .set({
-          score: sql`(select round(coalesce(sum(${attemptAnswers.points}), 0)::numeric, 6) from ${attemptAnswers} where ${attemptAnswers.attemptId} = ${attempts.id})`,
-        })
-        .where(
-          and(
-            eq(attempts.status, "submitted"),
-            inArray(
-              attempts.id,
-              part.map((c) => c.id),
-            ),
+  for (let i = 0; i < changed.length; i += CHUNK) {
+    const part = changed.slice(i, i + CHUNK);
+    const vals = sql.join(
+      part.map((c) => sql`(${c.id}::uuid, ${c.correct}::boolean, ${c.points}::numeric)`),
+      sql`, `,
+    );
+    await tx.execute(sql`
+      update attempt_answers aa set correct = v.correct, points = v.points
+      from (values ${vals}) as v(attempt_id, correct, points)
+      where aa.attempt_id = v.attempt_id and aa.question_number = ${number}`);
+    // Bài đang chờ chấm chưa có điểm: tổng sẽ được tính khi giáo viên xác nhận câu tự luận cuối cùng.
+    await tx
+      .update(attempts)
+      .set({
+        score: sql`(select round(coalesce(sum(${attemptAnswers.points}), 0)::numeric, 6) from ${attemptAnswers} where ${attemptAnswers.attemptId} = ${attempts.id})`,
+      })
+      .where(
+        and(
+          eq(attempts.status, "submitted"),
+          inArray(
+            attempts.id,
+            part.map((c) => c.id),
           ),
-        );
-    }
-  });
+        ),
+      );
+  }
   return { regraded: changed.length, skipped };
+}
+
+export async function regradeQuestion(db: Db, examId: string, number: number): Promise<{ regraded: number; skipped: number }> {
+  return db.transaction((tx) => regradeQuestionInTx(tx as unknown as Db, examId, number));
 }

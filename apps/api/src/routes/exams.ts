@@ -12,7 +12,7 @@ import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
 import type { Db } from "../db/client";
-import { regradeQuestion } from "../attempts/regrade";
+import { regradeQuestionInTx } from "../attempts/regrade";
 import { syncExamLibrary } from "../catalog/items";
 import { assets, assignments, attempts, catalogItems, exams, questionGroups, questionRevisions, questions } from "../db/schema";
 import {
@@ -396,13 +396,20 @@ examRoutes.patch("/:id/questions/:number", manage, async (c) => {
   }
 
   const result = await db.transaction(async (tx) => {
-    const [ex] = await tx.select().from(exams).where(eq(exams.id, e.id)).for("update");
+    const [ex] = dryRun
+      ? await tx.select().from(exams).where(eq(exams.id, e.id))
+      : await tx.select().from(exams).where(eq(exams.id, e.id)).for("update");
     if (!ex) return null;
-    const [row] = await tx
-      .select()
-      .from(questions)
-      .where(and(eq(questions.examId, ex.id), eq(questions.number, num)))
-      .for("update");
+    const [row] = dryRun
+      ? await tx
+          .select()
+          .from(questions)
+          .where(and(eq(questions.examId, ex.id), eq(questions.number, num)))
+      : await tx
+          .select()
+          .from(questions)
+          .where(and(eq(questions.examId, ex.id), eq(questions.number, num)))
+          .for("update");
     if (!row) return null;
 
     // Zod bỏ qua khoá lạ, nên phải tự chặn phương án/ý gửi cho loại câu khác.
@@ -472,10 +479,12 @@ examRoutes.patch("/:id/questions/:number", manage, async (c) => {
     // Chỉ ghi cột có trong body (cộng search_text): cột khác giữ nguyên, không ghi đè lần sửa khác.
     const next = questionToRow(q, ex.id, row.groupId);
     const contentChanged =
-      !sameJson(next.content, row.content) ||
-      !sameJson(next.choices, row.choices) ||
-      !sameJson(next.statements, row.statements);
-    const keyChanged = !sameJson(next.answer, row.answer) || !sameJson(next.accept, row.accept);
+      ("content" in body && !sameJson(next.content, row.content)) ||
+      ("choices" in body && !sameJson(next.choices, row.choices)) ||
+      ("statements" in body && !sameJson(next.statements, row.statements));
+    const keyChanged =
+      ("answer" in body && !sameJson(next.answer, row.answer)) ||
+      ("accept" in body && !sameJson(next.accept, row.accept));
 
     if (keyChanged && totalAttempts > 0 && regrade === undefined && !dryRun) {
       return { regradeRequired: totalAttempts };
@@ -493,9 +502,10 @@ examRoutes.patch("/:id/questions/:number", manage, async (c) => {
     if (dryRun) {
       return {
         question: rowToQuestion({ ...row, ...set }, group?.key ?? null),
+        regraded: 0,
+        skipped: 0,
         warnings,
         impact,
-        shouldRegrade: false,
       };
     }
 
@@ -520,20 +530,25 @@ examRoutes.patch("/:id/questions/:number", manage, async (c) => {
     if (shouldRegrade) {
       const oldRevs = await tx.select().from(questionRevisions).where(eq(questionRevisions.questionId, row.id));
       for (const rev of oldRevs) {
-        if (sameJson(rev.choices, next.choices) && sameJson(rev.statements, next.statements)) {
+        if (sameJson(rev.choices, updated!.choices) && sameJson(rev.statements, updated!.statements)) {
           await tx
             .update(questionRevisions)
-            .set({ answer: next.answer, accept: next.accept })
+            .set({ answer: updated!.answer, accept: updated!.accept })
             .where(and(eq(questionRevisions.questionId, rev.questionId), eq(questionRevisions.lastRevision, rev.lastRevision)));
         }
       }
     }
 
+    const { regraded, skipped } = shouldRegrade
+      ? await regradeQuestionInTx(tx as unknown as Db, ex.id, num)
+      : { regraded: 0, skipped: 0 };
+
     return {
       question: rowToQuestion(updated!, group?.key ?? null),
+      regraded,
+      skipped,
       warnings,
       impact,
-      shouldRegrade,
     };
   });
   if (!result) return c.json({ error: "not_found" }, 404);
@@ -541,11 +556,10 @@ examRoutes.patch("/:id/questions/:number", manage, async (c) => {
   if ("regradeRequired" in result) return c.json({ error: "regrade_choice_required", attempts: result.regradeRequired }, 409);
   if ("issues" in result) return c.json({ error: "invalid_question", issues: result.issues }, 400);
 
-  const { regraded, skipped } = result.shouldRegrade ? await regradeQuestion(db, e.id, num) : { regraded: 0, skipped: 0 };
   const payload: QuestionEditResult = {
     question: result.question,
-    regraded,
-    skipped,
+    regraded: result.regraded,
+    skipped: result.skipped,
     warnings: result.warnings,
     impact: result.impact,
   };

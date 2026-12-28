@@ -313,6 +313,58 @@ describe("versioned PATCH /exams/:id/questions/:number, dryRun, regrade choice, 
     expect([await scoreOf(a1), await scoreOf(a2), await scoreOf(a3)]).toEqual([1, 1, 0]);
   });
 
+  it("regrade: true propagates new key to compatible old revisions after choices changed then content changed", async () => {
+    const s1 = await student();
+    const s2 = await student();
+    const s3 = await student();
+    const cls = await seedClass(h.db, T.id, {
+      code: `RV4-PROP-${++n}`,
+      members: [s1, s2, s3].map((s) => ({ userId: s.id, status: "active" as const })),
+    });
+    const examId = await publish();
+    const aid = await assign(examId, [cls.id]);
+
+    // a1 nộp B ở v1 (choices cũ)
+    const a1 = await take(aid, s1, { 1: { choice: "B" } });
+    // v1 -> v2: đổi choices
+    expect(
+      (
+        await patch(examId, {
+          choices: ["$10$", "$20$", "$30$", "$40$"].map((v) => [{ type: "text", text: v }]),
+        })
+      ).status,
+    ).toBe(200);
+    // a2 nộp B ở v2 (choices mới)
+    const a2 = await take(aid, s2, { 1: { choice: "B" } });
+    // v2 -> v3: đổi content (giữ nguyên choices của v2)
+    expect((await patch(examId, { content: [{ type: "text", text: "Đề bản 3" }] })).status).toBe(200);
+    // a3 nộp B ở v3 (choices mới)
+    const a3 = await take(aid, s3, { 1: { choice: "B" } });
+
+    expect(await j(await patch(examId, { answer: "C", regrade: true }))).toMatchObject({ regraded: 2, skipped: 1 });
+    expect([await scoreOf(a1), await scoreOf(a2), await scoreOf(a3)]).toEqual([1, 0, 0]);
+
+    const [qRow] = await h.db.select().from(questions).where(and(eq(questions.examId, examId), eq(questions.number, 1)));
+    const revRows = await h.db.select().from(questionRevisions).where(eq(questionRevisions.questionId, qRow!.id));
+    const rev1 = revRows.find((r) => r.lastRevision === 1);
+    const rev2 = revRows.find((r) => r.lastRevision === 2);
+    expect(rev1!.answer).toBe("B");
+    expect(rev2!.answer).toBe("C");
+  });
+
+  it("metadata-only edit on a row with extra untouched keys in choices creates no revision and does not 409", async () => {
+    const { examId } = await setupAttemptedExam();
+    const [qRow] = await h.db.select().from(questions).where(and(eq(questions.examId, examId), eq(questions.number, 1)));
+    const rawChoices = (qRow!.choices as any[]).map((c, i) => (i === 0 ? [{ ...c[0], legacyExtra: 1 }] : c));
+    await h.db.update(questions).set({ choices: rawChoices }).where(eq(questions.id, qRow!.id));
+
+    const res = await patch(examId, { tags: ["dai-so", "ontap"] });
+    expect(res.status).toBe(200);
+    expect(await j(res)).toMatchObject({ regraded: 0, skipped: 0, impact: { attempts: 1, inProgress: 0, newRevision: false } });
+    const revs = await j(await h.req("GET", `/exams/${examId}/questions/1/revisions`, { cookie: T.cookie }));
+    expect(revs.items).toEqual([]);
+  });
+
   it("a solution added later reaches students who already finished", async () => {
     const { s1, examId, done } = await setupAttemptedExam();
     const solution = [{ type: "text", text: "Lời giải bổ sung sau" }];
