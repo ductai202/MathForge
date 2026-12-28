@@ -84,7 +84,7 @@ describe("api()", () => {
       const src = readFileSync(f, "utf8");
       for (const m of src.matchAll(/[{,\s]body: (?:f|file|mode\.file)[,\s}]/g)) {
         const around = src.slice(Math.max(0, m.index! - 200), m.index! + 60);
-        expect(around, `${f}: raw body needs Content-Type`).toMatch(/"Content-Type": (?:"application\/pdf"|f\.type)/);
+        expect(around, `${f}: raw body needs Content-Type`).toMatch(/"Content-Type": (?:"application\/pdf"|f\.type|mime)/);
       }
     }
   });

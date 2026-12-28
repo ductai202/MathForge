@@ -49,7 +49,7 @@ function LevelSelect({
   onChange: (at: VariationLevel) => void;
 }) {
   return (
-    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as VariationLevel)} className={SELECT}>
+    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as VariationLevel)} className={`${SELECT} max-w-full`}>
       {LEVELS.map((l) => (
         <option key={l.value} value={l.value}>
           {l.label}
@@ -213,7 +213,7 @@ export function VariationForm({
                     else delete next.d;
                     setPoint(i, next);
                   }}
-                  className={SELECT}
+                  className={`${SELECT} max-w-full`}
                 >
                   <option value="">Đạo hàm: —</option>
                   <option value="0">Đạo hàm: 0</option>
@@ -301,7 +301,7 @@ export function VariationForm({
             <select
               value={s}
               onChange={(e) => setSign(i, e.target.value as "+" | "-" | "")}
-              className={SELECT}
+              className={`${SELECT} max-w-full`}
             >
               <option value="+">+</option>
               <option value="-">−</option>
