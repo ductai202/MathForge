@@ -138,6 +138,8 @@ Cron `*/4 * * * *` (UTC) chạy khoảng 360 lượt/ngày. Mỗi lượt chỉ 
    - **TODO (chưa đo):** upload một PDF gần 50 MB lên Worker thật và xem CPU time của request `POST /api/v1/documents/pdf` trên dashboard (Workers → Metrics / Logs). Đường upload đã được đổi: sau bước đọc 5 byte đầu, phần body còn lại được `pipeTo` thẳng vào `FixedLengthStream` (không còn TransformStream JS trên Worker); nếu vẫn vượt 10 ms thì dùng gói trả phí. Bản export chỉ đọc cột cần thiết (cờ bỏ trống tính trong SQL, không tải jsonb `response`). Làm tương tự với `GET /assignments/:id/export` cho lớp đông (300 em × 60 câu).
    - Tải về không hỗ trợ `Range`.
 7. **P4: ngân hàng câu hỏi.** Tìm theo chữ dùng `search_text LIKE '%…%'`, quét tuần tự bảng `questions` (mức 1–5 nghìn câu chấp nhận được). **Xem lại khi quá 20 nghìn câu** (`SELECT count(*) FROM questions;`): khi đó thêm index trigram (`pg_trgm`) hoặc full-text. Index duy nhất P4 thêm là GIN trên `questions.tags`.
+8. **Migration R5 (`0009_r5_shuffle_choices`, `0010_r5_question_revisions`, `0011_r5_document_classes`).** Chỉ thêm cột/bảng (expand), không xoá cột cũ và không ghi lại dòng `questions`/`attempts`.
+   - **Cảnh báo lùi mã (rollback):** nếu lùi mã về bản trước R5 trong khi DB đã chạy các migration này, mã cũ không đọc bảng `document_classes` (tài liệu mở theo lớp sẽ bị ẩn với học sinh, không bị lộ) và không đọc bản ghim trong `question_revisions` (bài làm cũ sẽ hiện câu hỏi bản mới thay vì bản lúc học sinh làm).
 
 ## E. Rà soát tổng thể: bảo vệ request và các 409 mới
 

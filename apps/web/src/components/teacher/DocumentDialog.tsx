@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { DOC_CATEGORIES, isYoutubeUrl, type ClassSummary, type DocVisibility, type TeacherDocument } from "@ttc/core";
+import { DOC_CATEGORIES, GRADE_LABELS, isYoutubeUrl, type ClassSummary, type DocVisibility, type TeacherDocument } from "@ttc/core";
 import { api } from "../../lib/api";
 import { LocalError } from "../../lib/assets";
 import { checkPdfFile } from "../../lib/pdf";
@@ -17,15 +17,11 @@ export type DocDialogMode =
 const FIELD = "h-[42px] border border-border rounded-lg px-3 text-sm font-normal bg-white box-border w-full";
 const LABEL = "flex flex-col gap-1.5 text-[13px] font-semibold";
 
-/** Giá trị ô "Ai xem được": `class:<id>`, `students` hoặc `public`. */
-function audienceValue(v: DocVisibility, classId: string | null): string {
-  return v === "class" ? `class:${classId ?? ""}` : v;
-}
-
-function parseAudience(v: string): { visibility: DocVisibility; classId?: string } {
-  if (v.startsWith("class:")) return { visibility: "class", classId: v.slice(6) };
-  return { visibility: v as DocVisibility };
-}
+const AUDIENCES: { value: DocVisibility; label: string }[] = [
+  { value: "class", label: "Theo lớp" },
+  { value: "students", label: "Mọi học sinh" },
+  { value: "public", label: "Công khai (cả khách)" },
+];
 
 const enc = encodeURIComponent;
 
@@ -49,25 +45,32 @@ export function DocumentDialog({
   );
   const [category, setCategory] = useState<string>(edit?.category ?? DOC_CATEGORIES[0]);
   const firstClass = defaultClassId ?? classes[0]?.id ?? null;
-  const editClass = edit?.classes[0] ?? null;
   // Chưa chọn thì suy ra từ danh sách lớp hiện có (lớp có thể tải xong sau khi hộp thoại mở).
-  const [picked, setAudience] = useState<string | null>(null);
-  const audience =
-    picked ?? (edit ? audienceValue(edit.visibility, editClass?.id ?? null) : firstClass ? `class:${firstClass}` : "students");
+  const [pickedVisibility, setPickedVisibility] = useState<DocVisibility | null>(null);
+  const [pickedClassIds, setPickedClassIds] = useState<string[] | null>(null);
+  const visibility: DocVisibility = pickedVisibility ?? (edit ? edit.visibility : firstClass ? "class" : "students");
+  const selectedIds: string[] = pickedClassIds ?? (edit ? edit.classes.map((c) => c.id) : firstClass ? [firstClass] : []);
   const [videoUrl, setVideoUrl] = useState(edit?.videoUrl ?? "");
   const [minutes, setMinutes] = useState(edit?.videoMinutes != null ? String(edit.videoMinutes) : "");
   const replaceInput = useRef<HTMLInputElement>(null);
 
   // Lớp đang gắn với tài liệu có thể đã lưu trữ: vẫn giữ trong danh sách chọn.
-  const options = [...classes];
-  if (editClass && !options.some((c) => c.id === editClass.id)) {
-    options.unshift({ id: editClass.id, name: editClass.name, code: "" } as ClassSummary);
+  const missing = (edit?.classes ?? [])
+    .filter((ec) => !classes.some((c) => c.id === ec.id))
+    .map((ec) => ({ id: ec.id, name: ec.name, grade: null as ClassSummary["grade"] }));
+  const options = [...missing, ...classes.map((c) => ({ id: c.id, name: c.name, grade: c.grade }))];
+
+  function toggleClass(id: string) {
+    setPickedClassIds((prev) => {
+      const base = prev ?? selectedIds;
+      return base.includes(id) ? base.filter((x) => x !== id) : [...base, id];
+    });
   }
 
   const save = useMutation({
     mutationFn: async () => {
-      const a = parseAudience(audience);
-      const body = { title: title.trim(), category, visibility: a.visibility, ...(a.classId ? { classId: a.classId } : {}) };
+      const classPayload = visibility === "class" ? { classIds: selectedIds } : {};
+      const body = { title: title.trim(), category, visibility, ...classPayload };
       if (edit) {
         return api<TeacherDocument>(`/documents/${edit.id}`, {
           method: "PATCH",
@@ -86,8 +89,8 @@ export function DocumentDialog({
         });
       }
       if (mode.kind !== "pdf-new") throw new Error("unreachable");
-      const q = [`title=${enc(body.title)}`, `category=${enc(category)}`, `visibility=${a.visibility}`];
-      if (a.classId) q.push(`classId=${enc(a.classId)}`);
+      const q = [`title=${enc(body.title)}`, `category=${enc(category)}`, `visibility=${visibility}`];
+      if (visibility === "class") q.push(`classIds=${enc(selectedIds.join(","))}`);
       if (mode.pageCount != null) q.push(`pageCount=${mode.pageCount}`);
       return api<TeacherDocument>(`/documents/pdf?${q.join("&")}`, {
         method: "POST",
@@ -115,7 +118,8 @@ export function DocumentDialog({
   const urlBad = isVideo && videoUrl.trim() !== "" && !isYoutubeUrl(videoUrl.trim());
   const urlOk = !isVideo || (videoUrl.trim() !== "" && !urlBad);
   const minutesOk = minutes.trim() === "" || (Number.isInteger(Number(minutes)) && Number(minutes) >= 1);
-  const canSave = title.trim() !== "" && urlOk && minutesOk && !busy && audience !== "class:";
+  const noClasses = visibility === "class" && selectedIds.length === 0;
+  const canSave = title.trim() !== "" && urlOk && minutesOk && !busy && !noClasses;
   const heading = edit ? "Sửa tài liệu" : isVideo ? "Thêm link video" : "Đăng tài liệu PDF";
   const err = save.error ?? replace.error;
   const errText = err ? (err instanceof LocalError ? err.message : teacherError(err)) : null;
@@ -172,18 +176,48 @@ export function DocumentDialog({
             ))}
           </select>
         </label>
-        <label className={LABEL}>
-          Ai xem được
-          <select value={audience} onChange={(e) => setAudience(e.target.value)} className={`${FIELD} min-w-0 max-w-full`}>
-            {options.map((c) => (
-              <option key={c.id} value={`class:${c.id}`}>
-                {classLabel(c.name)}
-              </option>
+        <fieldset className="border-0 p-0 m-0 flex flex-col gap-2">
+          <legend className="text-[13px] font-semibold p-0 mb-1">Ai xem được</legend>
+          <div className="flex flex-col gap-1">
+            {AUDIENCES.map((a) => (
+              <label key={a.value} className="flex items-center gap-2 min-h-11 px-2.5 rounded-lg border border-border text-sm font-normal cursor-pointer">
+                <input
+                  type="radio"
+                  name="visibility"
+                  value={a.value}
+                  checked={visibility === a.value}
+                  onChange={() => setPickedVisibility(a.value)}
+                />
+                <span>{a.label}</span>
+              </label>
             ))}
-            <option value="students">Mọi học sinh</option>
-            <option value="public">Công khai (cả khách)</option>
-          </select>
-        </label>
+          </div>
+          {visibility === "class" && (
+            <div className="flex flex-col gap-1.5">
+              <div className="max-h-[240px] overflow-auto border border-border rounded-lg divide-y divide-line-soft">
+                {options.map((c) => (
+                  <label key={c.id} className="flex items-center justify-between gap-2 px-3 min-h-11 text-sm font-normal cursor-pointer">
+                    <span className="flex items-center gap-2 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(c.id)}
+                        onChange={() => toggleClass(c.id)}
+                      />
+                      <span className="truncate">{classLabel(c.name)}</span>
+                    </span>
+                    <span className="text-xs text-muted shrink-0">
+                      {c.grade ? GRADE_LABELS[c.grade] : "Chưa chọn khối"}
+                    </span>
+                  </label>
+                ))}
+              </div>
+              {noClasses && <span className="text-xs text-bad font-normal">Chọn ít nhất một lớp</span>}
+              <p className="m-0 text-xs text-muted font-normal">
+                Muốn hiện trong cây thư viện thì xếp tài liệu vào mục rồi mở mục cho lớp.
+              </p>
+            </div>
+          )}
+        </fieldset>
         {edit?.kind === "pdf" && (
           <div className="flex flex-col gap-1.5">
             <input

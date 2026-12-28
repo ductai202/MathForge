@@ -17,7 +17,14 @@ const TD = "px-3.5 py-3 border-b border-line-soft";
 const LINK = "bg-transparent border-none p-0 min-h-11 text-[13px] font-semibold";
 
 export function audienceText(d: TeacherDocument): string {
-  if (d.visibility === "class") return d.classes[0] ? classLabel(d.classes[0].name) : "Lớp";
+  if (d.visibility === "class") {
+    if (d.classes.length === 0) return "Lớp";
+    const head = d.classes
+      .slice(0, 2)
+      .map((c) => classLabel(c.name))
+      .join(", ");
+    return d.classes.length > 2 ? `${head} và ${d.classes.length - 2} lớp khác` : head;
+  }
   return d.visibility === "students" ? "Mọi học sinh" : "Công khai (cả khách)";
 }
 

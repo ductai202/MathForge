@@ -316,8 +316,9 @@ async function seedDemoDocuments(db: Db, store: BlobStore, teacherUsername: stri
   const pdf = demoPdf("Tong hop cong thuc mu - logarit");
   const key = `documents/${crypto.randomUUID()}.pdf`;
   await store.put(key, pdf.buffer as ArrayBuffer, "application/pdf");
-  await db.insert(schema.documents).values([
-    {
+  const [pdfDoc] = await db
+    .insert(schema.documents)
+    .values({
       teacherId: t.id,
       title: "Tổng hợp công thức mũ – logarit",
       category: "Công thức",
@@ -326,23 +327,26 @@ async function seedDemoDocuments(db: Db, store: BlobStore, teacherUsername: stri
       bytes: pdf.length,
       pageCount: 1,
       visibility: cls ? "class" : "students",
-      classId: cls?.id ?? null,
-      createdAt: now,
-      updatedAt: now,
-    },
-    {
-      teacherId: t.id,
-      title: "Bài giảng: Thể tích khối chóp",
-      category: "Lý thuyết",
-      kind: "video",
-      videoUrl: "https://youtu.be/demo",
-      videoMinutes: 32,
-      visibility: "public",
       classId: null,
       createdAt: now,
       updatedAt: now,
-    },
-  ]);
+    })
+    .returning({ id: schema.documents.id });
+  if (cls && pdfDoc) {
+    await db.insert(schema.documentClasses).values({ documentId: pdfDoc.id, classId: cls.id }).onConflictDoNothing();
+  }
+  await db.insert(schema.documents).values({
+    teacherId: t.id,
+    title: "Bài giảng: Thể tích khối chóp",
+    category: "Lý thuyết",
+    kind: "video",
+    videoUrl: "https://youtu.be/demo",
+    videoMinutes: 32,
+    visibility: "public",
+    classId: null,
+    createdAt: now,
+    updatedAt: now,
+  });
   console.log("Đã tạo 2 tài liệu demo (1 PDF cho lớp HSA-K25, 1 video công khai)");
 }
 

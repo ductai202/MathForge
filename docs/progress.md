@@ -168,7 +168,8 @@ Sau khi xong P4, ba nhóm reviewer độc lập (bảo mật, tính đúng đắ
 
 ### Chưa làm / giới hạn đã biết
 
-- Giáo viên sửa được trên web (nút **Sửa câu** ở màn xem trước): đề bài, phương án, ý, ô bảng trong câu, lời giải, nhãn, mức độ, đáp án. **Chưa sửa được:** đoạn dẫn chung, link video, thêm/bớt câu hoặc phương án, thêm/xoá hình.
+- Giáo viên sửa được trên web (nút **Sửa câu** ở màn xem trước): đề bài, phương án, ý, hình, bảng và bảng biến thiên, lời giải, nhãn, mức độ, đáp án. **Chưa sửa được:** đoạn dẫn chung, link video, thêm/bớt câu hoặc phương án.
+- Phiên bản câu hỏi (R5): đoạn dẫn chung chưa có phiên bản; thống kê từng câu gộp theo chữ A–D của mọi phiên bản.
 - Chưa đo CPU Worker thật cho tải PDF 50 MB và xuất bảng điểm lớn (đã tối ưu theo lý thuyết, xem runbook).
 - Chưa thử migration trên Neon thật; đã áp 0000–0006 sạch trên Postgres 16 và khớp `schema.ts`.
 - Chưa có OTP cho link khách: ai biết số điện thoại và link thì tiếp quản được lượt làm (quyết định thiết kế, xem phần khách).

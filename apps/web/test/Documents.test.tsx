@@ -9,7 +9,8 @@ const doc = (o: Partial<TeacherDocument> = {}): TeacherDocument => ({
   createdAt: "2026-12-14T03:00:00Z", updatedAt: "2026-12-14T03:00:00Z", ...o,
 });
 const list = (items: TeacherDocument[]): TeacherDocumentList => ({ items, usedBytes: 327_155_712, quotaBytes: 10 * 1024 ** 3 });
-const cls = { id: "c1", name: "HSA K25", code: "HSA-K25", selfRegister: true, archivedAt: null, studentCount: 3, pendingCount: 0, openAssignments: 0, avg10: null } as ClassSummary;
+const cls = { id: "c1", name: "HSA K25", code: "HSA-K25", grade: "hsa", selfRegister: true, archivedAt: null, studentCount: 3, pendingCount: 0, openAssignments: 0, avg10: null } as ClassSummary;
+const cls2 = { id: "c2", name: "12A1", code: "12A1", grade: "12", selfRegister: true, archivedAt: null, studentCount: 2, pendingCount: 0, openAssignments: 0, avg10: null } as ClassSummary;
 
 const items = [
   doc(),
@@ -20,7 +21,7 @@ function setup(extra: Record<string, Handler> = {}) {
   return mockApi({
     "GET /auth/me": { json: { user: teacher } },
     "GET /documents": { json: list(items) },
-    "GET /classes": { json: [cls] },
+    "GET /classes": { json: [cls, cls2] },
     ...extra,
   });
 }
@@ -59,7 +60,7 @@ describe("Teacher Documents", () => {
     await waitFor(() => expect(api.to("POST", "/documents/pdf")).toHaveLength(1));
     const req = api.to("POST", "/documents/pdf")[0]!;
     expect(req.search).toBe(
-      `?title=${encodeURIComponent("Chuyên đề hàm số")}&category=${encodeURIComponent("Sách tóm tắt")}&visibility=class&classId=c1&pageCount=2`,
+      `?title=${encodeURIComponent("Chuyên đề hàm số")}&category=${encodeURIComponent("Sách tóm tắt")}&visibility=class&classIds=c1&pageCount=2`,
     );
     expect(req.body).toBe(f);
     expect(req.headers.get("Content-Type")).toBe("application/pdf");
@@ -113,7 +114,7 @@ describe("Teacher Documents", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Lưu" }));
     await waitFor(() => expect(api.to("POST", "/documents/video")).toHaveLength(1));
     expect(api.to("POST", "/documents/video")[0]!.body).toEqual({
-      title: "Bài giảng mới", category: "Sách lý thuyết", visibility: "class", classId: "c1", videoUrl: "https://youtu.be/xyz", videoMinutes: 32,
+      title: "Bài giảng mới", category: "Sách lý thuyết", visibility: "class", classIds: ["c1"], videoUrl: "https://youtu.be/xyz", videoMinutes: 32,
     });
   });
 
@@ -159,7 +160,7 @@ describe("Teacher Documents", () => {
     fireEvent.change(within(dialog).getByLabelText("Tên tài liệu"), { target: { value: "Tên mới" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Lưu" }));
     await waitFor(() => expect(api.to("PATCH", "/documents/d1")).toHaveLength(1));
-    expect(api.to("PATCH", "/documents/d1")[0]!.body).toMatchObject({ title: "Tên mới", visibility: "class", classId: "c1" });
+    expect(api.to("PATCH", "/documents/d1")[0]!.body).toMatchObject({ title: "Tên mới", visibility: "class", classIds: ["c1"] });
 
     fireEvent.click(await screen.findByRole("button", { name: /^Sửa Tổng hợp/ }));
     const d2 = await screen.findByRole("dialog", { name: "Sửa tài liệu" });
@@ -254,5 +255,81 @@ describe("Teacher Documents", () => {
     expect(items[0]).toHaveFocus();
     fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("shares one PDF with two classes", async () => {
+    const api = setup({ "PATCH /documents/d1": { json: doc({ classes: [{ id: "c1", name: "HSA K25" }, { id: "c2", name: "12A1" }] }) } });
+    renderRoute("/teacher/docs");
+    fireEvent.click(await screen.findByRole("button", { name: /^Sửa Tổng hợp/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Sửa tài liệu" });
+    expect(within(dialog).getByRole("radio", { name: "Theo lớp" })).toBeChecked();
+    expect(within(dialog).getByRole("checkbox", { name: /Lớp HSA K25/ })).toBeChecked();
+    expect(within(dialog).getByText("Lớp ôn HSA")).toBeInTheDocument();
+    expect(within(dialog).getByText("Khối 12")).toBeInTheDocument();
+    expect(within(dialog).getByText("Muốn hiện trong cây thư viện thì xếp tài liệu vào mục rồi mở mục cho lớp.")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Lớp 12A1/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Lưu" }));
+    await waitFor(() => expect(api.to("PATCH", "/documents/d1")).toHaveLength(1));
+    expect(api.to("PATCH", "/documents/d1")[0]!.body).toMatchObject({ visibility: "class", classIds: ["c1", "c2"] });
+  });
+
+  it("cannot save with no class ticked", async () => {
+    setup();
+    renderRoute("/teacher/docs");
+    fireEvent.click(await screen.findByRole("button", { name: /^Sửa Tổng hợp/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Sửa tài liệu" });
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Lớp HSA K25/ }));
+    expect(within(dialog).getByText("Chọn ít nhất một lớp")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Lưu" })).toBeDisabled();
+  });
+
+  it("Mọi học sinh sends no classes", async () => {
+    const api = setup({ "PATCH /documents/d1": { json: doc({ visibility: "students", classes: [] }) } });
+    renderRoute("/teacher/docs");
+    fireEvent.click(await screen.findByRole("button", { name: /^Sửa Tổng hợp/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Sửa tài liệu" });
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Mọi học sinh" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Lưu" }));
+    await waitFor(() => expect(api.to("PATCH", "/documents/d1")).toHaveLength(1));
+    const body = api.to("PATCH", "/documents/d1")[0]!.body as Record<string, unknown>;
+    expect(body).toMatchObject({ visibility: "students" });
+    expect(body).not.toHaveProperty("classIds");
+  });
+
+  it("lists the classes in the table, shortened after two", async () => {
+    setup({
+      "GET /documents": {
+        json: list([
+          doc({
+            id: "d3",
+            title: "Tài liệu nhiều lớp",
+            classes: [
+              { id: "c1", name: "HSA K25" },
+              { id: "c2", name: "12A1" },
+              { id: "c3", name: "11A2" },
+            ],
+          }),
+        ]),
+      },
+    });
+    renderRoute("/teacher/docs");
+    expect(await screen.findByText("Lớp HSA K25, Lớp 12A1 và 1 lớp khác")).toBeInTheDocument();
+  });
+
+  it("keeps an archived class that is already attached", async () => {
+    const archivedDoc = doc({ id: "d4", title: "Tài liệu lớp cũ", classes: [{ id: "c9", name: "10A9 cũ" }] });
+    const api = setup({
+      "GET /documents": { json: list([archivedDoc]) },
+      "PATCH /documents/d4": { json: archivedDoc },
+    });
+    renderRoute("/teacher/docs");
+    fireEvent.click(await screen.findByRole("button", { name: /^Sửa Tài liệu lớp cũ/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Sửa tài liệu" });
+    const cb = within(dialog).getByRole("checkbox", { name: /Lớp 10A9 cũ/ });
+    expect(cb).toBeChecked();
+    expect(within(dialog).getByText("Chưa chọn khối")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Lưu" }));
+    await waitFor(() => expect(api.to("PATCH", "/documents/d4")).toHaveLength(1));
+    expect(api.to("PATCH", "/documents/d4")[0]!.body).toMatchObject({ visibility: "class", classIds: ["c9"] });
   });
 });
