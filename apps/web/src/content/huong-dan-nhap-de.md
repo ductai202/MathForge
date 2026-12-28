@@ -355,4 +355,6 @@ Nhãn `can-kiem-tra` trong `tags` của câu nghĩa là chưa chắc, phải xem
 
 ## Sửa trên web
 
-Ở màn xem trước đề nháp, nút **Sửa câu** sửa được đề bài, phương án, lời giải, nhãn, mức độ, đáp án; lưu xong thì nhãn **Cần kiểm tra** của câu được gỡ. Đoạn dẫn chung, link video, thêm bớt câu hoặc hình thì sửa `.tex` rồi đẩy lại với `--replace`.
+Ở màn xem trước đề nháp, nút **Sửa câu** sửa được đề bài, phương án, lời giải, hình, bảng biến thiên, nhãn, mức độ, đáp án; lưu xong thì nhãn **Cần kiểm tra** của câu được gỡ. Đoạn dẫn chung, link video, thêm bớt câu thì sửa `.tex` rồi đẩy lại với `--replace`.
+
+Với đề đã xuất bản, mỗi lần sửa câu sẽ đi qua bước **Kiểm tra trước khi xuất bản** và tạo phiên bản mới cho lượt làm sau; bài đã làm và đang làm giữ nguyên câu và đáp án cũ (có thể chọn chấm lại bài cũ khi đổi đáp án) và xem lại các bản cũ ở nút **Lịch sử**.

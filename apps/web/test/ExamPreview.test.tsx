@@ -375,36 +375,165 @@ describe("ExamPreview: sửa câu", () => {
     expect(s.api.to("PATCH", "/exams/e1/questions/3")[0]!.body).toEqual({ content: t("khác") });
   });
 
-  it("asks to confirm option edits on a published exam (answers are stored by letter)", async () => {
-    const s = setup(detail({ status: "published" }, false));
-    s.api.set("PATCH /exams/e1/questions/3", { json: {} });
+  it("a draft saves directly as before without confirm or dryRun", async () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const s = setup(detail({ status: "draft" }, false));
+    s.api.set("PATCH /exams/e1/questions/3", { json: {} });
     renderRoute("/teacher/exams/e1");
     const dlg = await open(3);
     type(dlg, "Phương án A", "-1");
     save(dlg);
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Không đổi thứ tự phương án/ý: bài đã làm lưu theo chữ A–D / a–d"));
-    expect(s.api.to("PATCH", "/exams/e1/questions/3")).toHaveLength(0);
-    confirm.mockReturnValue(true);
-    save(dlg);
     await waitFor(() => expect(s.api.to("PATCH", "/exams/e1/questions/3")).toHaveLength(1));
+    expect(s.api.to("PATCH", "/exams/e1/questions/3")[0]!.search).toBe("");
+    expect(confirm).not.toHaveBeenCalled();
     confirm.mockRestore();
   });
 
-  it("does not ask when a published exam's stem changes, or on a draft", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    for (const [status, label] of [["published", "Đề bài"], ["draft", "Phương án A"]] as const) {
-      const s = setup(detail({ status }, false));
-      s.api.set("PATCH /exams/e1/questions/3", { json: {} });
-      const view = renderRoute("/teacher/exams/e1");
-      const dlg = await open(3);
-      type(dlg, label, "-1");
-      save(dlg);
-      await waitFor(() => expect(s.api.to("PATCH", "/exams/e1/questions/3")).toHaveLength(1));
-      view.unmount();
-    }
-    expect(confirm).not.toHaveBeenCalled();
-    confirm.mockRestore();
+  it("a published exam is checked first, then published", async () => {
+    const base = detail({ status: "published" }, false);
+    const updatedQ = { ...base.questions[0]!, content: t("Tổng tung độ là:") };
+    const s = setup(base);
+    s.api.set("PATCH /exams/e1/questions/3", (req) => ({
+      json: {
+        question: updatedQ,
+        regraded: 0,
+        skipped: 0,
+        warnings: req.search === "?dryRun=true" ? [{ path: "content[0]", message: "Hình chưa có mô tả." }] : [],
+        impact: { attempts: 3, inProgress: 1, newRevision: true },
+      },
+    }));
+    renderRoute("/teacher/exams/e1");
+    const dlg = await open(3);
+    type(dlg, "Đề bài", "Tổng tung độ là:");
+    fireEvent.click(within(dlg).getByRole("button", { name: "Kiểm tra trước khi xuất bản" }));
+    await waitFor(() => expect(s.api.to("PATCH", "/exams/e1/questions/3")).toHaveLength(1));
+    expect(s.api.to("PATCH", "/exams/e1/questions/3")[0]!.search).toBe("?dryRun=true");
+    expect(await within(dlg).findByText("Đang dùng")).toBeInTheDocument();
+    expect(within(dlg).getByText("Bản sửa")).toBeInTheDocument();
+    expect(within(dlg).getByText("3 bài đã làm hoặc đang làm giữ nguyên câu và đáp án cũ.")).toBeInTheDocument();
+    expect(within(dlg).getByText("Hình chưa có mô tả.")).toBeInTheDocument();
+    fireEvent.click(within(dlg).getByRole("button", { name: "Xuất bản bản sửa" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const calls = s.api.to("PATCH", "/exams/e1/questions/3");
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.search).toBe("");
+    expect(calls[1]!.body).not.toHaveProperty("regrade");
+  });
+
+  it("a key change asks: chỉ áp dụng cho bài làm mới, or chấm lại", async () => {
+    const base = detail({ status: "published" }, false);
+    const updatedQ = { ...base.questions[0]!, answer: "B" };
+    const s = setup(base);
+    s.api.set("PATCH /exams/e1/questions/3", (req) => ({
+      json: {
+        question: updatedQ,
+        regraded: req.search === "?dryRun=true" ? 0 : 2,
+        skipped: req.search === "?dryRun=true" ? 0 : 1,
+        warnings: [],
+        impact: { attempts: 3, inProgress: 0, newRevision: req.search === "?dryRun=true" },
+      },
+    }));
+    renderRoute("/teacher/exams/e1");
+    const dlg = await open(3);
+    fireEvent.click(within(dlg).getByRole("radio", { name: "B" }));
+    fireEvent.click(within(dlg).getByRole("button", { name: "Kiểm tra trước khi xuất bản" }));
+    const publishBtn = await within(dlg).findByRole("button", { name: "Xuất bản bản sửa" });
+    expect(publishBtn).toBeDisabled();
+    expect(within(dlg).getByRole("radio", { name: /Chỉ áp dụng cho bài làm mới/ })).not.toBeChecked();
+    const regradeRadio = within(dlg).getByRole("radio", { name: /Chấm lại bài cũ/ });
+    fireEvent.click(regradeRadio);
+    expect(publishBtn).toBeEnabled();
+    fireEvent.click(publishBtn);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const calls = s.api.to("PATCH", "/exams/e1/questions/3");
+    expect(calls).toHaveLength(2);
+    expect((calls[1]!.body as { regrade?: boolean }).regrade).toBe(true);
+    expect(await screen.findByText("Đã chấm lại 2 bài. 1 bài thuộc phiên bản có phương án khác nên giữ nguyên.")).toBeInTheDocument();
+  });
+
+  it("the quick answer edit shows the same choice on 409 regrade_choice_required", async () => {
+    const base = detail({ status: "published" }, false);
+    const updatedQ = { ...base.questions[0]!, answer: "B" };
+    const s = setup(base);
+    s.api.set("PATCH /exams/e1/questions/3", (req) => {
+      const b = req.body as { regrade?: boolean };
+      if (b.regrade === undefined) return { status: 409, json: { error: "regrade_choice_required", attempts: 3 } };
+      return {
+        json: {
+          question: updatedQ,
+          regraded: 2,
+          skipped: 1,
+          warnings: [],
+          impact: { attempts: 3, inProgress: 0, newRevision: false },
+        },
+      };
+    });
+    renderRoute("/teacher/exams/e1");
+    fireEvent.click(await screen.findByRole("button", { name: "Sửa đáp án câu 3" }));
+    const form = screen.getByRole("form", { name: "Sửa đáp án câu 3" });
+    fireEvent.click(within(form).getByRole("radio", { name: "B" }));
+    fireEvent.click(within(form).getByRole("button", { name: "Lưu" }));
+    const q3 = document.getElementById("q-3")!;
+    const confirmBtn = await within(q3).findByRole("button", { name: "Xác nhận" });
+    expect(confirmBtn).toBeDisabled();
+    expect(within(q3).getByRole("radio", { name: /Chỉ áp dụng cho bài làm mới/ })).not.toBeChecked();
+    fireEvent.click(within(q3).getByRole("radio", { name: /Chấm lại bài cũ/ }));
+    expect(confirmBtn).toBeEnabled();
+    fireEvent.click(confirmBtn);
+    await waitFor(() => expect(s.api.to("PATCH", "/exams/e1/questions/3")).toHaveLength(2));
+    expect(s.api.to("PATCH", "/exams/e1/questions/3")[1]!.body).toEqual({ answer: "B", regrade: true });
+    expect(await screen.findByText("Đã chấm lại 2 bài. 1 bài thuộc phiên bản có phương án khác nên giữ nguyên.")).toBeInTheDocument();
+  });
+
+  it("warns when a formula does not render", async () => {
+    const base = detail({ status: "published" }, false);
+    const updatedQ = { ...base.questions[0]!, content: t("Tính $\\khongco{1}$") };
+    const s = setup(base);
+    s.api.set("PATCH /exams/e1/questions/3", {
+      json: {
+        question: updatedQ,
+        regraded: 0,
+        skipped: 0,
+        warnings: [],
+        impact: { attempts: 0, inProgress: 0, newRevision: true },
+      },
+    });
+    renderRoute("/teacher/exams/e1");
+    const dlg = await open(3);
+    type(dlg, "Đề bài", "Tính $\\khongco{1}$");
+    fireEvent.click(within(dlg).getByRole("button", { name: "Kiểm tra trước khi xuất bản" }));
+    expect(await within(dlg).findByText("Bản sửa")).toBeInTheDocument();
+    expect(await within(dlg).findByText(/Có công thức không hiển thị được/)).toBeInTheDocument();
+  });
+
+  it("history lists old versions with date and attempt count, and opens one read-only", async () => {
+    const s = setup(detail({ status: "published" }, false));
+    s.api.set("GET /exams/e1/questions/3/revisions", {
+      json: {
+        items: [
+          {
+            lastRevision: 1,
+            replacedAt: "2026-12-27T08:00:00Z",
+            replacedBy: "t1",
+            attempts: 4,
+            question: {
+              type: "mcq",
+              number: 3,
+              content: t("Đề bài bản cũ"),
+              choices: [t("0"), t("4"), t("5"), t("9")],
+              answer: "A",
+            },
+          },
+        ],
+      },
+    });
+    renderRoute("/teacher/exams/e1");
+    fireEvent.click(await screen.findByRole("button", { name: "Lịch sử câu 3" }));
+    const dlg = await screen.findByRole("dialog", { name: "Lịch sử câu 3" });
+    const revBtn = await within(dlg).findByRole("button", { name: /Dùng đến 27\/12\/2026 · 4 bài/ });
+    fireEvent.click(revBtn);
+    expect(await within(dlg).findByText("Đề bài bản cũ")).toBeInTheDocument();
+    expect(within(dlg).queryByRole("button", { name: /Sửa/ })).toBeNull();
   });
 
   it("cannot be closed while saving", async () => {
@@ -475,11 +604,11 @@ describe("ExamPreview: sửa câu", () => {
     confirm.mockRestore();
   });
 
-  it("warns on a published exam that students see the change at once", async () => {
+  it("warns on a published exam that edits apply only to new attempts", async () => {
     setup(detail({ status: "published" }, false));
     renderRoute("/teacher/exams/e1");
     const dlg = await open(3);
-    expect(dlg).toHaveTextContent("học sinh thấy nội dung mới ngay");
+    expect(dlg).toHaveTextContent("Đề đã xuất bản: bản sửa chỉ áp dụng cho lượt làm mới. Bài đã làm và đang làm giữ câu cũ.");
   });
 });
 

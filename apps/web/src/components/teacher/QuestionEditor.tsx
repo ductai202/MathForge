@@ -1,15 +1,15 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { FLAG_TAG, VariationBlockSchema, hasVisibleContent, type Block, type QuestionInput } from "@ttc/core";
+import { FLAG_TAG, VariationBlockSchema, hasVisibleContent, type Block, type QuestionEditResult, type QuestionInput } from "@ttc/core";
 import { api } from "../../lib/api";
 import { questionSaveError } from "../../lib/question-errors";
 import { useDialogFocus } from "../../lib/useDialogFocus";
 import { QuestionView, isFlagged } from "../QuestionView";
 import { AnswerFields, CHOICES, STATEMENTS, answerDraft, answerPatch, splitList, type AnswerDraft } from "./AnswerFields";
 import { BlocksField } from "./BlocksField";
+import { PublishCheck, countKatexErrors, formatRegradeSummary } from "./PublishCheck";
 
 const LEVELS = ["NB", "TH", "VD", "VDC"];
-const KEEP_ORDER = "Không đổi thứ tự phương án/ý: bài đã làm lưu theo chữ A–D / a–d";
 
 /** Mỗi ô soạn luôn có ít nhất một đoạn chữ để gõ vào (câu chưa có lời giải, phương án chỉ có hình). */
 const editable = (blocks: Block[]): Block[] => (blocks.some((b) => b.type === "text") ? blocks : [...blocks, { type: "text", text: "" }]);
@@ -125,12 +125,14 @@ export function QuestionEditor({
   group,
   published,
   onClose,
+  onNotice,
 }: {
   examId: string;
   q: QuestionInput;
   group?: Block[];
   published: boolean;
   onClose: () => void;
+  onNotice?: (message: string) => void;
 }) {
   const qc = useQueryClient();
   // Chụp lúc mở: tải lại nền không làm mất chữ đang gõ, và chỉ gửi đúng phần người dùng đã đổi.
@@ -139,6 +141,14 @@ export function QuestionEditor({
   const [draft, setDraft] = useState(before);
   const [blankError, setBlankError] = useState<string | null>(null);
   const [uploadingFields, setUploadingFields] = useState<Set<string>>(() => new Set());
+  const [check, setCheck] = useState<{
+    patch: Record<string, unknown>;
+    keyChanged: boolean;
+    result: QuestionEditResult;
+  } | null>(null);
+  const [katexErrors, setKatexErrors] = useState(0);
+  const previewRef = useRef<HTMLElement>(null);
+
   const setFieldUploading = (key: string, busy: boolean) =>
     setUploadingFields((prev) => {
       if (busy === prev.has(key)) return prev;
@@ -153,34 +163,63 @@ export function QuestionEditor({
     setDraft((d) => ({ ...d, ...p }));
   };
 
+  useEffect(() => {
+    if (check) return;
+    setKatexErrors(countKatexErrors(previewRef.current));
+  }, [draft, check]);
+
+  const dryRun = useMutation({
+    mutationFn: (vars: { patch: Record<string, unknown>; keyChanged: boolean }) =>
+      api<QuestionEditResult>(`/exams/${examId}/questions/${q.number}?dryRun=true`, { method: "PATCH", json: vars.patch }),
+    onSuccess: (result, vars) => {
+      save.reset();
+      setCheck({ patch: vars.patch, keyChanged: vars.keyChanged, result });
+    },
+  });
+
   const save = useMutation({
-    mutationFn: (patch: Record<string, unknown>) => api<unknown>(`/exams/${examId}/questions/${q.number}`, { method: "PATCH", json: patch }),
-    onSuccess: async () => {
-      await Promise.all([qc.invalidateQueries({ queryKey: ["exam", examId] }), qc.invalidateQueries({ queryKey: ["exams"] })]);
+    mutationFn: (patch: Record<string, unknown>) =>
+      api<QuestionEditResult>(`/exams/${examId}/questions/${q.number}`, { method: "PATCH", json: patch }),
+    onSuccess: async (res) => {
+      const msg = res && typeof res.regraded === "number" && typeof res.skipped === "number"
+        ? formatRegradeSummary(res.regraded, res.skipped)
+        : null;
+      if (msg) onNotice?.(msg);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["exam", examId] }),
+        qc.invalidateQueries({ queryKey: ["exams"] }),
+        qc.invalidateQueries({ queryKey: ["question-revisions", examId, q.number] }),
+      ]);
       onClose();
     },
   });
 
+  const busy = save.isPending || dryRun.isPending;
+
   const close = () => {
-    // Đang lưu hoặc đang tải ảnh thì không đóng: tránh mất trạng thái tải lên.
-    if (save.isPending || uploading) return;
+    // Đang lưu, đang kiểm tra hoặc đang tải ảnh thì không đóng: tránh mất trạng thái.
+    if (busy || uploading) return;
     if (!same(before, draft) && !window.confirm("Bỏ các thay đổi chưa lưu?")) return;
     onClose();
   };
   const ref = useDialogFocus<HTMLDivElement>(close);
 
   const submit = () => {
-    if (uploading) return;
-    const { patch, blank, partsChanged } = buildPatch(original, before, draft);
+    if (uploading || busy) return;
+    const { patch, blank } = buildPatch(original, before, draft);
     if (blank.length) return setBlankError(`Không được để trống: ${blank.join(", ")}.`);
     const badVar = invalidVariationFields(original, draft);
     if (badVar.length) return setBlankError(`Bảng biến thiên chưa hợp lệ ở: ${badVar.join(", ")}.`);
     if (Object.keys(patch).length === 0) return onClose();
-    if (published && partsChanged && !window.confirm(`${KEEP_ORDER}. Lưu câu này?`)) return;
-    save.mutate(patch);
+    if (published) {
+      dryRun.mutate({ patch, keyChanged: "answer" in patch || "accept" in patch });
+    } else {
+      save.mutate(patch);
+    }
   };
 
-  const error = blankError ?? (save.isError ? `Không lưu được. ${questionSaveError(save.error)}` : null);
+  const apiError = dryRun.isError ? dryRun.error : save.isError ? save.error : null;
+  const error = blankError ?? (apiError ? `Không lưu được. ${questionSaveError(apiError)}` : null);
   const id = `edit${q.number}`;
   const title = `Sửa câu ${q.number}`;
 
@@ -194,107 +233,138 @@ export function QuestionEditor({
         className="bg-white rounded-[14px] p-6 w-full max-w-[1100px] max-h-full overflow-auto flex flex-col gap-4 box-border text-ink"
       >
         <h2 className="m-0 text-lg text-navy">{title}</h2>
-        {published && (
+        {published && !check && (
           <div className="bg-warn-bg text-warn-ink rounded-lg px-3 py-2.5 text-[13px]">
-            Đề đã xuất bản: học sinh thấy nội dung mới ngay, kể cả bài đang làm và bài đã nộp. Điểm chỉ được chấm lại khi đổi đáp án.
+            Đề đã xuất bản: bản sửa chỉ áp dụng cho lượt làm mới. Bài đã làm và đang làm giữ câu cũ.
           </div>
         )}
-        <div className="flex gap-5 flex-wrap items-start">
-          <form
-            id={`${id}-form`}
-            aria-label={title}
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!save.isPending) submit();
+        {check ? (
+          <PublishCheck
+            before={original}
+            group={group}
+            result={check.result}
+            keyChanged={check.keyChanged}
+            pending={save.isPending}
+            error={save.isError ? `Không xuất bản được bản sửa. ${questionSaveError(save.error)}` : null}
+            onBack={() => {
+              save.reset();
+              setCheck(null);
             }}
-            className="flex-[1_1_380px] min-w-0 flex flex-col gap-3.5"
-          >
-            <span className="text-xs text-muted">Công thức viết theo LaTeX giữa hai dấu $…$; **đậm**, *nghiêng*.</span>
-            <BlocksField
-              label="Đề bài"
-              rows={4}
-              blocks={draft.content}
-              onChange={(content) => update({ content })}
-              onUploadingChange={(busy) => setFieldUploading("content", busy)}
-            />
-            {draft.parts.map((p, i) => (
-              <BlocksField
-                key={i}
-                label={q.type === "mcq" ? `Phương án ${CHOICES[i]}` : `Ý ${STATEMENTS[i]}`}
-                blocks={p}
-                onChange={(b) => update({ parts: draft.parts.map((x, k) => (k === i ? b : x)) })}
-                onUploadingChange={(busy) => setFieldUploading(`part-${i}`, busy)}
-              />
-            ))}
-            {q.type !== "essay" && (
-              <div className="flex items-end gap-2.5 flex-wrap bg-bg rounded-[10px] p-3">
-                <AnswerFields id={id} type={q.type} value={draft.answer} onChange={(answer) => update({ answer })} />
-              </div>
-            )}
-            <BlocksField
-              label="Lời giải"
-              rows={4}
-              blocks={draft.solution}
-              onChange={(solution) => update({ solution })}
-              onUploadingChange={(busy) => setFieldUploading("solution", busy)}
-            />
-            <div className="flex gap-2.5 flex-wrap">
-              <div className="flex flex-col gap-1 flex-[1_1_220px]">
-                <label htmlFor={`${id}-tags`} className="text-xs font-semibold">Nhãn (cách nhau bằng dấu ;)</label>
-                <input
-                  id={`${id}-tags`}
-                  value={draft.tags}
-                  onChange={(e) => update({ tags: e.target.value })}
-                  className="h-11 border border-border rounded-lg px-2.5 text-sm box-border"
+            onPublish={(regrade) => save.mutate(regrade === undefined ? check.patch : { ...check.patch, regrade })}
+          />
+        ) : (
+          <>
+            <div className="flex gap-5 flex-wrap items-start">
+              <form
+                id={`${id}-form`}
+                aria-label={title}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!busy) submit();
+                }}
+                className="flex-[1_1_380px] min-w-0 flex flex-col gap-3.5"
+              >
+                <span className="text-xs text-muted">Công thức viết theo LaTeX giữa hai dấu $…$; **đậm**, *nghiêng*.</span>
+                <BlocksField
+                  label="Đề bài"
+                  rows={4}
+                  blocks={draft.content}
+                  onChange={(content) => update({ content })}
+                  onUploadingChange={(busy) => setFieldUploading("content", busy)}
                 />
-              </div>
-              <div className="flex flex-col gap-1">
-                <label htmlFor={`${id}-level`} className="text-xs font-semibold">Mức độ</label>
-                <select
-                  id={`${id}-level`}
-                  value={draft.level}
-                  onChange={(e) => update({ level: e.target.value })}
-                  className="h-11 max-w-full border border-border rounded-lg px-2.5 text-sm bg-white box-border"
-                >
-                  <option value="">Chưa đặt</option>
-                  {(!before.level || LEVELS.includes(before.level) ? LEVELS : [...LEVELS, before.level]).map((l) => (
-                    <option key={l} value={l}>
-                      {l}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                {draft.parts.map((p, i) => (
+                  <BlocksField
+                    key={i}
+                    label={q.type === "mcq" ? `Phương án ${CHOICES[i]}` : `Ý ${STATEMENTS[i]}`}
+                    blocks={p}
+                    onChange={(b) => update({ parts: draft.parts.map((x, k) => (k === i ? b : x)) })}
+                    onUploadingChange={(busy) => setFieldUploading(`part-${i}`, busy)}
+                  />
+                ))}
+                {q.type !== "essay" && (
+                  <div className="flex items-end gap-2.5 flex-wrap bg-bg rounded-[10px] p-3">
+                    <AnswerFields id={id} type={q.type} value={draft.answer} onChange={(answer) => update({ answer })} />
+                  </div>
+                )}
+                <BlocksField
+                  label="Lời giải"
+                  rows={4}
+                  blocks={draft.solution}
+                  onChange={(solution) => update({ solution })}
+                  onUploadingChange={(busy) => setFieldUploading("solution", busy)}
+                />
+                <div className="flex gap-2.5 flex-wrap">
+                  <div className="flex flex-col gap-1 flex-[1_1_220px]">
+                    <label htmlFor={`${id}-tags`} className="text-xs font-semibold">Nhãn (cách nhau bằng dấu ;)</label>
+                    <input
+                      id={`${id}-tags`}
+                      value={draft.tags}
+                      onChange={(e) => update({ tags: e.target.value })}
+                      className="h-11 border border-border rounded-lg px-2.5 text-sm box-border"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor={`${id}-level`} className="text-xs font-semibold">Mức độ</label>
+                    <select
+                      id={`${id}-level`}
+                      value={draft.level}
+                      onChange={(e) => update({ level: e.target.value })}
+                      className="h-11 max-w-full border border-border rounded-lg px-2.5 text-sm bg-white box-border"
+                    >
+                      <option value="">Chưa đặt</option>
+                      {(!before.level || LEVELS.includes(before.level) ? LEVELS : [...LEVELS, before.level]).map((l) => (
+                        <option key={l} value={l}>
+                          {l}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                {isFlagged(original) && (
+                  <label className="min-h-11 flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={draft.unflag} onChange={(e) => update({ unflag: e.target.checked })} className="w-[18px] h-[18px]" />
+                    Bỏ cờ “Cần kiểm tra”
+                  </label>
+                )}
+              </form>
+              <section ref={previewRef} aria-label="Xem trước" className="flex-[1_1_380px] min-w-0 bg-bg rounded-xl p-3 flex flex-col gap-2 lg:sticky lg:top-0">
+                <h3 className="m-0 text-sm text-navy">Xem trước</h3>
+                {katexErrors > 0 && (
+                  <div role="status" className="bg-warn-bg border border-warn-line text-warn-ink rounded-lg px-2.5 py-2 text-xs font-semibold">
+                    {`Có công thức không hiển thị được (${katexErrors} chỗ).`}
+                  </div>
+                )}
+                <QuestionView q={previewQuestion(original, before, draft)} group={group} showAnswer preview />
+              </section>
             </div>
-            {isFlagged(original) && (
-              <label className="min-h-11 flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={draft.unflag} onChange={(e) => update({ unflag: e.target.checked })} className="w-[18px] h-[18px]" />
-                Bỏ cờ “Cần kiểm tra”
-              </label>
+            {error && (
+              <div role="alert" className="bg-bad-bg text-bad rounded-lg px-3 py-2.5 text-[13px]">
+                {error}
+              </div>
             )}
-          </form>
-          <section aria-label="Xem trước" className="flex-[1_1_380px] min-w-0 bg-bg rounded-xl p-3 flex flex-col gap-2 lg:sticky lg:top-0">
-            <h3 className="m-0 text-sm text-navy">Xem trước</h3>
-            <QuestionView q={previewQuestion(original, before, draft)} group={group} showAnswer preview />
-          </section>
-        </div>
-        {error && (
-          <div role="alert" className="bg-bad-bg text-bad rounded-lg px-3 py-2.5 text-[13px]">
-            {error}
-          </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={close} disabled={busy || uploading} className="min-h-11 px-4 rounded-[10px] border border-border bg-white text-sm font-semibold text-navy">
+                Huỷ
+              </button>
+              <button
+                type="submit"
+                form={`${id}-form`}
+                disabled={busy || uploading}
+                className="min-h-11 px-4 rounded-[10px] border-none bg-navy text-white text-sm font-semibold disabled:opacity-45"
+              >
+                {dryRun.isPending
+                  ? "Đang kiểm tra…"
+                  : save.isPending
+                    ? "Đang lưu…"
+                    : uploading
+                      ? "Đang tải ảnh…"
+                      : published
+                        ? "Kiểm tra trước khi xuất bản"
+                        : "Lưu câu"}
+              </button>
+            </div>
+          </>
         )}
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={close} disabled={save.isPending || uploading} className="min-h-11 px-4 rounded-[10px] border border-border bg-white text-sm font-semibold text-navy">
-            Huỷ
-          </button>
-          <button
-            type="submit"
-            form={`${id}-form`}
-            disabled={save.isPending || uploading}
-            className="min-h-11 px-4 rounded-[10px] border-none bg-navy text-white text-sm font-semibold disabled:opacity-45"
-          >
-            {save.isPending ? "Đang lưu…" : uploading ? "Đang tải ảnh…" : "Lưu câu"}
-          </button>
-        </div>
       </div>
     </div>
   );

@@ -36,6 +36,8 @@ const MESSAGES: Record<string, string> = {
   ai_running: "AI đang chấm bài này. Đợi một lúc rồi thử lại.",
   already_confirmed: "Câu này đã được xác nhận điểm.",
   not_pdf_document: "Tài liệu này không phải file PDF.",
+  regrade_choice_required: "Đề đã có bài làm: hãy chọn có chấm lại bài cũ hay không.",
+  exam_has_attempts: "Đề đã có học sinh làm nên không nhập đè được. Hãy sửa từng câu hoặc dùng mã đề khác.",
 };
 
 /** Thông báo tiếng Việt cho lỗi API phía giáo viên; không bao giờ lộ mã lỗi thô. */

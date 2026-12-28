@@ -2,11 +2,13 @@ import { PlaceInCatalog } from "../../components/teacher/PlaceInCatalog";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { examSections, sectionLabel, type Block, type QuestionInput, type QuestionStat, type QuestionStatsView } from "@ttc/core";
+import { examSections, sectionLabel, type Block, type QuestionEditResult, type QuestionInput, type QuestionStat, type QuestionStatsView } from "@ttc/core";
 import { QuestionView, isFlagged } from "../../components/QuestionView";
 import { RichContent } from "../../components/RichContent";
 import { AnswerFields, CHOICES, STATEMENTS, answerDraft, answerPatch } from "../../components/teacher/AnswerFields";
+import { RegradeChoice, formatRegradeSummary } from "../../components/teacher/PublishCheck";
 import { QuestionEditor } from "../../components/teacher/QuestionEditor";
+import { RevisionHistory } from "../../components/teacher/RevisionHistory";
 import { RubricEditor } from "../../components/teacher/RubricEditor";
 import { api, ApiError, errorMessage } from "../../lib/api";
 import { questionSaveError } from "../../lib/question-errors";
@@ -17,7 +19,7 @@ import { StatusChip } from "./Exams";
 
 const isAssigned = (e: unknown) => e instanceof ApiError && e.status === 409 && e.code === "exam_assigned";
 
-type Patch = { answer?: unknown; accept?: string[]; tags?: string[] };
+type Patch = { answer?: unknown; accept?: string[]; tags?: string[]; regrade?: boolean };
 
 function QuickEdit({
   q,
@@ -130,14 +132,36 @@ function EditableQuestion({
   const flagged = isFlagged(q);
   const [open, setOpen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [regradePrompt, setRegradePrompt] = useState<{ patch: Patch; attempts: number } | null>(null);
+  const [regradeChoice, setRegradeChoice] = useState<boolean | null>(null);
   const save = useMutation({
-    mutationFn: (p: Patch) => api<unknown>(`/exams/${examId}/questions/${q.number}`, { method: "PATCH", json: p }),
-    onSuccess: async () => {
+    mutationFn: (p: Patch) => api<QuestionEditResult>(`/exams/${examId}/questions/${q.number}`, { method: "PATCH", json: p }),
+    onSuccess: async (res) => {
       setOpen(false);
-      await Promise.all([qc.invalidateQueries({ queryKey: ["exam", examId] }), qc.invalidateQueries({ queryKey: ["exams"] })]);
+      setRegradePrompt(null);
+      setRegradeChoice(null);
+      const msg = res && typeof res.regraded === "number" && typeof res.skipped === "number"
+        ? formatRegradeSummary(res.regraded, res.skipped)
+        : null;
+      if (msg) setNotice(msg);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["exam", examId] }),
+        qc.invalidateQueries({ queryKey: ["exams"] }),
+        qc.invalidateQueries({ queryKey: ["question-revisions", examId, q.number] }),
+      ]);
+    },
+    onError: (e, vars) => {
+      if (e instanceof ApiError && e.status === 409 && e.code === "regrade_choice_required") {
+        const attempts = (e.body as { attempts?: number } | null)?.attempts;
+        setRegradePrompt({ patch: vars, attempts: typeof attempts === "number" ? attempts : 0 });
+        setRegradeChoice(null);
+      }
     },
   });
   const editing = flagged || open;
+  const quickError = save.isError && !regradePrompt ? `Không lưu được. ${questionSaveError(save.error)}` : null;
   return (
     <>
       <QuestionView
@@ -146,6 +170,11 @@ function EditableQuestion({
         footer={
           <>
             {stat && <QuestionStatLine q={q} stat={stat} />}
+            {notice && (
+              <div role="status" className="bg-ok-soft text-ok rounded-lg px-3 py-2 text-[13px] font-medium">
+                {notice}
+              </div>
+            )}
             {q.type === "essay" && <RubricEditor key={JSON.stringify(q.rubric)} examId={examId} number={q.number} rubric={q.rubric} />}
             {q.type !== "essay" && editing && (
               // key: đáp án đổi từ hộp "Sửa câu" thì form nhanh nạp lại, không giữ giá trị cũ.
@@ -154,9 +183,46 @@ function EditableQuestion({
                 q={q}
                 flagged={flagged}
                 saving={save.isPending}
-                error={save.isError ? `Không lưu được. ${questionSaveError(save.error)}` : null}
-                onSave={(p) => save.mutate(p)}
+                error={quickError}
+                onSave={(p) => {
+                  setRegradePrompt(null);
+                  setNotice(null);
+                  save.mutate(p);
+                }}
               />
+            )}
+            {regradePrompt && (
+              <div className="flex flex-col gap-2.5">
+                <RegradeChoice
+                  attempts={regradePrompt.attempts}
+                  value={regradeChoice}
+                  onChange={setRegradeChoice}
+                  disabled={save.isPending}
+                  name={`quick-regrade-${q.number}`}
+                />
+                <div className="flex gap-2 justify-end">
+                  <button
+                    type="button"
+                    disabled={save.isPending}
+                    onClick={() => {
+                      setRegradePrompt(null);
+                      setRegradeChoice(null);
+                      save.reset();
+                    }}
+                    className="min-h-11 px-3.5 rounded-lg border border-border bg-white text-[13px] font-semibold text-navy"
+                  >
+                    Huỷ
+                  </button>
+                  <button
+                    type="button"
+                    disabled={save.isPending || regradeChoice === null}
+                    onClick={() => save.mutate({ ...regradePrompt.patch, regrade: regradeChoice! })}
+                    className="min-h-11 px-3.5 rounded-lg border-none bg-blue text-white text-[13px] font-semibold disabled:opacity-45"
+                  >
+                    {save.isPending ? "Đang lưu…" : "Xác nhận"}
+                  </button>
+                </div>
+              </div>
             )}
             <div className="flex gap-2 flex-wrap">
               <button
@@ -177,13 +243,29 @@ function EditableQuestion({
                   Sửa đáp án
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => setHistoryOpen(true)}
+                className="min-h-11 px-3 rounded-lg border border-border bg-white text-[13px] font-semibold text-navy"
+                aria-label={`Lịch sử câu ${q.number}`}
+              >
+                Lịch sử
+              </button>
             </div>
           </>
         }
       />
       {editorOpen && (
-        <QuestionEditor examId={examId} q={q} group={group} published={published} onClose={() => setEditorOpen(false)} />
+        <QuestionEditor
+          examId={examId}
+          q={q}
+          group={group}
+          published={published}
+          onClose={() => setEditorOpen(false)}
+          onNotice={setNotice}
+        />
       )}
+      {historyOpen && <RevisionHistory examId={examId} number={q.number} onClose={() => setHistoryOpen(false)} />}
     </>
   );
 }
