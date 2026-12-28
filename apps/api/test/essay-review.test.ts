@@ -96,7 +96,7 @@ describe("unconfirmed attempts are never counted", () => {
   });
   it("regrading an objective question does not set a score on an awaiting attempt; confirm uses the new key", async () => {
     const { a } = await submitWithEssay();
-    await h.req("PATCH", `/exams/${fx.examId}/questions/1`, { cookie: fx.t.cookie, body: { answer: "B" } });
+    await h.req("PATCH", `/exams/${fx.examId}/questions/1`, { cookie: fx.t.cookie, body: { answer: "B", regrade: true } });
     expect((await h.db.select().from(attempts).where(eq(attempts.id, a)))[0]!.score).toBeNull();
     await confirm(a, 2, [0.75, 0.75, 0.5]);
     expect((await h.db.select().from(attempts).where(eq(attempts.id, a)))[0]!.score).toBe(2);

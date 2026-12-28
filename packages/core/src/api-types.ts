@@ -1,7 +1,7 @@
 import type { CatalogPurpose, ClassGrade, LibraryFilter, Track } from "./catalog";
 import type { Block } from "./content";
 import type { AiErrorCode, AiProvider, AiStep, RubricStep } from "./essay";
-import type { QuestionInput } from "./format";
+import type { Issue, QuestionInput } from "./format";
 import type { AnswerResponse } from "./grading";
 
 /** Đáp án của câu máy chấm (tự luận không có). */
@@ -165,3 +165,9 @@ export type EssayReviewView = { ref: EssayRef; studentName: string; className: s
   ai: { status: AiStatus; provider: AiProvider | null; model: string | null; steps: AiStep[] | null; note: string | null;
     error: { code: AiErrorCode; message: string } | null; finishedAt: string | null };
   aiAvailable: boolean };
+
+export type QuestionEditResult = {
+  question: QuestionInput; regraded: number; skipped: number;
+  warnings: Issue[]; impact: { attempts: number; inProgress: number; newRevision: boolean };
+};
+export type QuestionRevision = { lastRevision: number; replacedAt: string; replacedBy: string | null; attempts: number; question: QuestionInput };

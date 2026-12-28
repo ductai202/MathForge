@@ -162,7 +162,7 @@ describe("P2 journey (end to end)", () => {
     expect(full.attempt.score).toBe(scoreBefore);
 
     // 8. Giáo viên sửa đáp án câu 1 (B -> C): điểm của A giảm 1.
-    const patch = await req("PATCH", `/exams/${examId}/questions/1`, { cookie: T.cookie, body: { answer: "C" } });
+    const patch = await req("PATCH", `/exams/${examId}/questions/1`, { cookie: T.cookie, body: { answer: "C", regrade: true } });
     expect(patch.status).toBe(200);
     expect((await j(patch)).regraded).toBe(1); // chỉ bài của A đổi điểm (B chọn A: sai cả trước và sau)
     const after = await j(await req("GET", `/attempts/${attA}/result`, { cookie: Acookie }));

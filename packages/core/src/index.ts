@@ -1,5 +1,6 @@
 export * from "./content";
 export * from "./variation";
+export * from "./question-checks";
 export * from "./format";
 export * from "./essay";
 export * from "./markup";

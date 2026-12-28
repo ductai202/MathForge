@@ -1,6 +1,8 @@
-import { and, asc, gte, inArray } from "drizzle-orm";
+import type { QuestionRevision } from "@ttc/core";
+import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { questionRevisions, type questions } from "../db/schema";
+import { assignments, attempts, questionRevisions, type questions } from "../db/schema";
+import { rowToQuestion } from "./mapping";
 
 export type QuestionRow = typeof questions.$inferSelect;
 export type QuestionRevisionRow = typeof questionRevisions.$inferSelect;
@@ -38,4 +40,42 @@ export async function overlayRevisions(db: Db, rows: QuestionRow[], revision: nu
     const rev = firstByQ.get(q.id);
     return rev ? applyRevision(q, rev) : q;
   });
+}
+
+/** Liệt kê mọi bản cũ của câu hỏi (mới nhất trước), kèm số attempt ghim vào từng bản. */
+export async function listQuestionRevisions(
+  db: Db,
+  examId: string,
+  q: QuestionRow,
+  groupKey: string | null,
+): Promise<QuestionRevision[]> {
+  const revs = await db
+    .select()
+    .from(questionRevisions)
+    .where(eq(questionRevisions.questionId, q.id))
+    .orderBy(asc(questionRevisions.lastRevision));
+  if (revs.length === 0) return [];
+
+  const attCounts = await db
+    .select({ rev: attempts.examRevision, n: sql<number>`count(*)::int` })
+    .from(attempts)
+    .innerJoin(assignments, eq(assignments.id, attempts.assignmentId))
+    .where(eq(assignments.examId, examId))
+    .groupBy(attempts.examRevision);
+
+  const items: QuestionRevision[] = revs.map((rev, i) => {
+    const prev = i === 0 ? 0 : revs[i - 1]!.lastRevision;
+    let count = 0;
+    for (const a of attCounts) {
+      if (a.rev > prev && a.rev <= rev.lastRevision) count += a.n;
+    }
+    return {
+      lastRevision: rev.lastRevision,
+      replacedAt: rev.replacedAt.toISOString(),
+      replacedBy: rev.replacedBy ?? null,
+      attempts: count,
+      question: rowToQuestion(applyRevision(q, rev), groupKey),
+    };
+  });
+  return items.reverse();
 }
