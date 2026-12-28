@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { sql } from "drizzle-orm";
 import type { Db } from "../src/db/client";
-import { classes, documents, exams, questions } from "../src/db/schema";
+import { classes, documentClasses, documents, exams, questions } from "../src/db/schema";
 import { createTestDb, seedUser } from "./helpers";
 
 async function rejectsWith(p: PromiseLike<unknown>, constraint: string): Promise<void> {
@@ -82,10 +82,8 @@ describe("schema p4", () => {
     await rejectsWith(doc({ r2Key: null }), "documents_kind_fields_check");
   });
 
-  it("rejects visibility class without classId, and public with classId", async () => {
-    await rejectsWith(doc({ visibility: "class", classId: null }), "documents_visibility_class_check");
-    await rejectsWith(doc({ visibility: "public", classId: classId }), "documents_visibility_class_check");
-    await doc({ visibility: "class", classId });
+  it("allows visibility class with null classId (classes live in document_classes)", async () => {
+    await doc({ visibility: "class", classId: null });
   });
 
   it("rejects unknown kind and visibility", async () => {
@@ -98,9 +96,11 @@ describe("schema p4", () => {
     await rejectsWith(doc({ videoUrl: "https://youtu.be/abc" }), "documents_kind_fields_check");
   });
 
-  it("FK has no cascade: deleting a class or teacher that owns documents is rejected", async () => {
-    await doc({ visibility: "class", classId });
-    await rejectsWith(db.delete(classes).where(sql`id = ${classId}`), "documents_class_id_classes_id_fk");
+  it("deleting a class cascades document_classes; deleting a teacher that owns documents is rejected", async () => {
+    const [d] = await doc({ visibility: "class", classId: null }).returning({ id: documents.id });
+    await db.insert(documentClasses).values({ documentId: d!.id, classId });
+    await db.delete(classes).where(sql`id = ${classId}`);
+    expect((await db.select().from(documentClasses)).length).toBe(0);
     await rejectsWith(db.execute(sql`delete from users where id = ${teacherId}`), "foreign key");
     expect((await db.select().from(documents)).length).toBe(1);
   });

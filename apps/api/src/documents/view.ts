@@ -1,10 +1,10 @@
 import { classLabel, type DocKind, type DocVisibility, type StudentDocument, type TeacherDocument } from "@ttc/core";
-import { classes, documents } from "../db/schema";
+import { documents } from "../db/schema";
 import { asciiFileName } from "../export/respond";
 
 /**
  * Cột đọc ra cho payload. Cố ý không có `r2Key` (khoá R2 không bao giờ ra khỏi máy chủ) và không có
- * `teacherId`. Dùng kèm `leftJoin(classes, eq(classes.id, documents.classId))`.
+ * `teacherId`.
  */
 export const docColumns = {
   id: documents.id,
@@ -16,8 +16,6 @@ export const docColumns = {
   videoUrl: documents.videoUrl,
   videoMinutes: documents.videoMinutes,
   visibility: documents.visibility,
-  classId: documents.classId,
-  className: classes.name,
   downloads: documents.downloads,
   createdAt: documents.createdAt,
   updatedAt: documents.updatedAt,
@@ -33,8 +31,6 @@ export type DocRow = {
   videoUrl: string | null;
   videoMinutes: number | null;
   visibility: string;
-  classId: string | null;
-  className: string | null;
   downloads: number;
   createdAt: Date;
   updatedAt: Date;
@@ -42,7 +38,7 @@ export type DocRow = {
 
 export const fileUrl = (id: string) => `/api/v1/documents/${id}/file`;
 
-export function toTeacherDocument(r: DocRow): TeacherDocument {
+export function toTeacherDocument(r: DocRow, classesList: { id: string; name: string }[]): TeacherDocument {
   return {
     id: r.id,
     title: r.title,
@@ -53,8 +49,7 @@ export function toTeacherDocument(r: DocRow): TeacherDocument {
     videoUrl: r.videoUrl,
     videoMinutes: r.videoMinutes,
     visibility: r.visibility as DocVisibility,
-    classId: r.classId,
-    className: r.className,
+    classes: classesList,
     downloads: r.downloads,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
@@ -66,7 +61,7 @@ export function audienceLabel(visibility: string, className: string | null): str
   return visibility === "students" ? "Mọi học sinh" : "Công khai";
 }
 
-export function toStudentDocument(r: DocRow): StudentDocument {
+export function toStudentDocument(r: DocRow & { className: string | null }): StudentDocument {
   return {
     id: r.id,
     title: r.title,

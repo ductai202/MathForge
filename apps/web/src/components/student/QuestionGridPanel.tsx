@@ -1,14 +1,16 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { cellLabel, type NavCell } from "./QuestionNavSheet";
+import { SectionBreak } from "./SectionBreak";
 
-export type GridTone = "done" | "flagged" | "blank" | "correct" | "wrong";
-export type GridCell = { position: number; tone: GridTone; label: string };
+export type GridTone = "done" | "flagged" | "blank" | "correct" | "partial" | "wrong";
+export type GridCell = { position: number; tone: GridTone; label: string; section?: string };
 
 const TONE: Record<GridTone, string> = {
   done: "bg-navy text-white",
   flagged: "bg-warn-chip text-warn-ink",
   blank: "bg-white text-ink",
   correct: "bg-ok text-white",
+  partial: "bg-warn-bg text-warn-ink",
   wrong: "bg-bad text-white",
 };
 
@@ -17,6 +19,7 @@ const BORDER: Record<GridTone, string> = {
   flagged: "border border-warn-border",
   blank: "border border-border",
   correct: "border-none",
+  partial: "border border-warn-border",
   wrong: "border-none",
 };
 
@@ -25,6 +28,7 @@ export function testCells(cells: NavCell[]): GridCell[] {
     position: c.position,
     tone: c.flagged ? "flagged" : c.answered ? "done" : "blank",
     label: cellLabel(c),
+    section: c.section,
   }));
 }
 
@@ -49,19 +53,21 @@ export function QuestionGridPanel({
       <div className="bg-white rounded-xl p-4 flex flex-col gap-2.5 shadow-[0_1px_2px_rgba(7,59,82,0.08)]">
         {top}
         <div className="grid grid-cols-5 gap-2">
-          {cells.map((c) => {
+          {cells.map((c, i) => {
             const on = c.position === current;
             return (
-              <button
-                key={c.position}
-                type="button"
-                aria-label={c.label}
-                aria-current={on ? "true" : undefined}
-                onClick={() => onPick(c.position)}
-                className={`h-10 rounded-lg text-[13px] box-border ${TONE[c.tone]} ${on ? "border-2 border-blue font-extrabold" : BORDER[c.tone]}`}
-              >
-                {c.position}
-              </button>
+              <Fragment key={c.position}>
+                <SectionBreak cells={cells} index={i} />
+                <button
+                  type="button"
+                  aria-label={c.label}
+                  aria-current={on ? "true" : undefined}
+                  onClick={() => onPick(c.position)}
+                  className={`h-10 rounded-lg text-[13px] box-border ${TONE[c.tone]} ${on ? "border-2 border-blue font-extrabold" : BORDER[c.tone]}`}
+                >
+                  {c.position}
+                </button>
+              </Fragment>
             );
           })}
         </div>

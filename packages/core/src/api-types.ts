@@ -1,7 +1,7 @@
 import type { CatalogPurpose, ClassGrade, LibraryFilter, Track } from "./catalog";
 import type { Block } from "./content";
 import type { AiErrorCode, AiProvider, AiStep, RubricStep } from "./essay";
-import type { QuestionInput } from "./format";
+import type { Issue, QuestionInput } from "./format";
 import type { AnswerResponse } from "./grading";
 
 /** Đáp án của câu máy chấm (tự luận không có). */
@@ -12,6 +12,7 @@ export type Reveal = "after_submit" | "after_due" | "never";
 export type Me = { id: string; role: "teacher" | "student"; username: string; displayName: string;
   phone: string | null; mustChangePassword: boolean };
 export type StudentItem = { position: number; number: number; type: "mcq" | "true_false" | "short_answer" | "essay";
+  /** Phần của đề (1 = I), chỉ có khi đề chia phần và thứ tự của bài làm không trộn lẫn các phần. */ section?: number;
   maxPoints?: number; groupKey: string | null; content: Block[]; choices?: { key: Letter; content: Block[] }[]; statements?: Block[][] };
 export type EssayImage = { id: string; url: string };
 export type SavedAnswer = { number: number; response: AnswerResponse | null; flagged: boolean };
@@ -23,11 +24,11 @@ export type AttemptView = { attempt: { id: string; assignmentId: string; mode: A
   essayImages: Record<string, EssayImage[]> };
 export type EssayResult = { text: string; images: EssayImage[]; review: { points: number; maxPoints: number;
   steps: { text: string; max: number; points: number }[]; comment: string | null } | null };
-export type ResultQuestion = StudentItem & { essay?: EssayResult; response: AnswerResponse | null; correct: boolean; points: number;
+export type ResultQuestion = StudentItem & { essay?: EssayResult; /** Số ý đúng (0..4), chỉ ở câu đúng/sai. */ tfCorrect?: number; response: AnswerResponse | null; correct: boolean; points: number;
   answer?: AnswerKey; accept?: string[]; solution?: Block[]; videoUrl?: string | null };
 export type ResultView = { attempt: { id: string; mode: AssignmentMode; startedAt: string; submittedAt: string;
   autoSubmitted: boolean; durationSeconds: number; score: number | null; status: "submitted" | "awaiting_review"; maxScore: number; examTitle: string; studentName: string };
-  summary: { correct: number; wrong: number; blank: number; /** Tự luận chấm được một phần điểm. */ partial?: number }; byTag: { tag: string; correct: number; total: number }[];
+  summary: { correct: number; wrong: number; blank: number; /** Tự luận được một phần điểm, hoặc cụm đúng/sai đúng 1–3 ý. */ partial?: number }; byTag: { tag: string; correct: number; total: number }[];
   reveal: "full" | "pending" | "score_only" | "awaiting_review"; revealAt: string | null; questions: ResultQuestion[] };
 export type StudentAssignment = { id: string; examTitle: string; mode: AssignmentMode; className: string | null;
   questionCount: number; durationMinutes: number | null; opensAt: string; dueAt: string | null; maxAttempts: number | null;
@@ -85,7 +86,7 @@ export type GuestRow = { id: string; name: string; phone: string; school: string
   maxScore: number | null; startedAt: string; submittedAt: string | null; status: GuestStatus; callbackRequestedAt: string | null };
 export type GuestListView = { total: number; counts: { all: number; wants_callback: number; new: number };
   page: number; pageSize: number; rows: GuestRow[] };
-export type TeacherDefaults = { shuffle: boolean; revealAfterDue: boolean; autoApprove: boolean };
+export type TeacherDefaults = { /** Trộn thứ tự câu. */ shuffle: boolean; shuffleChoices: boolean; revealAfterDue: boolean; autoApprove: boolean };
 export type TeacherSettings = { displayName: string; username: string; logoUrl: string | null; cta: GuestCta; defaults: TeacherDefaults };
 export type TeacherSettingsInput = { displayName: string; logoAssetId?: string | null; cta: GuestCta; defaults: TeacherDefaults };
 
@@ -107,7 +108,7 @@ export type DocKind = "pdf" | "video";
 export type DocVisibility = "class" | "students" | "public";
 export type TeacherDocument = { id: string; title: string; category: string; kind: DocKind; bytes: number | null;
   pageCount: number | null; videoUrl: string | null; videoMinutes: number | null; visibility: DocVisibility;
-  classId: string | null; className: string | null; downloads: number; createdAt: string; updatedAt: string };
+  classes: { id: string; name: string }[]; downloads: number; createdAt: string; updatedAt: string };
 export type TeacherDocumentList = { items: TeacherDocument[]; usedBytes: number; quotaBytes: number };
 export type StudentDocument = { id: string; title: string; category: string; kind: DocKind; bytes: number | null;
   pageCount: number | null; videoUrl: string | null; videoMinutes: number | null; audience: string;
@@ -164,3 +165,9 @@ export type EssayReviewView = { ref: EssayRef; studentName: string; className: s
   ai: { status: AiStatus; provider: AiProvider | null; model: string | null; steps: AiStep[] | null; note: string | null;
     error: { code: AiErrorCode; message: string } | null; finishedAt: string | null };
   aiAvailable: boolean };
+
+export type QuestionEditResult = {
+  question: QuestionInput; regraded: number; skipped: number;
+  warnings: Issue[]; impact: { attempts: number; inProgress: number; newRevision: boolean };
+};
+export type QuestionRevision = { lastRevision: number; replacedAt: string; replacedBy: string | null; attempts: number; question: QuestionInput };

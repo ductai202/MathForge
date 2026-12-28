@@ -358,8 +358,7 @@ describe("POST /documents/pdf", () => {
       videoUrl: null,
       videoMinutes: null,
       visibility: "class",
-      classId: classA1,
-      className: "Luyện thi A1",
+      classes: [{ id: classA1, name: "Luyện thi A1" }],
       downloads: 0,
     });
     const row = await docRow(d.id);
@@ -781,7 +780,13 @@ describe("teacher management", () => {
     });
     expect(ok.status).toBe(201);
     const v = await j(ok);
-    expect(v).toMatchObject({ kind: "video", videoUrl: "https://youtu.be/abc", videoMinutes: 25, bytes: null, classId: classA2 });
+    expect(v).toMatchObject({
+      kind: "video",
+      videoUrl: "https://youtu.be/abc",
+      videoMinutes: 25,
+      bytes: null,
+      classes: [{ id: classA2 }],
+    });
     expect((await getFile(v.id, tA.cookie)).status).toBe(404);
     const mine = await j(await call("GET", "/me/documents", { cookie: viewers.otherClass }));
     expect(mine.find((d: any) => d.id === v.id)).toMatchObject({ fileUrl: null, videoUrl: "https://youtu.be/abc" });
@@ -810,7 +815,7 @@ describe("teacher management", () => {
     expect(list.quotaBytes).toBe(STORAGE_QUOTA_BYTES);
     const f = await j(await call("GET", `/documents?classId=${classA1}`, { cookie: tA.cookie }));
     expect(f.items.length).toBeGreaterThan(0);
-    expect(f.items.every((d: any) => d.classId === classA1)).toBe(true);
+    expect(f.items.every((d: any) => d.classes.some((c: any) => c.id === classA1))).toBe(true);
     expect((await call("GET", "/documents?classId=zzz", { cookie: tA.cookie })).status).toBe(400);
     expect((await call("GET", "/documents", { cookie: viewers.active })).status).toBe(403);
     const bList = await j(await call("GET", "/documents", { cookie: tB.cookie }));
@@ -826,12 +831,17 @@ describe("teacher management", () => {
     });
     expect(r.status).toBe(200);
     const u = await j(r);
-    expect(u).toMatchObject({ title: "Đổi tên", category: "Sách tóm tắt", visibility: "class", classId: classA1, className: "Luyện thi A1" });
+    expect(u).toMatchObject({
+      title: "Đổi tên",
+      category: "Sách tóm tắt",
+      visibility: "class",
+      classes: [{ id: classA1, name: "Luyện thi A1" }],
+    });
     expect(Date.parse(u.updatedAt)).toBe(h.clock.now.getTime());
     expect((await getFile(d.id)).status).toBe(404);
-    // về "students": classId tự bỏ
+    // về "students": danh sách lớp tự bỏ
     const s = await j(await call("PATCH", `/documents/${d.id}`, { cookie: tA.cookie, body: { visibility: "students" } }));
-    expect(s).toMatchObject({ visibility: "students", classId: null, className: null });
+    expect(s).toMatchObject({ visibility: "students", classes: [] });
     for (const body of [
       { visibility: "class", classId: classB1 },
       { visibility: "class" },

@@ -1,4 +1,4 @@
-import type { CommonWrong, StudentItem } from "@ttc/core";
+import { sectionLabel, type CommonWrong, type StudentItem } from "@ttc/core";
 
 const TZ = "Asia/Ho_Chi_Minh";
 
@@ -54,6 +54,12 @@ export function formatDayMonthTime(iso: string | null | undefined): string {
 /** Số có dấu phẩy thập phân, tối đa 2 chữ số: 7.5 -> "7,5", 38 -> "38". */
 export function formatScore(n: number): string {
   return n.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
+}
+
+/** "Đúng một phần – 3/4 ý – 0,50 điểm": cụm đúng/sai đúng 1–3 ý. */
+export function tfPartialLabel(count: number, points: number): string {
+  const p = points.toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `Đúng một phần – ${count}/4 ý – ${p} điểm`;
 }
 
 /** "Thứ Tư, 16/12/2026" (giờ Việt Nam). */
@@ -127,6 +133,11 @@ export function initials(name: string): string {
 }
 
 const ITEM_TYPE_LABEL = { mcq: "Trắc nghiệm", true_false: "Đúng / Sai", short_answer: "Trả lời ngắn", essay: "Tự luận" } as const;
+
+/** "Phần I · Trắc nghiệm", hoặc undefined khi đề không chia phần. */
+export function itemSection(item: Pick<StudentItem, "section" | "type">): string | undefined {
+  return item.section ? sectionLabel(item.section, item.type) : undefined;
+}
 
 /** Nhãn loại câu của học sinh: tự luận kèm điểm tối đa ("Tự luận · 2 điểm"). */
 export function itemTypeLabel(item: Pick<StudentItem, "type" | "maxPoints">): string {

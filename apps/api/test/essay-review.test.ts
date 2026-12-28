@@ -1,8 +1,10 @@
 import { strFromU8, unzipSync } from "fflate";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { finalizeExpired } from "../src/attempts/finalize";
-import { attempts, essayReviews } from "../src/db/schema";
+import { attempts, essayReviews, exams, questionRevisions, questions } from "../src/db/schema";
+import { buildGradeInput } from "../src/grading/run";
+import { aiSecrets } from "../src/grading/secrets";
 import { seedEssayExam, type EssayFx } from "./essay-fixture";
 import { createHarness, type Harness } from "./harness";
 import { j } from "./helpers";
@@ -94,7 +96,7 @@ describe("unconfirmed attempts are never counted", () => {
   });
   it("regrading an objective question does not set a score on an awaiting attempt; confirm uses the new key", async () => {
     const { a } = await submitWithEssay();
-    await h.req("PATCH", `/exams/${fx.examId}/questions/1`, { cookie: fx.t.cookie, body: { answer: "B" } });
+    await h.req("PATCH", `/exams/${fx.examId}/questions/1`, { cookie: fx.t.cookie, body: { answer: "B", regrade: true } });
     expect((await h.db.select().from(attempts).where(eq(attempts.id, a)))[0]!.score).toBeNull();
     await confirm(a, 2, [0.75, 0.75, 0.5]);
     expect((await h.db.select().from(attempts).where(eq(attempts.id, a)))[0]!.score).toBe(2);
@@ -230,5 +232,44 @@ describe("library badge", () => {
     await h.db.insert(catalogItems).values({ nodeId: n!.id, examId: fx.examId, purpose: "graded", searchText: "de" });
     const items = await j(await h.req("GET", `/catalog/nodes/${n!.id}/items`, { cookie: fx.t.cookie }));
     expect(items[0].badge).toBe("TỰ LUẬN");
+  });
+});
+
+describe("pinned essay revision", () => {
+  it("GET /teacher/essays/:attempt/2 and buildGradeInput keep the pinned prompt after question content changes", async () => {
+    const { a } = await submitWithEssay();
+    const [ex] = await h.db.select().from(exams).where(eq(exams.id, fx.examId));
+    const [q2] = await h.db.select().from(questions).where(and(eq(questions.examId, fx.examId), eq(questions.number, 2)));
+    await h.db.insert(questionRevisions).values({
+      questionId: q2!.id,
+      lastRevision: ex!.revision,
+      content: q2!.content,
+      choices: q2!.choices,
+      statements: q2!.statements,
+      answer: q2!.answer,
+      accept: q2!.accept,
+      solution: q2!.solution,
+      replacedAt: h.clock.now,
+      replacedBy: fx.t.id,
+    });
+    await h.db
+      .update(questions)
+      .set({ content: [{ type: "text", text: "Đề tự luận mới" }] })
+      .where(eq(questions.id, q2!.id));
+    await h.db.update(exams).set({ revision: ex!.revision + 1 }).where(eq(exams.id, fx.examId));
+
+    const d = await j(await h.req("GET", `/teacher/essays/${a}/2`, { cookie: fx.t.cookie }));
+    expect(d.question.content).toEqual(q2!.content);
+
+    const built = await buildGradeInput(
+      h.db,
+      { attemptId: a, number: 2 },
+      { secrets: aiSecrets("test-secret-test-secret-test-secret-0123456789")!, origin: "https://ttc.example.com", now: h.clock.now },
+    );
+    expect(built.ok).toBe(true);
+    if (built.ok) {
+      expect(built.input.text).toContain("Chứng minh MA + MB + MC + MD = 4MO");
+      expect(built.input.text).not.toContain("Đề tự luận mới");
+    }
   });
 });

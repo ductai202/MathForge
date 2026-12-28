@@ -31,6 +31,14 @@ function blocksText(blocks: Block[] | undefined): string[] {
   for (const b of blocks ?? []) {
     if (b.type === "text") out.push(b.text);
     else if (b.type === "table") for (const row of b.rows) for (const cell of row) out.push(cell.text);
+    else if (b.type === "variation") {
+      for (const p of b.points) {
+        out.push(p.x);
+        if (p.f) out.push(p.f.text);
+        if (p.left) out.push(p.left.text);
+        if (p.right) out.push(p.right.text);
+      }
+    }
   }
   return out;
 }

@@ -5,6 +5,7 @@ import {
 import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { assignments, attemptAnswers, attempts, essayReviews, exams, questionGroups, questions, users } from "../db/schema";
+import { overlayRevisions } from "../exams/revisions";
 import { isObject, isUuid } from "../util";
 import { essayImagesOf } from "./images";
 
@@ -115,6 +116,7 @@ export async function essayReview(db: Db, teacherId: string, ref: EssayRef, ai: 
         where cm.user_id = ${attempts.studentId} and cm.status = 'active' and cl.teacher_id = ${teacherId} order by cl.name limit 1)`,
       examTitle: exams.title,
       submittedAt: attempts.submittedAt,
+      examRevision: attempts.examRevision,
       q: questions,
       groupContent: questionGroups.content,
     })
@@ -129,7 +131,8 @@ export async function essayReview(db: Db, teacherId: string, ref: EssayRef, ai: 
     .limit(1);
   if (!r || r.submittedAt == null) return null;
 
-  const [list, imgs, [saved]] = await Promise.all([
+  const [[q], list, imgs, [saved]] = await Promise.all([
+    overlayRevisions(db, [r.q], r.examRevision),
     db
       .select({ attemptId: attempts.id, number: essayReviews.questionNumber })
       .from(essayReviews)
@@ -157,11 +160,11 @@ export async function essayReview(db: Db, teacherId: string, ref: EssayRef, ai: 
     submittedAt: r.submittedAt.toISOString(),
     position: { index: idx >= 0 ? idx + 1 : list.length, total: list.length, prev: idx >= 0 ? at(idx - 1) : null, next: idx >= 0 ? at(idx + 1) : null },
     question: {
-      content: r.q.content as Block[],
+      content: q!.content as Block[],
       groupContent: r.groupContent == null ? null : (r.groupContent as Block[]),
-      rubric: (r.q.rubric as RubricStep[] | null) ?? [],
-      maxPoints: Number(r.q.points),
-      solution: r.q.solution == null ? null : (r.q.solution as Block[]),
+      rubric: (q!.rubric as RubricStep[] | null) ?? [],
+      maxPoints: Number(q!.points),
+      solution: q!.solution == null ? null : (q!.solution as Block[]),
     },
     answer: { text: typeof resp?.essay === "string" ? resp.essay : "", images: imgs.get(ref.number) ?? [] },
     review: {

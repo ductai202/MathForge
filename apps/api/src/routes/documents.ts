@@ -4,8 +4,9 @@ import { Hono, type Context } from "hono";
 import { syncDocumentLibrary } from "../catalog/items";
 import { optionalUser, requireUser, type AppEnv } from "../auth/middleware";
 import type { Db } from "../db/client";
-import { classes, documents } from "../db/schema";
+import { documentClasses, documents } from "../db/schema";
 import { canReadDocument } from "../documents/access";
+import { classesOf, resolveClassIds, setDocumentClasses } from "../documents/classes";
 import {
   VIDEO_MINUTES_MAX,
   cleanTitle,
@@ -15,7 +16,6 @@ import {
   parsePageCount,
   parseUploadQuery,
   receivePdf,
-  resolveClassId,
   usedBytes,
 } from "../documents/upload";
 import { docColumns, pdfContentDisposition, toTeacherDocument } from "../documents/view";
@@ -26,13 +26,21 @@ export const DOCUMENTS_LIST_LIMIT = 500;
 export const documentRoutes = new Hono<AppEnv>();
 const teacherOnly = requireUser({ roles: ["teacher"] });
 
+/** Lấy raw classIds từ body JSON: `classIds` ưu tiên hơn `classId` đơn (tương thích tab cũ). */
+function bodyClassIds(body: Record<string, unknown>): { provided: boolean; raw: unknown } {
+  if (body.classIds !== undefined) return { provided: true, raw: body.classIds };
+  if (body.classId !== undefined) {
+    if (body.classId === null) return { provided: true, raw: null };
+    return { provided: true, raw: typeof body.classId === "string" ? [body.classId] : body.classId };
+  }
+  return { provided: false, raw: undefined };
+}
+
 async function loadTeacherDocument(db: Db, id: string) {
-  const [row] = await db
-    .select(docColumns)
-    .from(documents)
-    .leftJoin(classes, eq(classes.id, documents.classId))
-    .where(eq(documents.id, id));
-  return row ? toTeacherDocument(row) : null;
+  const [row] = await db.select(docColumns).from(documents).where(eq(documents.id, id));
+  if (!row) return null;
+  const byDoc = await classesOf(db, [row.id]);
+  return toTeacherDocument(row, byDoc.get(row.id) ?? []);
 }
 
 /** Tài liệu của chính giáo viên đang đăng nhập (kể cả `r2Key`, chỉ dùng nội bộ), hoặc null. */
@@ -106,19 +114,25 @@ documentRoutes.get("/", teacherOnly, async (c) => {
   const db = c.get("db");
   const where = and(
     eq(documents.teacherId, c.get("user").id),
-    classId !== undefined ? eq(documents.classId, classId) : undefined,
+    classId !== undefined
+      ? sql`exists (select 1 from ${documentClasses} dc where dc.document_id = ${documents.id} and dc.class_id = ${classId})`
+      : undefined,
   );
   const [rows, used] = await Promise.all([
     db
       .select(docColumns)
       .from(documents)
-      .leftJoin(classes, eq(classes.id, documents.classId))
       .where(where)
       .orderBy(desc(documents.createdAt), desc(documents.id))
       .limit(DOCUMENTS_LIST_LIMIT),
     usedBytes(db),
   ]);
-  return c.json({ items: rows.map(toTeacherDocument), usedBytes: used, quotaBytes: STORAGE_QUOTA_BYTES });
+  const byDoc = await classesOf(db, rows.map((r) => r.id));
+  return c.json({
+    items: rows.map((r) => toTeacherDocument(r, byDoc.get(r.id) ?? [])),
+    usedBytes: used,
+    quotaBytes: STORAGE_QUOTA_BYTES,
+  });
 });
 
 documentRoutes.post("/pdf", teacherOnly, async (c) => {
@@ -131,23 +145,27 @@ documentRoutes.post("/pdf", teacherOnly, async (c) => {
   const now = c.get("now")();
   let id: string;
   try {
-    const [row] = await db
-      .insert(documents)
-      .values({
-        teacherId: user.id,
-        title: meta.title,
-        category: meta.category,
-        kind: "pdf",
-        r2Key: got.key,
-        bytes: got.bytes,
-        pageCount: meta.pageCount,
-        visibility: meta.visibility,
-        classId: meta.classId,
-        createdAt: now,
-        updatedAt: now,
-      })
-      .returning({ id: documents.id });
-    id = row!.id;
+    id = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(documents)
+        .values({
+          teacherId: user.id,
+          title: meta.title,
+          category: meta.category,
+          kind: "pdf",
+          r2Key: got.key,
+          bytes: got.bytes,
+          pageCount: meta.pageCount,
+          visibility: meta.visibility,
+          classId: null,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning({ id: documents.id });
+      const docId = row!.id;
+      await setDocumentClasses(tx, docId, meta.classIds);
+      return docId;
+    });
   } catch (e) {
     await deleteBlobQuietly(c, got.key); // không để blob mồ côi khi chèn dòng lỗi
     throw e;
@@ -167,25 +185,33 @@ documentRoutes.post("/video", teacherOnly, async (c) => {
   if (videoMinutes === null && minutes !== undefined && minutes !== null) return bad();
   const db = c.get("db");
   const user = c.get("user");
-  const classId = await resolveClassId(db, user.id, body.visibility, body.classId);
-  if (classId === undefined) return bad();
+  const category = body.category;
+  const visibility = body.visibility;
+  const videoUrl = new URL(body.videoUrl.trim()).href;
+  const classIds = await resolveClassIds(db, user.id, visibility, bodyClassIds(body).raw);
+  if (classIds === undefined) return bad();
   const now = c.get("now")();
-  const [row] = await db
-    .insert(documents)
-    .values({
-      teacherId: user.id,
-      title,
-      category: body.category,
-      kind: "video",
-      videoUrl: new URL(body.videoUrl.trim()).href,
-      videoMinutes,
-      visibility: body.visibility,
-      classId,
-      createdAt: now,
-      updatedAt: now,
-    })
-    .returning({ id: documents.id });
-  return c.json(await loadTeacherDocument(db, row!.id), 201);
+  const id = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(documents)
+      .values({
+        teacherId: user.id,
+        title,
+        category,
+        kind: "video",
+        videoUrl,
+        videoMinutes,
+        visibility,
+        classId: null,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning({ id: documents.id });
+    const docId = row!.id;
+    await setDocumentClasses(tx, docId, classIds);
+    return docId;
+  });
+  return c.json(await loadTeacherDocument(db, id), 201);
 });
 
 documentRoutes.patch("/:id", teacherOnly, async (c) => {
@@ -206,12 +232,21 @@ documentRoutes.patch("/:id", teacherOnly, async (c) => {
   }
   if (body.visibility !== undefined && !isVisibility(body.visibility)) return bad();
   const visibility = (body.visibility ?? doc.visibility) as DocVisibility;
-  // Lớp: giữ lớp cũ nếu vẫn là `class` và không gửi `classId`; đổi sang mức khác thì bỏ lớp.
-  const rawClassId = body.classId !== undefined ? body.classId : visibility === "class" ? doc.classId : undefined;
-  const classId = await resolveClassId(c.get("db"), doc.teacherId, visibility, rawClassId);
-  if (classId === undefined) return bad();
+  const db = c.get("db");
+  // Lớp: nếu body gửi lớp thì kiểm tra và thay; không gửi mà vẫn là `class` thì giữ nguyên; đổi sang mức khác thì xoá sạch.
+  const clsInput = bodyClassIds(body);
+  let nextClassIds: string[] | null = null; // null = giữ nguyên danh sách lớp hiện tại
+  if (clsInput.provided) {
+    const resolved = await resolveClassIds(db, doc.teacherId, visibility, clsInput.raw);
+    if (resolved === undefined) return bad();
+    nextClassIds = resolved;
+  } else if (visibility === "class") {
+    if (doc.visibility !== "class") return bad();
+  } else {
+    nextClassIds = [];
+  }
   set.visibility = visibility;
-  set.classId = classId;
+  set.classId = null;
   if (body.videoUrl !== undefined) {
     if (doc.kind !== "video" || typeof body.videoUrl !== "string" || !isYoutubeUrl(body.videoUrl.trim())) return bad();
     set.videoUrl = new URL(body.videoUrl.trim()).href;
@@ -226,8 +261,10 @@ documentRoutes.patch("/:id", teacherOnly, async (c) => {
     }
   }
   set.updatedAt = c.get("now")();
-  const db = c.get("db");
-  await db.update(documents).set(set).where(eq(documents.id, doc.id));
+  await db.transaction(async (tx) => {
+    await tx.update(documents).set(set).where(eq(documents.id, doc.id));
+    if (nextClassIds !== null) await setDocumentClasses(tx, doc.id, nextClassIds);
+  });
   if (set.title !== undefined) await syncDocumentLibrary(db, doc.id);
   return c.json(await loadTeacherDocument(db, doc.id));
 });

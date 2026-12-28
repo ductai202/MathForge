@@ -40,6 +40,15 @@ describe("Teacher layout (protected)", () => {
     expect(within(nav).getByText("Thầy Long · Giáo viên")).toBeInTheDocument();
   });
 
+  it("puts Đăng xuất above every menu item (no scrolling to log out)", async () => {
+    mockApi({ "GET /auth/me": { json: { user: teacher } }, "GET /teacher/overview": { status: 500, json: { error: "x" } } });
+    renderRoute("/teacher");
+    const nav = await screen.findByRole("navigation", { name: "Menu giáo viên" });
+    const logout = within(nav).getByRole("button", { name: "Đăng xuất" });
+    const first = within(nav).getByRole("link", { name: "Tổng quan" });
+    expect(logout.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("marks the active item from the route", async () => {
     mockApi({ "GET /auth/me": { json: { user: teacher } }, "GET /exams": { json: { items: [] } } });
     renderRoute("/teacher/exams");

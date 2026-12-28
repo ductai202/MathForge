@@ -54,12 +54,19 @@ export default function Account() {
     <div className="flex-1 flex flex-col min-h-0 lg:w-full lg:mx-auto lg:max-w-[760px]">
       <header className="bg-navy text-white px-4 pt-7 pb-[22px] flex items-center gap-3.5">
         <span className="w-16 h-16 rounded-full bg-white text-navy text-[22px] font-extrabold flex items-center justify-center">{initials(user.displayName)}</span>
-        <div className="flex flex-col gap-[3px]">
+        <div className="flex-1 min-w-0 flex flex-col gap-[3px]">
           <h1 className="m-0 text-[19px] font-extrabold">{user.displayName}</h1>
           <span className="text-[13px] text-side-sub">
             {user.phone ? `${formatPhone(user.phone)} · ` : ""}Mã HS: {user.username}
           </span>
         </div>
+        <button
+          type="button"
+          onClick={() => logout.mutate()}
+          className="flex-none min-h-11 px-3.5 rounded-[10px] bg-transparent border border-side-sub text-white text-sm font-semibold"
+        >
+          Đăng xuất
+        </button>
       </header>
       <div className="flex-1 overflow-auto px-4 py-3.5 flex flex-col gap-3.5 bg-bg">
         <section className="bg-white rounded-xl px-3.5 py-1" aria-label="Lớp đang học">
@@ -118,14 +125,6 @@ export default function Account() {
             </a>
           )}
         </section>
-
-        <button
-          type="button"
-          onClick={() => logout.mutate()}
-          className="flex items-center justify-center min-h-[50px] rounded-xl bg-white border border-border text-bad text-[15px] font-bold"
-        >
-          Đăng xuất
-        </button>
       </div>
     </div>
   );

@@ -1,4 +1,6 @@
 export * from "./content";
+export * from "./variation";
+export * from "./question-checks";
 export * from "./format";
 export * from "./essay";
 export * from "./markup";
@@ -13,3 +15,4 @@ export * from "./tags";
 export * from "./documents";
 export * from "./sheet";
 export * from "./catalog";
+export * from "./sections";

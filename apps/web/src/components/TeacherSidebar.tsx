@@ -75,6 +75,13 @@ export function TeacherSidebar({
           <span className="text-[11px] text-side-sub">{userName ? `${userName} · Giáo viên` : "Giáo viên"}</span>
         </span>
       </Link>
+      <button
+        type="button"
+        onClick={onLogout}
+        className={`${ITEM} w-full justify-center bg-transparent border border-side-label text-side-text font-semibold hover:text-white`}
+      >
+        Đăng xuất
+      </button>
       {GROUPS.map((g) => (
         <div key={g.label} className="flex flex-col gap-0.5">
           <span className="text-[11px] font-semibold text-side-label px-3 pt-3 pb-1 tracking-[0.04em]">{g.label}</span>
@@ -94,14 +101,6 @@ export function TeacherSidebar({
           })}
         </div>
       ))}
-      <div className="flex-1" />
-      <button
-        type="button"
-        onClick={onLogout}
-        className={`${ITEM} w-full text-left bg-transparent border-none text-side-text hover:text-white`}
-      >
-        Đăng xuất
-      </button>
     </nav>
   );
 }

@@ -149,9 +149,11 @@ export async function renderFigure(fig: FigureRef, o: RenderOptions): Promise<st
         await toWebp(await readFile(found), o.outFile, load, extname(found).toLowerCase());
       }
     } else {
+      const needsTkzTab = fig.kind === "tikz" && /\\tkzTab/.test(fig.source) && !/\\usepackage(?:\[[^\]]*\])?\{tkz-tab\}/.test(o.preamble);
       const src = [
         "\\documentclass[border=2pt]{standalone}",
         o.preamble,
+        ...(needsTkzTab ? ["\\usepackage{tkz-tab}"] : []),
         "\\begin{document}",
         fig.source,
         "\\end{document}",

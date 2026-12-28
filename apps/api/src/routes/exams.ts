@@ -1,11 +1,20 @@
-import { EXAM_FORMAT, hasVisibleContent, normalizeNfc, validateBundle, type Issue, type QuestionInput } from "@ttc/core";
-import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm";
+import {
+  EXAM_FORMAT,
+  contentWarnings,
+  hasVisibleContent,
+  normalizeNfc,
+  validateBundle,
+  type Issue,
+  type QuestionEditResult,
+  type QuestionInput,
+} from "@ttc/core";
+import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
 import type { Db } from "../db/client";
-import { regradeQuestion } from "../attempts/regrade";
+import { regradeQuestionInTx } from "../attempts/regrade";
 import { syncExamLibrary } from "../catalog/items";
-import { assignments, attempts, catalogItems, exams, questionGroups, questions } from "../db/schema";
+import { assets, assignments, attempts, catalogItems, exams, questionGroups, questionRevisions, questions } from "../db/schema";
 import {
   FLAG_TAG,
   assetIssues,
@@ -14,7 +23,8 @@ import {
   questionToRow,
   rowToQuestion,
 } from "../exams/mapping";
-import { isObject, isUniqueViolation, isUuid, readJson, stripInvisible } from "../util";
+import { listQuestionRevisions } from "../exams/revisions";
+import { isObject, isUniqueViolation, isUuid, readJson, sameJson, stripInvisible } from "../util";
 
 export const examRoutes = new Hono<AppEnv>();
 
@@ -61,13 +71,20 @@ examRoutes.post("/import", importer, async (c) => {
     publishedAt: null,
   };
 
-  let outcome: { conflict: string } | { examId: string };
+  let outcome: { conflict: string } | { hasAttempts: string } | { examId: string };
   try {
     outcome = await db.transaction(async (tx) => {
       const [existing] = await tx.select().from(exams).where(eq(exams.code, m.code)).for("update");
       let examId: string;
       if (existing) {
         if (!replace || existing.status !== "draft") return { conflict: existing.id };
+        const [used] = await tx
+          .select({ id: attempts.id })
+          .from(attempts)
+          .innerJoin(assignments, eq(assignments.id, attempts.assignmentId))
+          .where(eq(assignments.examId, existing.id))
+          .limit(1);
+        if (used) return { hasAttempts: existing.id };
         await tx.update(exams).set(meta).where(eq(exams.id, existing.id));
         await tx.delete(questions).where(eq(questions.examId, existing.id));
         await tx.delete(questionGroups).where(eq(questionGroups.examId, existing.id));
@@ -101,6 +118,7 @@ examRoutes.post("/import", importer, async (c) => {
     throw e;
   }
   if ("conflict" in outcome) return c.json({ error: "code_exists", examId: outcome.conflict }, 409);
+  if ("hasAttempts" in outcome) return c.json({ error: "exam_has_attempts", examId: outcome.hasAttempts }, 409);
   if (replace) await syncExamLibrary(db, outcome.examId);
   return c.json({ examId: outcome.examId, status: "draft", questionCount: bundle.questions.length }, 201);
 });
@@ -305,13 +323,70 @@ function blankIssues(q: QuestionInput, sent: Record<string, unknown>): Issue[] {
   return fields.filter(([, b]) => !hasVisibleContent(b)).map(([path]) => ({ path, message: "không được để trống" }));
 }
 
+const ASSET_ID_RE = /^asset:([0-9a-f-]{36})$/i;
+
+async function smallAssetWarnings(db: Db, refs: { path: string; src: string }[]): Promise<Issue[]> {
+  const parsed = refs
+    .map((ref) => {
+      const m = ASSET_ID_RE.exec(ref.src);
+      return { ref, id: m && isUuid(m[1]!) ? m[1]!.toLowerCase() : null };
+    })
+    .filter((x): x is { ref: { path: string; src: string }; id: string } => x.id !== null);
+  if (parsed.length === 0) return [];
+  const ids = [...new Set(parsed.map((p) => p.id))];
+  const rows = await db.select({ id: assets.id, bytes: assets.bytes }).from(assets).where(inArray(assets.id, ids));
+  const bytesById = new Map(rows.map((r) => [r.id, r.bytes]));
+  const out: Issue[] = [];
+  for (const { ref, id } of parsed) {
+    const bytes = bytesById.get(id);
+    if (bytes !== undefined && bytes < 200) {
+      out.push({
+        path: ref.path.replace(/^questions\[0\]\./, "").replace(/\.src$/, ""),
+        message: "Ảnh gần như trống (dưới 200 byte).",
+      });
+    }
+  }
+  return out;
+}
+
+examRoutes.get("/:id/questions/:number/revisions", manage, async (c) => {
+  const db = c.get("db");
+  const e = await loadExam(db, c.req.param("id"));
+  const num = Number(c.req.param("number"));
+  if (!e || !Number.isInteger(num) || num < 1 || num > 100_000) return c.json({ error: "not_found" }, 404);
+  const [row] = await db
+    .select()
+    .from(questions)
+    .where(and(eq(questions.examId, e.id), eq(questions.number, num)));
+  if (!row) return c.json({ error: "not_found" }, 404);
+  let groupKey: string | null = null;
+  if (row.groupId) {
+    const [g] = await db.select({ key: questionGroups.key }).from(questionGroups).where(eq(questionGroups.id, row.groupId));
+    if (g) groupKey = g.key;
+  }
+  const items = await listQuestionRevisions(db, e.id, row, groupKey);
+  return c.json({ items });
+});
+
 examRoutes.patch("/:id/questions/:number", manage, async (c) => {
   const db = c.get("db");
   const e = await loadExam(db, c.req.param("id"));
   const num = Number(c.req.param("number"));
   if (!e || !Number.isInteger(num) || num < 1 || num > 100_000) return c.json({ error: "not_found" }, 404);
-  const body = await readJson(c);
-  if (!isObject(body)) return c.json({ error: "invalid_body" }, 400);
+  const dryRun = c.req.query("dryRun") === "true";
+  const rawBody = await readJson(c);
+  if (!isObject(rawBody)) return c.json({ error: "invalid_body" }, 400);
+
+  let regrade: boolean | undefined;
+  const body: Record<string, unknown> = { ...rawBody };
+  if ("regrade" in body) {
+    if (typeof body.regrade !== "boolean") {
+      return c.json({ error: "invalid_body", issues: [{ path: "regrade", message: "phải là boolean" }] }, 400);
+    }
+    regrade = body.regrade;
+    delete body.regrade;
+  }
+
   const unknown = Object.keys(body).filter((k) => !EDITABLE.includes(k));
   if (unknown.length) {
     return c.json({ error: "invalid_body", issues: unknown.map((k) => ({ path: k, message: "trường không được phép sửa" })) }, 400);
@@ -321,11 +396,20 @@ examRoutes.patch("/:id/questions/:number", manage, async (c) => {
   }
 
   const result = await db.transaction(async (tx) => {
-    const [row] = await tx
-      .select()
-      .from(questions)
-      .where(and(eq(questions.examId, e.id), eq(questions.number, num)))
-      .for("update");
+    const [ex] = dryRun
+      ? await tx.select().from(exams).where(eq(exams.id, e.id))
+      : await tx.select().from(exams).where(eq(exams.id, e.id)).for("update");
+    if (!ex) return null;
+    const [row] = dryRun
+      ? await tx
+          .select()
+          .from(questions)
+          .where(and(eq(questions.examId, ex.id), eq(questions.number, num)))
+      : await tx
+          .select()
+          .from(questions)
+          .where(and(eq(questions.examId, ex.id), eq(questions.number, num)))
+          .for("update");
     if (!row) return null;
 
     // Zod bỏ qua khoá lạ, nên phải tự chặn phương án/ý gửi cho loại câu khác.
@@ -339,14 +423,20 @@ examRoutes.patch("/:id/questions/:number", manage, async (c) => {
       return { issues: wrongType.map((path) => ({ path, message: "loại câu này không có trường đó" })) };
     }
 
-    if (row.type === "essay" && "rubric" in body) {
+    const [counts] = await tx
+      .select({
+        total: sql<number>`count(*)::int`,
+        inProgress: sql<number>`count(*) filter (where ${attempts.status} = 'in_progress')::int`,
+      })
+      .from(attempts)
+      .innerJoin(assignments, eq(assignments.id, attempts.assignmentId))
+      .where(eq(assignments.examId, ex.id));
+    const totalAttempts = counts!.total;
+    const inProgressAttempts = counts!.inProgress;
+
+    if (row.type === "essay" && "rubric" in body && totalAttempts > 0) {
       // Đã có bất kỳ bài làm nào của đề (kể cả đang làm dở) thì không đổi thang chấm nữa.
-      const [used] = await tx
-        .select({ n: sql<number>`count(*)::int` })
-        .from(attempts)
-        .innerJoin(assignments, eq(assignments.id, attempts.assignmentId))
-        .where(eq(assignments.examId, e.id));
-      if (used!.n > 0) return { locked: true as const };
+      return { locked: true as const };
     }
 
     let group: { key: string; content: unknown } | null = null;
@@ -374,23 +464,104 @@ examRoutes.patch("/:id/questions/:number", manage, async (c) => {
     const q = v.bundle.questions[0]!;
     const sentBlocks = BLOCK_FIELDS.filter((k) => k in body);
     const issues = blankIssues(q, body);
+    const qImageRefs = imageRefs(v.bundle).filter((r) => r.path.startsWith("questions[0]."));
     if (sentBlocks.length) {
-      const refs = imageRefs(v.bundle).filter((r) => sentBlocks.some((k) => r.path.startsWith(`questions[0].${k}`)));
+      const refs = qImageRefs.filter((r) => sentBlocks.some((k) => r.path.startsWith(`questions[0].${k}`)));
       issues.push(...(await assetIssues(tx as unknown as Db, refs)).map((i) => ({ ...i, path: i.path.replace(/^questions\[0\]\./, "") })));
     }
     if (issues.length) return { issues };
+
+    const warnings: Issue[] = [
+      ...contentWarnings(q),
+      ...(await smallAssetWarnings(tx as unknown as Db, qImageRefs)),
+    ];
+
     // Chỉ ghi cột có trong body (cộng search_text): cột khác giữ nguyên, không ghi đè lần sửa khác.
-    const next = questionToRow(q, e.id, row.groupId);
+    const next = questionToRow(q, ex.id, row.groupId);
+    const contentChanged =
+      ("content" in body && !sameJson(next.content, row.content)) ||
+      ("choices" in body && !sameJson(next.choices, row.choices)) ||
+      ("statements" in body && !sameJson(next.statements, row.statements));
+    const keyChanged =
+      ("answer" in body && !sameJson(next.answer, row.answer)) ||
+      ("accept" in body && !sameJson(next.accept, row.accept));
+
+    if (keyChanged && totalAttempts > 0 && regrade === undefined && !dryRun) {
+      return { regradeRequired: totalAttempts };
+    }
+
+    const versioned = ex.status === "published" || totalAttempts > 0;
+    const shouldRegrade = keyChanged && regrade === true && totalAttempts > 0;
+    const newRevision = versioned && (contentChanged || (keyChanged && !shouldRegrade));
+
     const set: Partial<typeof next> = { searchText: next.searchText };
     for (const k of EDITABLE) if (k in body) Object.assign(set, { [k]: next[k as keyof typeof next] });
     if ("rubric" in body) set.points = next.points;
+
+    const impact = { attempts: totalAttempts, inProgress: inProgressAttempts, newRevision };
+    if (dryRun) {
+      return {
+        question: rowToQuestion({ ...row, ...set }, group?.key ?? null),
+        regraded: 0,
+        skipped: 0,
+        warnings,
+        impact,
+      };
+    }
+
+    if (newRevision) {
+      await tx.insert(questionRevisions).values({
+        questionId: row.id,
+        lastRevision: ex.revision,
+        content: row.content,
+        choices: row.choices,
+        statements: row.statements,
+        answer: row.answer,
+        accept: row.accept,
+        solution: row.solution,
+        replacedAt: c.get("now")(),
+        replacedBy: c.get("user").id,
+      });
+      await tx.update(exams).set({ revision: ex.revision + 1 }).where(eq(exams.id, ex.id));
+    }
+
     const [updated] = await tx.update(questions).set(set).where(eq(questions.id, row.id)).returning();
-    return { question: rowToQuestion(updated!, group?.key ?? null) };
+
+    if (shouldRegrade) {
+      const oldRevs = await tx.select().from(questionRevisions).where(eq(questionRevisions.questionId, row.id));
+      for (const rev of oldRevs) {
+        if (sameJson(rev.choices, updated!.choices) && sameJson(rev.statements, updated!.statements)) {
+          await tx
+            .update(questionRevisions)
+            .set({ answer: updated!.answer, accept: updated!.accept })
+            .where(and(eq(questionRevisions.questionId, rev.questionId), eq(questionRevisions.lastRevision, rev.lastRevision)));
+        }
+      }
+    }
+
+    const { regraded, skipped } = shouldRegrade
+      ? await regradeQuestionInTx(tx as unknown as Db, ex.id, num)
+      : { regraded: 0, skipped: 0 };
+
+    return {
+      question: rowToQuestion(updated!, group?.key ?? null),
+      regraded,
+      skipped,
+      warnings,
+      impact,
+    };
   });
   if (!result) return c.json({ error: "not_found" }, 404);
   if ("locked" in result) return c.json({ error: "rubric_locked" }, 409);
+  if ("regradeRequired" in result) return c.json({ error: "regrade_choice_required", attempts: result.regradeRequired }, 409);
   if ("issues" in result) return c.json({ error: "invalid_question", issues: result.issues }, 400);
-  // Đổi đáp án/chấp nhận: chấm lại mọi bài đã nộp của đề này để đáp án sai không còn tác động tới học sinh.
-  const regraded = "answer" in body || "accept" in body ? await regradeQuestion(db, e.id, num, c.get("now")()) : 0;
-  return c.json({ question: result.question, regraded });
+
+  const payload: QuestionEditResult = {
+    question: result.question,
+    regraded: result.regraded,
+    skipped: result.skipped,
+    warnings: result.warnings,
+    impact: result.impact,
+  };
+  return c.json(payload);
 });

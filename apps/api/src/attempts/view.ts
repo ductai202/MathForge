@@ -3,10 +3,11 @@
  * Không bao giờ chép `answer`, `accept`, `solution`, `videoUrl` vào item; chỉ `checked`
  * (câu đã kiểm tra ở chế độ ôn tập) mới mang lời giải.
  */
-import type { AnswerResponse, AttemptView, Block, Letter, Reveal1, SavedAnswer, StudentItem } from "@ttc/core";
+import { examSections, type AnswerResponse, type AttemptView, type Block, type Letter, type Reveal1, type SavedAnswer, type StudentItem } from "@ttc/core";
 import { and, asc, eq } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { essayImagesOf } from "../essays/images";
+import { overlayRevisions } from "../exams/revisions";
 import { assignmentTargets, assignments, attemptAnswers, attempts, classMembers, classes, exams, questionGroups, questions } from "../db/schema";
 
 const LETTERS: Letter[] = ["A", "B", "C", "D"];
@@ -14,14 +15,15 @@ const LETTERS: Letter[] = ["A", "B", "C", "D"];
 export type QuestionRow = typeof questions.$inferSelect;
 export type AttemptRow = typeof attempts.$inferSelect;
 
-/** Câu hỏi của đề (theo `number`) và bảng groupId -> key, nội dung nhóm. */
-export async function loadExamQuestions(db: Db, examId: string) {
+/** Câu hỏi của đề (theo `number`, phủ bản ghim `revision`) và bảng groupId -> key, nội dung nhóm. */
+export async function loadExamQuestions(db: Db, examId: string, revision: number) {
   const [qs, gs] = await Promise.all([
     db.select().from(questions).where(eq(questions.examId, examId)).orderBy(asc(questions.number)),
     db.select().from(questionGroups).where(eq(questionGroups.examId, examId)),
   ]);
+  const pinned = await overlayRevisions(db, qs, revision);
   const groupKeys = new Map(gs.map((g) => [g.id, g.key]));
-  return { questions: qs, groupKeys, groups: gs };
+  return { questions: pinned, groupKeys, groups: gs };
 }
 
 /** Dựng `StudentItem[]` theo thứ tự `order`; chỉ giữ các trường của `StudentItem`. */
@@ -52,7 +54,19 @@ export function toStudentItems(
     if (q.type === "essay") item.maxPoints = q.points; // thang chấm không gửi cho học sinh trong lúc làm
     items.push(item);
   }
+  addSections(qs, groupKeys, items);
   return items;
+}
+
+/** Gắn `section` cho từng câu. Bài cũ đã trộn lẫn các phần thì giữ nguyên thứ tự đã lưu và không gắn nhãn phần. */
+function addSections(qs: QuestionRow[], groupKeys: Map<string, string>, items: StudentItem[]): void {
+  const sections = examSections(
+    qs.map((q) => ({ number: q.number, type: q.type, groupKey: q.groupId ? (groupKeys.get(q.groupId) ?? null) : null })),
+  );
+  if (!sections) return;
+  const seq = items.map((it) => sections.get(it.number)!);
+  if (seq.some((s, i) => i > 0 && s < seq[i - 1]!)) return;
+  items.forEach((it, i) => (it.section = seq[i]!));
 }
 
 /** Lời giải của một câu đã kiểm tra (chỉ dùng cho chế độ ôn tập). */
@@ -89,7 +103,7 @@ export async function buildAttemptView(db: Db, a: AttemptRow, now: Date): Promis
     .where(eq(assignments.id, a.assignmentId))
     .limit(1);
   const [{ questions: qs, groupKeys, groups }, rows, className, imgs] = await Promise.all([
-    loadExamQuestions(db, asg!.examId),
+    loadExamQuestions(db, asg!.examId, a.examRevision),
     db.select().from(attemptAnswers).where(eq(attemptAnswers.attemptId, a.id)).orderBy(asc(attemptAnswers.questionNumber)),
     classNameFor(db, a.assignmentId, a.studentId),
     essayImagesOf(db, a.id),

@@ -32,7 +32,7 @@ describe("teacher settings", () => {
     expect(s.cta.body).toBe(DEFAULT_CTA.body);
     expect(s.cta.zaloUrl).toBe(ZALO);
     expect(s.cta.facebookUrl).toBeNull();
-    expect(s.defaults).toEqual({ shuffle: true, revealAfterDue: true, autoApprove: false });
+    expect(s.defaults).toEqual({ shuffle: true, shuffleChoices: true, revealAfterDue: true, autoApprove: false });
     expect(s.username).toBe("thaylong");
     expect(s.logoUrl).toBeNull();
   });
@@ -62,6 +62,14 @@ describe("teacher settings", () => {
     expect((await put(A.cookie, input({ defaults: { shuffle: "yes" } }))).status).toBe(400);
     expect((await put(A.cookie, { nope: 1 })).status).toBe(400);
     expect((await put(A.cookie, input({ cta: cta({ title: "x".repeat(120), body: "y".repeat(500) }) }))).status).toBe(200);
+  });
+
+  it("shuffleChoices is separate; a body without it follows shuffle (old tabs)", async () => {
+    const d = (o: object) => input({ defaults: { shuffle: true, revealAfterDue: true, autoApprove: false, ...o } });
+    expect((await j(await put(A.cookie, d({ shuffleChoices: false })))).defaults).toMatchObject({ shuffle: true, shuffleChoices: false });
+    expect((await j(await put(A.cookie, d({ shuffle: false })))).defaults).toMatchObject({ shuffle: false, shuffleChoices: false });
+    expect((await put(A.cookie, d({ shuffleChoices: "no" }))).status).toBe(400);
+    await put(A.cookie, input());
   });
 
   it("strips control characters from displayName, title and body", async () => {
@@ -165,7 +173,7 @@ describe("teacher settings", () => {
     await put(A.cookie, input({ displayName: "Chỉ của A", defaults: { shuffle: false, revealAfterDue: false, autoApprove: true } }));
     const b = await get(B.cookie);
     expect(b.displayName).not.toBe("Chỉ của A");
-    expect(b.defaults).toEqual({ shuffle: true, revealAfterDue: true, autoApprove: false });
+    expect(b.defaults).toEqual({ shuffle: true, shuffleChoices: true, revealAfterDue: true, autoApprove: false });
     const s = await h.login({ role: "student" });
     expect((await h.req("GET", "/teacher/settings", { cookie: s.cookie })).status).toBe(403);
     expect((await h.req("PUT", "/teacher/settings", { cookie: s.cookie, body: input() })).status).toBe(403);

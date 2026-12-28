@@ -13,7 +13,7 @@ import { docColumns, toStudentDocument } from "../documents/view";
 import { loadStudentStats } from "../stats/queries";
 import { loadSettings } from "../settings/load";
 import type { Db } from "../db/client";
-import { assignments, attempts, classMembers, classes, documents, exams, users } from "../db/schema";
+import { assignments, attempts, classMembers, classes, documentClasses, documents, exams, users } from "../db/schema";
 import { isObject, isUniqueViolation, isUuid, readJson } from "../util";
 import { libraryRoutes } from "./library";
 
@@ -187,12 +187,22 @@ meRoutes.get("/stats", async (c) => {
 export const STUDENT_DOCUMENTS_LIMIT = 200;
 
 meRoutes.get("/documents", async (c) => {
+  const studentId = c.get("user").id;
   const rows = await c
     .get("db")
-    .select(docColumns)
+    .select({
+      ...docColumns,
+      className: sql<string | null>`(
+        select c.name from ${documentClasses} dc
+        join ${classMembers} cm on cm.class_id = dc.class_id
+        join ${classes} c on c.id = dc.class_id
+        where dc.document_id = documents.id and cm.user_id = ${studentId} and cm.status = 'active'
+        order by c.name asc, c.id asc
+        limit 1
+      )`,
+    })
     .from(documents)
-    .leftJoin(classes, eq(classes.id, documents.classId))
-    .where(studentDocumentsWhere(c.get("user").id))
+    .where(studentDocumentsWhere(studentId))
     .orderBy(desc(documents.createdAt), desc(documents.id))
     .limit(STUDENT_DOCUMENTS_LIMIT);
   c.header("Cache-Control", "private, no-store");

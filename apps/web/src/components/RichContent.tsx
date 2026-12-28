@@ -1,6 +1,7 @@
 import type { Block } from "@ttc/core";
 import { RichText } from "./RichText";
 import { TableScroll } from "./TableScroll";
+import { VariationTable } from "./VariationTable";
 
 export const ASSET_BASE = "/api/v1/assets/";
 
@@ -14,6 +15,7 @@ export function RichContent({ blocks, assetBase = ASSET_BASE }: { blocks: Block[
     <div className="flex flex-col gap-3">
       {blocks.map((b, i) => {
         if (b.type === "text") return <RichText key={i} text={b.text} />;
+        if (b.type === "variation") return <VariationTable key={i} block={b} />;
         if (b.type === "image") {
           return (
             <figure key={i} className="m-0">

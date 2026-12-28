@@ -64,6 +64,27 @@
       "when": 1797819561230,
       "tag": "0008_r3_essay",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798384291149,
+      "tag": "0009_r5_shuffle_choices",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798387380638,
+      "tag": "0010_r5_question_revisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798423400750,
+      "tag": "0011_r5_document_classes",
+      "breakpoints": true
     }
   ]
 }

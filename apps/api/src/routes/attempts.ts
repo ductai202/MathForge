@@ -89,7 +89,7 @@ attemptRoutes.post("/:id/check", studentOnly, async (c) => {
 
   const body = await readJson(c);
   if (!isObject(body) || typeof body.number !== "number") return c.json(bad, 400);
-  const { questions: qs, groupKeys } = await loadExamQuestions(db, asg!.examId);
+  const { questions: qs, groupKeys } = await loadExamQuestions(db, asg!.examId, a.examRevision);
   const q = qs.find((x) => x.number === body.number);
   if (!q) return c.json(bad, 400);
   if (q.type === "essay") return c.json({ error: "not_checkable" }, 400);

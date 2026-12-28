@@ -1,4 +1,4 @@
-import type { Block, RubricStep } from "@ttc/core";
+import { variationText, type Block, type RubricStep } from "@ttc/core";
 
 const ASSET_RE = /^asset:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
@@ -18,6 +18,7 @@ export function blocksToText(
   for (const b of blocks) {
     if (b.type === "text") lines.push(b.text);
     else if (b.type === "table") lines.push(...b.rows.map((r) => r.map((c) => c.text).join(" | ")));
+    else if (b.type === "variation") lines.push(variationText(b));
     else {
       const m = ASSET_RE.exec(b.src);
       if (opts.images === false || !m || !origin) lines.push("[Hình]");

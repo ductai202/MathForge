@@ -99,6 +99,20 @@ describe("Practice", () => {
     expect(await screen.findByText("Chưa đúng. Đáp án: B")).toBeInTheDocument();
   });
 
+  it("a true/false cluster with 3 right statements is partly right, not wrong", async () => {
+    const v = view({
+      checked: [{ number: 7, correct: false, points: 0.5, answer: [true, false, true, false] }],
+      answers: [{ number: 7, response: { tf: [true, false, true, true] }, flagged: false }],
+    });
+    v.items = [{ position: 1, number: 7, type: "true_false", groupKey: null, content: t("Cụm"), statements: ["a", "b", "c", "d"].map(t) }];
+    stubViewport(1280);
+    setup(v);
+    renderPractice();
+    expect(await screen.findByText("Đúng một phần – 3/4 ý – 0,50 điểm. Đáp án: Đ, S, Đ, S")).toBeInTheDocument();
+    expect(screen.queryByText(/Chưa đúng/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Câu 1, đúng một phần" })).toBeInTheDocument();
+  });
+
   it("shows an already-checked question as checked on entry", async () => {
     setup(view({
       checked: [{ number: 7, correct: true, points: 1, answer: "-3", solution: t("Lời giải mẫu") }],

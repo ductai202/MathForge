@@ -8,7 +8,7 @@ const settings: TeacherSettings = {
   username: "thaylong",
   logoUrl: null,
   cta: { title: "Tăng lên 40+ điểm trong 8 tuần?", body: "Thầy gọi tư vấn.", zaloUrl: "https://zalo.me/0900000000", facebookUrl: "https://facebook.com/ttc" },
-  defaults: { shuffle: true, revealAfterDue: true, autoApprove: false },
+  defaults: { shuffle: true, shuffleChoices: true, revealAfterDue: true, autoApprove: false },
 };
 
 function setup(over: Record<string, Handler> = {}) {
@@ -44,14 +44,14 @@ describe("Teacher Settings", () => {
     expect(screen.getByRole("button", { name: "Lưu thay đổi" })).toBeDisabled();
 
     fireEvent.change(title, { target: { value: "Tiêu đề mới" } });
-    fireEvent.click(screen.getByLabelText("Trộn thứ tự câu và phương án"));
+    fireEvent.click(screen.getByLabelText("Trộn phương án A–D"));
     fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
     expect(await screen.findByText("Đã lưu")).toBeInTheDocument();
     const body = api.to("PUT", "/teacher/settings")[0]!.body as Record<string, unknown>;
     expect(body).toEqual({
       displayName: "Thầy Long",
       cta: { ...settings.cta, title: "Tiêu đề mới" },
-      defaults: { shuffle: false, revealAfterDue: true, autoApprove: false },
+      defaults: { shuffle: true, shuffleChoices: false, revealAfterDue: true, autoApprove: false },
     });
     expect("logoAssetId" in body).toBe(false);
     expect(api.to("GET", "/auth/me").length).toBeGreaterThanOrEqual(2);

@@ -105,6 +105,8 @@ export const exams = pgTable(
     publishedAt: ts("published_at"),
     /** Đường dẫn gợi ý trong thư viện lúc nhập đề (`exam.catalog`). */
     catalogPath: text("catalog_path").array(),
+    /** Tăng mỗi khi nội dung/đáp án câu hỏi thay đổi sau khi đã có bài làm; attempt ghim bản này lúc bắt đầu. */
+    revision: integer("revision").notNull().default(1),
   },
   (t) => [
     check("exams_status_check", sql`${t.status} in ('draft','published','archived')`),
@@ -159,6 +161,29 @@ export const questions = pgTable(
       "questions_essay_fields_check",
       sql`(${t.type} = 'essay') = (${t.rubric} is not null) and (${t.type} = 'essay') = (${t.answer} is null)`,
     ),
+  ],
+);
+
+/** Bản chụp nội dung cũ của câu hỏi (copy-on-write): attempt ghim `exam_revision` R dùng dòng có `last_revision` nhỏ nhất >= R. */
+export const questionRevisions = pgTable(
+  "question_revisions",
+  {
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "cascade" }),
+    lastRevision: integer("last_revision").notNull(),
+    content: jsonb("content").notNull(),
+    choices: jsonb("choices"),
+    statements: jsonb("statements"),
+    answer: jsonb("answer"),
+    accept: jsonb("accept"),
+    solution: jsonb("solution"),
+    replacedAt: ts("replaced_at").notNull().defaultNow(),
+    replacedBy: uuid("replaced_by").references(() => users.id),
+  },
+  (t) => [
+    primaryKey({ columns: [t.questionId, t.lastRevision] }),
+    check("question_revisions_last_check", sql`${t.lastRevision} >= 1`),
   ],
 );
 
@@ -265,6 +290,8 @@ export const attempts = pgTable(
     choiceOrders: jsonb<Record<string, ("A" | "B" | "C" | "D")[]> | null>("choice_orders"),
     score: numeric("score", { mode: "number" }),
     maxScore: numeric("max_score", { mode: "number" }).notNull(),
+    /** Phiên bản đề lúc học sinh bắt đầu làm bài; mọi chỗ đọc câu hỏi của bài này đều đi qua bản ghim. */
+    examRevision: integer("exam_revision").notNull().default(1),
   },
   (t) => [
     unique("attempts_assignment_student_no").on(t.assignmentId, t.studentId, t.attemptNo),
@@ -470,7 +497,10 @@ export const teacherSettings = pgTable("teacher_settings", {
   zaloUrl: text("zalo_url"),
   facebookUrl: text("facebook_url"),
   logoAssetId: uuid("logo_asset_id").references(() => assets.id),
+  /** Trộn thứ tự câu (đề có phần thì chỉ trộn trong từng phần). */
   defaultShuffle: boolean("default_shuffle").notNull().default(true),
+  /** Trộn phương án A–D của câu trắc nghiệm. */
+  defaultShuffleChoices: boolean("default_shuffle_choices").notNull().default(true),
   defaultRevealAfterDue: boolean("default_reveal_after_due").notNull().default(true),
   defaultAutoApprove: boolean("default_auto_approve").notNull().default(false),
   updatedAt: ts("updated_at").notNull().defaultNow(),
@@ -507,7 +537,24 @@ export const documents = pgTable(
       "documents_kind_fields_check",
       sql`(${t.kind} = 'pdf' and ${t.r2Key} is not null and ${t.bytes} is not null and ${t.videoUrl} is null) or (${t.kind} = 'video' and ${t.videoUrl} is not null and ${t.r2Key} is null)`,
     ),
-    check("documents_visibility_class_check", sql`(${t.visibility} = 'class') = (${t.classId} is not null)`),
+  ],
+);
+
+/** Lớp được mở xem trực tiếp một tài liệu (`visibility = 'class'`). */
+export const documentClasses = pgTable(
+  "document_classes",
+  {
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => documents.id, { onDelete: "cascade" }),
+    classId: uuid("class_id")
+      .notNull()
+      .references(() => classes.id, { onDelete: "cascade" }),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.documentId, t.classId] }),
+    index("document_classes_class_idx").on(t.classId),
   ],
 );
 

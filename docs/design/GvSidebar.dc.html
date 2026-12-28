@@ -18,14 +18,13 @@ body{margin:0}
     <img src="assets/logo-ttc.png" alt="" style="width: 36px; height: 36px; object-fit: contain; background: #FFFFFF; border-radius: 8px">
     <div style="display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 700">Toán Thực Chiến</span><span style="font-size: 11px; color: #B9D3E0">Thầy Long · Giáo viên</span></div>
   </div>
+  <a href="Main.dc.html" style="display: flex; align-items: center; justify-content: center; min-height: 44px; box-sizing: border-box; text-decoration: none; border: 1px solid #8FB3C7; border-radius: 8px; padding: 9px 12px; font-size: 14px; font-weight: 600; color: #D3E4EC">Đăng xuất</a>
   <sc-for list="{{groups}}" as="g" hint-placeholder-count="4">
     <span style="font-size: 11px; font-weight: 600; color: #8FB3C7; padding: 12px 12px 4px; letter-spacing: 0.04em">{{g.label}}</span>
     <sc-for list="{{g.items}}" as="it" hint-placeholder-count="3">
       <a href="{{it.href}}" style="display: block; text-decoration: none; border-radius: 8px; padding: 9px 12px; font-size: 14px; background: {{it.bg}}; color: {{it.color}}; font-weight: {{it.weight}}">{{it.label}}</a>
     </sc-for>
   </sc-for>
-  <div style="flex: 1"></div>
-  <a href="Main.dc.html" style="display: block; text-decoration: none; border-radius: 8px; padding: 9px 12px; font-size: 14px; color: #D3E4EC">Đăng xuất</a>
 </nav>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["tongquan","de","nhap","nganhang","lop","giao","diem","link","khach","tailieu","api","caidat"],"default":"de"},"$preview":{"width":240,"height":900}}'>

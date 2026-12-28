@@ -2,7 +2,7 @@ import { and, eq, sql, type SQL } from "drizzle-orm";
 import type { AuthUser } from "../auth/session";
 import { canReadDocumentViaLibrary } from "../catalog/access";
 import type { Db } from "../db/client";
-import { classMembers, classes, documents } from "../db/schema";
+import { classMembers, classes, documentClasses, documents } from "../db/schema";
 
 /**
  * Tài liệu học sinh `studentId` được xem (nguồn quy tắc duy nhất cho cả danh sách lẫn tải về):
@@ -13,8 +13,9 @@ import { classMembers, classes, documents } from "../db/schema";
 export function studentDocumentsWhere(studentId: string): SQL {
   return sql`(${documents.visibility} = 'public'
     or (${documents.visibility} = 'class' and exists (
-      select 1 from ${classMembers} cm
-      where cm.class_id = ${documents.classId} and cm.user_id = ${studentId} and cm.status = 'active'))
+      select 1 from ${documentClasses} dc
+      join ${classMembers} cm on cm.class_id = dc.class_id
+      where dc.document_id = ${documents.id} and cm.user_id = ${studentId} and cm.status = 'active'))
     or (${documents.visibility} = 'students' and exists (
       select 1 from ${classMembers} cm join ${classes} cl on cl.id = cm.class_id
       where cl.teacher_id = ${documents.teacherId} and cm.user_id = ${studentId} and cm.status = 'active')))`;

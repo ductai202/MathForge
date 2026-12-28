@@ -19,7 +19,7 @@ export async function createLibraryAssignment(
   now: Date,
 ): Promise<string> {
   const test = purpose === "selftest";
-  const shuffle = test ? (await loadSettings(tx as unknown as Db, teacherId, { zaloUrl: null })).defaults.shuffle : false;
+  const defaults = test ? (await loadSettings(tx as unknown as Db, teacherId, { zaloUrl: null })).defaults : null;
   const [a] = await tx
     .insert(assignments)
     .values({
@@ -31,8 +31,8 @@ export async function createLibraryAssignment(
       opensAt: now,
       dueAt: null,
       maxAttempts: null,
-      shuffleQuestions: shuffle,
-      shuffleChoices: shuffle,
+      shuffleQuestions: defaults?.shuffle ?? false,
+      shuffleChoices: defaults?.shuffleChoices ?? false,
       reveal: "after_submit",
       createdAt: now,
     })

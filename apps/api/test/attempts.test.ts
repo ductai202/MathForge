@@ -23,7 +23,7 @@ const MIN = 60_000;
 const FORBIDDEN = ["answer", "accept", "solution", "videoUrl"];
 
 describe("buildQuestionOrder / buildChoiceOrders", () => {
-  const qs = [1, 2, 3, 4, 5, 6].map((n) => ({ number: n, groupKey: n >= 2 && n <= 4 ? "g1" : null }));
+  const qs = [1, 2, 3, 4, 5, 6].map((n) => ({ number: n, type: "mcq", groupKey: n >= 2 && n <= 4 ? "g1" : null }));
 
   it("keeps groups contiguous for 100 seeds", () => {
     for (let s = 1; s <= 100; s++) {
@@ -36,12 +36,12 @@ describe("buildQuestionOrder / buildChoiceOrders", () => {
 
   // Đề kiểu HSA: 3 cụm (2, 3, 4 câu) xen câu lẻ, đưa vào không theo thứ tự.
   const hsa = [
-    ...[1, 2].map((n) => ({ number: n, groupKey: "a" })),
-    { number: 3, groupKey: null },
-    ...[4, 5, 6].map((n) => ({ number: n, groupKey: "b" })),
-    { number: 7, groupKey: null },
-    { number: 8, groupKey: null },
-    ...[9, 10, 11, 12].map((n) => ({ number: n, groupKey: "c" })),
+    ...[1, 2].map((n) => ({ number: n, type: "short_answer", groupKey: "a" })),
+    { number: 3, type: "short_answer", groupKey: null },
+    ...[4, 5, 6].map((n) => ({ number: n, type: "short_answer", groupKey: "b" })),
+    { number: 7, type: "short_answer", groupKey: null },
+    { number: 8, type: "short_answer", groupKey: null },
+    ...[9, 10, 11, 12].map((n) => ({ number: n, type: "short_answer", groupKey: "c" })),
   ].reverse();
   const CLUSTERS = { a: [1, 2], b: [4, 5, 6], c: [9, 10, 11, 12] };
 
@@ -75,6 +75,43 @@ describe("buildQuestionOrder / buildChoiceOrders", () => {
         expect(items.filter((it) => it.groupKey === k).map((it) => it.number)).toEqual(members);
       }
     }
+  });
+
+  // THPTQG: 12 trắc nghiệm, 4 đúng/sai, 6 trả lời ngắn; câu 20–22 là một cụm.
+  const typeOf = (n: number) => (n <= 12 ? "mcq" : n <= 16 ? "true_false" : "short_answer");
+  const thptqg = Array.from({ length: 22 }, (_, i) => i + 1).map((n) => ({ number: n, type: typeOf(n), groupKey: n >= 20 ? "g" : null }));
+
+  it("THPTQG: parts stay I, II, III for 500 seeds and each part is shuffled inside", () => {
+    const firsts = [new Set<number>(), new Set<number>(), new Set<number>()];
+    for (let s = 1; s <= 500; s++) {
+      const o = buildQuestionOrder([...thptqg].reverse(), true, seeded(s));
+      const parts = [o.slice(0, 12), o.slice(12, 16), o.slice(16)];
+      expect(parts.map((p) => [...p].sort((a, b) => a - b)), `seed ${s}`).toEqual([
+        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20, 21, 22],
+      ]);
+      const i = o.indexOf(20);
+      expect(o.slice(i, i + 3)).toEqual([20, 21, 22]);
+      parts.forEach((p, k) => firsts[k]!.add(p[0]!));
+    }
+    expect(firsts.map((f) => f.size)).toEqual([12, 4, 4]);
+  });
+
+  it("a cluster mixing question types is never split, even if the exam then has no parts", () => {
+    const mixed = [1, 2, 3, 4, 5, 6].map((n) => ({ number: n, type: n <= 3 ? "mcq" : "short_answer", groupKey: n === 3 || n === 4 ? "g" : null }));
+    for (let s = 1; s <= 200; s++) {
+      const o = buildQuestionOrder(mixed, true, seeded(s));
+      expect(o[o.indexOf(3) + 1], `seed ${s}`).toBe(4);
+    }
+  });
+
+  it("section is set for ordered attempts and left out for old attempts that mixed the parts", () => {
+    const rows = thptqg.map((q) => ({ ...q, content: [], choices: null, statements: null, groupId: q.groupKey })) as unknown as QuestionRow[];
+    const keys = new Map([["g", "g"]]);
+    const ok = toStudentItems(rows, keys, buildQuestionOrder(thptqg, true, seeded(7)), null);
+    expect(ok.map((i) => i.section)).toEqual([...Array(12).fill(1), ...Array(4).fill(2), ...Array(6).fill(3)]);
+    const old = toStudentItems(rows, keys, [17, 16, 21, 8], null);
+    expect(old.map((i) => i.number)).toEqual([17, 16, 21, 8]);
+    expect(old.every((i) => i.section === undefined)).toBe(true);
   });
 
   it("no shuffle gives natural order", () => {

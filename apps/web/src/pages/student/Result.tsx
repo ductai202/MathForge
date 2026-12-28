@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import type { ResultQuestion, ResultView } from "@ttc/core";
 import { RichContent } from "../../components/RichContent";
 import { EssayResult } from "../../components/student/EssayResult";
+import { SectionBreak } from "../../components/student/SectionBreak";
 import { api, ApiError } from "../../lib/api";
 import { hasAnswer } from "../../lib/attempt-state";
-import { formatDayMonthTime, formatScore } from "../../lib/format";
+import { formatDayMonthTime, formatScore, itemSection, tfPartialLabel } from "../../lib/format";
 import { studentError } from "../../lib/student-errors";
 
 const LETTERS = ["A", "B", "C", "D"] as const;
@@ -17,7 +18,12 @@ type Status = "correct" | "partial" | "wrong" | "blank";
 const statusOf = (q: ResultQuestion): Status =>
   q.type === "essay"
     ? !hasAnswer(q.response) && !(q.essay?.images.length ?? 0) ? "blank" : q.correct ? "correct" : q.points > 0 ? "partial" : "wrong"
-    : !hasAnswer(q.response) ? "blank" : q.correct ? "correct" : "wrong";
+    : !hasAnswer(q.response) ? "blank" : q.correct ? "correct" : (q.tfCorrect ?? 0) > 0 ? "partial" : "wrong";
+/** Chữ trạng thái đầy đủ; cụm đúng/sai đúng 1–3 ý kèm số ý và điểm. */
+const statusText = (q: ResultQuestion): string => {
+  const s = statusOf(q);
+  return s === "partial" && q.tfCorrect ? tfPartialLabel(q.tfCorrect, q.points) : STATUS_LABEL[s];
+};
 const STATUS_LABEL: Record<Status, string> = { correct: "Đúng", partial: "Một phần", wrong: "Sai", blank: "Bỏ trống" };
 const STATUS_COLOR: Record<Status, string> = { correct: "text-ok", partial: "text-warn-ink", wrong: "text-bad", blank: "text-muted" };
 const CELL: Record<Status, string> = {
@@ -62,7 +68,7 @@ function Review({ q, full }: { q: ResultQuestion; full: boolean }) {
   return (
     <div className="border-t border-line-soft pt-2.5 flex flex-col gap-2">
       <span className="text-[13px] font-bold">
-        Câu {q.position} · <span className={STATUS_COLOR[s]}>{STATUS_LABEL[s]}</span>
+        Câu {q.position} · <span className={STATUS_COLOR[s]}>{statusText(q)}</span>
       </span>
       <div className="text-[13px] leading-[1.55]">
         <RichContent blocks={q.content} />
@@ -166,6 +172,7 @@ export function ReviewSection({ r }: { r: ResultView }) {
   const first = questions.find((q) => statusOf(q) === "wrong") ?? questions[0];
   const [sel, setSel] = useState<number | null>(first ? first.number : null);
   const cur = questions.find((q) => q.number === sel);
+  const cells = questions.map((q) => ({ section: itemSection(q) }));
   return r.reveal === "score_only" ? (
     <section className="bg-white rounded-xl p-3.5 text-[13px] text-muted">Thầy chỉ cho xem điểm ở bài này</section>
   ) : (
@@ -175,12 +182,11 @@ export function ReviewSection({ r }: { r: ResultView }) {
         <span className="text-[11px] text-muted"><span className="text-ok">■</span> đúng <span className="text-warn-ink">■</span> một phần <span className="text-bad">■</span> sai □ trống</span>
       </div>
       <div aria-label="Lưới câu" className="grid grid-cols-10 gap-1 text-[11px] font-semibold text-center">
-        {questions.map((q) => {
+        {questions.map((q, i) => {
           const st = statusOf(q);
           const cls = `rounded ${CELL[st]}`;
-          return r.reveal === "full" ? (
+          const cell = r.reveal === "full" ? (
             <button
-              key={q.number}
               type="button"
               aria-label={`Câu ${q.position}`}
               aria-pressed={sel === q.number}
@@ -192,9 +198,15 @@ export function ReviewSection({ r }: { r: ResultView }) {
               {q.position}
             </button>
           ) : (
-            <span key={q.number} className={cls} aria-label={`Câu ${q.position}: ${STATUS_LABEL[st]}`}>
+            <span className={cls} aria-label={`Câu ${q.position}: ${statusText(q)}`}>
               {q.position}
             </span>
+          );
+          return (
+            <Fragment key={q.number}>
+              <SectionBreak cells={cells} index={i} />
+              {cell}
+            </Fragment>
           );
         })}
       </div>

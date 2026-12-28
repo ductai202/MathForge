@@ -200,7 +200,7 @@ describe("regrade on answer edit", () => {
     expect(await scoreOf(idC)).toBe(0);
 
     // Sửa B -> C: em chọn B giảm 1, em chọn C tăng 1.
-    const r = await h.req("PATCH", `/exams/${examId}/questions/1`, { cookie: T.cookie, body: { answer: "C" } });
+    const r = await h.req("PATCH", `/exams/${examId}/questions/1`, { cookie: T.cookie, body: { answer: "C", regrade: true } });
     expect(r.status).toBe(200);
     const body = await j(r);
     expect(body.regraded).toBe(2);
@@ -218,14 +218,14 @@ describe("regrade on answer edit", () => {
     expect(same.regraded).toBe(0);
     const tag = await j(await h.req("PATCH", `/exams/${examId}/questions/1`, { cookie: T.cookie, body: { tags: ["x"] } }));
     expect(tag.regraded).toBe(0);
-    const back = await j(await h.req("PATCH", `/exams/${examId}/questions/1`, { cookie: T.cookie, body: { answer: "B" } }));
+    const back = await j(await h.req("PATCH", `/exams/${examId}/questions/1`, { cookie: T.cookie, body: { answer: "B", regrade: true } }));
     expect(back.regraded).toBe(2);
     expect(await scoreOf(idB)).toBe(1);
   });
 });
 
 describe("content edit on an exam with attempts", () => {
-  it("keeps scores, shows the new text to students with finished and running attempts", async () => {
+  it("keeps scores and old content for students with finished and running attempts", async () => {
     const sB = await student();
     const sC = await student();
     const cls = await seedClass(h.db, T.id, { code: `CE-${++n}`, members: [sB, sC].map((s) => ({ userId: s.id, status: "active" as const })) });
@@ -234,6 +234,7 @@ describe("content edit on an exam with attempts", () => {
     const done = await take(aid, sB, { 1: { choice: "B" } });
     const { attemptId: running } = await j(await h.req("POST", `/me/assignments/${aid}/attempts`, { cookie: sC.cookie }));
 
+    const oldContent = [{ type: "text", text: "Tính $1+1$" }];
     const content = [{ type: "text", text: "Đề bài đã sửa lỗi chính tả" }];
     const solution = [{ type: "text", text: "Lời giải mới" }];
     const r = await h.req("PATCH", `/exams/${examId}/questions/1`, { cookie: T.cookie, body: { content, solution } });
@@ -242,9 +243,9 @@ describe("content edit on an exam with attempts", () => {
 
     const res = await j(await h.req("GET", `/attempts/${done}/result`, { cookie: sB.cookie }));
     expect(res.attempt.score).toBe(1);
-    expect(res.questions.find((q: any) => q.number === 1)).toMatchObject({ content, solution, correct: true, points: 1 });
+    expect(res.questions.find((q: any) => q.number === 1)).toMatchObject({ content: oldContent, correct: true, points: 1 });
     const view = await j(await h.req("GET", `/attempts/${running}`, { cookie: sC.cookie }));
-    expect(view.items.find((i: any) => i.number === 1).content).toEqual(content);
+    expect(view.items.find((i: any) => i.number === 1).content).toEqual(oldContent);
     expect(JSON.stringify(view)).not.toContain("Lời giải mới");
   });
 });
@@ -281,7 +282,7 @@ describe("regrade true_false with custom tfScale", () => {
     const rows = async () => (await h.db.select().from(attemptAnswers).where(eq(attemptAnswers.attemptId, id))).reduce((a, r) => a + Number(r.points), 0);
     expect(await sc()).toBeCloseTo(1 + 2 + 1, 6);
     // Đổi đáp án thành [true,false,true,true]: HS đúng 3/4 -> 0.5 * 2 = 1
-    const r = await h.req("PATCH", `/exams/${examId}/questions/2`, { cookie: T.cookie, body: { answer: [true, false, true, true] } });
+    const r = await h.req("PATCH", `/exams/${examId}/questions/2`, { cookie: T.cookie, body: { answer: [true, false, true, true], regrade: true } });
     expect((await j(r)).regraded).toBe(1);
     expect(await sc()).toBeCloseTo(1 + 1 + 1, 6);
     expect(await rows()).toBeCloseTo(await sc(), 6);

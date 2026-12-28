@@ -36,15 +36,15 @@ async function addStudent() {
 }
 
 describe("Teacher Assign", () => {
-  it("applies saved defaults (no shuffle, reveal after due)", async () => {
+  it("applies saved defaults (no choice shuffle, reveal after due)", async () => {
     setup({
       "GET /teacher/settings": {
-        json: { displayName: "T", username: "t", logoUrl: null, cta: { title: "", body: "", zaloUrl: null, facebookUrl: null }, defaults: { shuffle: false, revealAfterDue: true, autoApprove: false } },
+        json: { displayName: "T", username: "t", logoUrl: null, cta: { title: "", body: "", zaloUrl: null, facebookUrl: null }, defaults: { shuffle: true, shuffleChoices: false, revealAfterDue: true, autoApprove: false } },
       },
     });
     renderRoute("/teacher/assign?exam=e1");
-    await waitFor(() => expect(screen.getByLabelText("Trộn thứ tự câu")).not.toBeChecked());
-    expect(screen.getByLabelText("Trộn phương án A–D")).not.toBeChecked();
+    await waitFor(() => expect(screen.getByLabelText("Trộn phương án A–D")).not.toBeChecked());
+    expect(screen.getByLabelText("Trộn thứ tự câu")).toBeChecked();
     fireEvent.change(screen.getByLabelText("Hạn nộp"), { target: { value: "2030-01-01T10:00" } });
     expect(screen.getByLabelText(/Sau hạn nộp/)).toBeChecked();
   });
@@ -56,7 +56,7 @@ describe("Teacher Assign", () => {
       "GET /teacher/settings": async () => {
         await gate;
         return {
-          json: { displayName: "T", username: "t", logoUrl: null, cta: { title: "", body: "", zaloUrl: null, facebookUrl: null }, defaults: { shuffle: true, revealAfterDue: true, autoApprove: false } },
+          json: { displayName: "T", username: "t", logoUrl: null, cta: { title: "", body: "", zaloUrl: null, facebookUrl: null }, defaults: { shuffle: true, shuffleChoices: true, revealAfterDue: true, autoApprove: false } },
         };
       },
     });

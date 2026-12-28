@@ -1,4 +1,4 @@
-import type { Letter } from "@ttc/core";
+import { examSections, type Letter } from "@ttc/core";
 
 const LETTERS: Letter[] = ["A", "B", "C", "D"];
 
@@ -21,9 +21,10 @@ function fisherYates<T>(xs: T[], rand: () => number): T[] {
 /**
  * Thứ tự câu của một attempt. Mỗi đơn vị là một nhóm (các câu xếp theo `number`) hoặc một câu lẻ;
  * nhóm không bao giờ bị tách. Không trộn thì đơn vị xếp theo `number` nhỏ nhất.
+ * Đề có phần (`examSections`): các phần giữ nguyên thứ tự I, II, III, chỉ trộn đơn vị trong từng phần.
  */
 export function buildQuestionOrder(
-  qs: { number: number; groupKey: string | null }[],
+  qs: { number: number; type: string; groupKey: string | null }[],
   shuffle: boolean,
   rand: () => number,
 ): number[] {
@@ -42,7 +43,15 @@ export function buildQuestionOrder(
     }
     g.push(q.number);
   }
-  return (shuffle ? fisherYates(units, rand) : units).flat();
+  if (!shuffle) return units.flat();
+  const sections = examSections(qs);
+  if (!sections) return fisherYates(units, rand).flat();
+  const parts = new Map<number, number[][]>();
+  for (const u of units) {
+    const s = sections.get(u[0]!)!;
+    parts.set(s, [...(parts.get(s) ?? []), u]);
+  }
+  return [...parts].sort(([a], [b]) => a - b).flatMap(([, us]) => fisherYates(us, rand)).flat();
 }
 
 /** Thứ tự phương án cho từng câu mcq (khoá là số câu dạng chuỗi), hoặc `null` khi không trộn. */
