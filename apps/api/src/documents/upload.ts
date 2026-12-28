@@ -2,11 +2,10 @@ import { DOC_CATEGORIES, MAX_DOC_BYTES, STORAGE_QUOTA_BYTES, type DocVisibility 
 import { sql } from "drizzle-orm";
 import type { Context } from "hono";
 import type { AppEnv } from "../auth/middleware";
-import { ownsClass } from "../classes/access";
 import type { Db } from "../db/client";
 import { assets, documents, essayImages } from "../db/schema";
 import { LENGTH_MISMATCH, prefixedStream, type PeekedBody } from "../storage";
-import { isUuid } from "../util";
+import { resolveClassIds } from "./classes";
 
 export const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d]; // "%PDF-"
 export const VISIBILITIES: readonly DocVisibility[] = ["class", "students", "public"];
@@ -57,7 +56,7 @@ export async function peekPrefix(
 
 // ---------------------------------------------------------------- kiểm metadata
 
-export type DocMeta = { title: string; category: string; visibility: DocVisibility; classId: string | null };
+export type DocMeta = { title: string; category: string; visibility: DocVisibility; classIds: string[] };
 
 /** Bỏ ký tự điều khiển (C0, DEL, C1) và U+2028/2029; giữ khoảng trắng thường. */
 export function stripControl(v: string): string {
@@ -85,21 +84,6 @@ export function parseIntStrict(s: string): number | null {
   return /^\d{1,10}$/.test(s) ? Number(s) : null;
 }
 
-/**
- * Lớp đích hợp lệ theo mức người xem: `class` cần một lớp của chính giáo viên; mức khác không được kèm lớp.
- * Trả `undefined` khi không hợp lệ.
- */
-export async function resolveClassId(
-  db: Db,
-  teacherId: string,
-  visibility: DocVisibility,
-  classId: unknown,
-): Promise<string | null | undefined> {
-  if (visibility !== "class") return classId === undefined || classId === null ? null : undefined;
-  if (typeof classId !== "string" || !isUuid(classId)) return undefined;
-  return (await ownsClass(db, teacherId, classId)) ? classId : undefined;
-}
-
 /** Metadata upload PDF lấy từ query string. `null` = 400 `invalid_query`. */
 export async function parseUploadQuery(
   db: Db,
@@ -110,9 +94,13 @@ export async function parseUploadQuery(
   if (!title || !isCategory(q.category) || !isVisibility(q.visibility)) return null;
   const pageCount = parsePageCount(q.pageCount);
   if (pageCount === undefined) return null;
-  const classId = await resolveClassId(db, teacherId, q.visibility, q.classId === "" ? undefined : q.classId);
-  if (classId === undefined) return null;
-  return { title, category: q.category, visibility: q.visibility, classId, pageCount };
+  // `classIds` (danh sách cách nhau bởi dấu phẩy) ưu tiên hơn `classId` đơn (tương thích tab cũ).
+  let rawClassIds: unknown;
+  if (q.classIds !== undefined) rawClassIds = q.classIds === "" ? [] : q.classIds.split(",");
+  else if (q.classId !== undefined && q.classId !== "") rawClassIds = [q.classId];
+  const classIds = await resolveClassIds(db, teacherId, q.visibility, rawClassIds);
+  if (classIds === undefined) return null;
+  return { title, category: q.category, visibility: q.visibility, classIds, pageCount };
 }
 
 /** `pageCount` trong query: không có -> null; sai -> undefined. */

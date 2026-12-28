@@ -5,7 +5,7 @@ import { mockApi, renderRoute, teacher, type Handler } from "./helpers";
 
 const doc = (o: Partial<TeacherDocument> = {}): TeacherDocument => ({
   id: "d1", title: "Tổng hợp công thức mũ – logarit", category: "Sách tóm tắt", kind: "pdf", bytes: 1_258_291, pageCount: 8,
-  videoUrl: null, videoMinutes: null, visibility: "class", classId: "c1", className: "HSA K25", downloads: 31,
+  videoUrl: null, videoMinutes: null, visibility: "class", classes: [{ id: "c1", name: "HSA K25" }], downloads: 31,
   createdAt: "2026-12-14T03:00:00Z", updatedAt: "2026-12-14T03:00:00Z", ...o,
 });
 const list = (items: TeacherDocument[]): TeacherDocumentList => ({ items, usedBytes: 327_155_712, quotaBytes: 10 * 1024 ** 3 });
@@ -13,7 +13,7 @@ const cls = { id: "c1", name: "HSA K25", code: "HSA-K25", selfRegister: true, ar
 
 const items = [
   doc(),
-  doc({ id: "d2", title: "Bài giảng: Thể tích khối chóp", kind: "video", bytes: null, pageCount: null, videoUrl: "https://youtu.be/abc", videoMinutes: 32, visibility: "public", classId: null, className: null, downloads: 0, category: "Sách lý thuyết" }),
+  doc({ id: "d2", title: "Bài giảng: Thể tích khối chóp", kind: "video", bytes: null, pageCount: null, videoUrl: "https://youtu.be/abc", videoMinutes: 32, visibility: "public", classes: [], downloads: 0, category: "Sách lý thuyết" }),
 ];
 
 function setup(extra: Record<string, Handler> = {}) {

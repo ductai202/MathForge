@@ -17,7 +17,7 @@ const TD = "px-3.5 py-3 border-b border-line-soft";
 const LINK = "bg-transparent border-none p-0 min-h-11 text-[13px] font-semibold";
 
 export function audienceText(d: TeacherDocument): string {
-  if (d.visibility === "class") return d.className ? classLabel(d.className) : "Lớp";
+  if (d.visibility === "class") return d.classes[0] ? classLabel(d.classes[0].name) : "Lớp";
   return d.visibility === "students" ? "Mọi học sinh" : "Công khai (cả khách)";
 }
 
@@ -119,7 +119,12 @@ export default function Documents() {
     setDialog({ kind: "pdf-new", file, pageCount: chk.pageCount });
   }
 
-  const className = classId ? (classes.data?.find((c) => c.id === classId)?.name ?? list.data?.items[0]?.className ?? "") : "";
+  const className = classId
+    ? (classes.data?.find((c) => c.id === classId)?.name ??
+      list.data?.items[0]?.classes.find((c) => c.id === classId)?.name ??
+      list.data?.items[0]?.classes[0]?.name ??
+      "")
+    : "";
 
   return (
     <>

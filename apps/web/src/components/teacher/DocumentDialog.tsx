@@ -51,18 +51,19 @@ export function DocumentDialog({
   );
   const [category, setCategory] = useState<string>(edit?.category ?? DOC_CATEGORIES[0]);
   const firstClass = defaultClassId ?? classes[0]?.id ?? null;
+  const editClass = edit?.classes[0] ?? null;
   // Chưa chọn thì suy ra từ danh sách lớp hiện có (lớp có thể tải xong sau khi hộp thoại mở).
   const [picked, setAudience] = useState<string | null>(null);
   const audience =
-    picked ?? (edit ? audienceValue(edit.visibility, edit.classId) : firstClass ? `class:${firstClass}` : "students");
+    picked ?? (edit ? audienceValue(edit.visibility, editClass?.id ?? null) : firstClass ? `class:${firstClass}` : "students");
   const [videoUrl, setVideoUrl] = useState(edit?.videoUrl ?? "");
   const [minutes, setMinutes] = useState(edit?.videoMinutes != null ? String(edit.videoMinutes) : "");
   const replaceInput = useRef<HTMLInputElement>(null);
 
   // Lớp đang gắn với tài liệu có thể đã lưu trữ: vẫn giữ trong danh sách chọn.
   const options = [...classes];
-  if (edit?.classId && !options.some((c) => c.id === edit.classId)) {
-    options.unshift({ id: edit.classId, name: edit.className ?? "", code: "" } as ClassSummary);
+  if (editClass && !options.some((c) => c.id === editClass.id)) {
+    options.unshift({ id: editClass.id, name: editClass.name, code: "" } as ClassSummary);
   }
 
   const save = useMutation({

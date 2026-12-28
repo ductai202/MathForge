@@ -1,7 +1,7 @@
 import { foldVi, type ClassGrade, type Track } from "@ttc/core";
 import type { Db } from "../src/db/client";
 import {
-  assignments, catalogItems, catalogNodes, classCatalogAccess, classMembers, classes, documents, exams, questions,
+  assignments, catalogItems, catalogNodes, classCatalogAccess, classMembers, classes, documentClasses, documents, exams, questions,
 } from "../src/db/schema";
 import type { BlobStore } from "../src/storage";
 import { minimalPdf, seedStudent, seedUser } from "./helpers";
@@ -99,10 +99,11 @@ export async function seedLibrary(db: Db, blobs?: BlobStore) {
     .insert(documents)
     .values({
       teacherId: T, title: "Lý thuyết vectơ", category: "Sách lý thuyết", kind: "pdf", r2Key: "documents/lib-da1.pdf",
-      bytes: 1024, pageCount: 3, visibility: "class", classId: c12,
+      bytes: 1024, pageCount: 3, visibility: "class", classId: null,
     })
     .returning({ id: documents.id });
   const dA1 = doc!.id;
+  await db.insert(documentClasses).values({ documentId: dA1, classId: c12 });
   if (blobs) await blobs.put("documents/lib-da1.pdf", minimalPdf().buffer as ArrayBuffer, "application/pdf");
 
   const examItem = async (nodeId: string, examId: string, title: string, purpose: "practice" | "selftest") => {
@@ -136,6 +137,7 @@ export async function seedLibrary(db: Db, blobs?: BlobStore) {
   const ids = Object.fromEntries(Object.entries(users).map(([k, u]) => [k, u.id])) as Record<keyof typeof users, string>;
   return {
     T, T2, teacherUsername: teacher.username, teacherPassword: teacher.password,
+    teacher2Username: teacher2.username, teacher2Password: teacher2.password,
     c10, c11, c12, cHsa, cNull, cArch, cT2,
     A, A1, A1a, B, C, H, X,
     ...ids, users,

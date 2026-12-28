@@ -64,3 +64,32 @@ describe("R5b migration: question_revisions on existing database", () => {
     await client.close();
   });
 });
+
+describe("R5b migration: document_classes on existing database", () => {
+  it("backfills visibility='class' documents into document_classes and drops the old check", async () => {
+    const files = migrationFiles();
+    const mig = files.find((f) => f.includes("r5_document_classes"));
+    if (!mig) throw new Error("missing r5_document_classes migration");
+    const client = new PGlite();
+    for (const f of files.filter((x) => x < mig)) await client.exec(readSql(f));
+    await client.exec(`
+      insert into users (id, role, username, display_name, password_hash)
+        values ('${U(1)}', 'teacher', 'gv', 'Thầy', 'x');
+      insert into classes (id, teacher_id, name, code)
+        values ('${U(10)}', '${U(1)}', 'Lớp 10A', 'L10A');
+      insert into documents (id, teacher_id, title, category, kind, r2_key, bytes, visibility, class_id)
+        values
+          ('${U(20)}', '${U(1)}', 'TL lớp', 'Sách lý thuyết', 'pdf', 'documents/a.pdf', 100, 'class', '${U(10)}'),
+          ('${U(21)}', '${U(1)}', 'TL chung', 'Sách lý thuyết', 'pdf', 'documents/b.pdf', 100, 'students', null);
+    `);
+    await client.exec(readSql(mig));
+    const rows = (await client.query("select document_id, class_id from document_classes order by document_id")).rows;
+    expect(rows).toEqual([{ document_id: U(20), class_id: U(10) }]);
+    // Cột cũ vẫn còn (expand-only), check documents_visibility_class_check đã bỏ nên class_id = null hợp lệ
+    await client.exec(`
+      insert into documents (id, teacher_id, title, category, kind, r2_key, bytes, visibility, class_id)
+        values ('${U(22)}', '${U(1)}', 'TL mới', 'Sách lý thuyết', 'pdf', 'documents/c.pdf', 100, 'class', null);
+    `);
+    await client.close();
+  });
+});

@@ -108,7 +108,7 @@ export type DocKind = "pdf" | "video";
 export type DocVisibility = "class" | "students" | "public";
 export type TeacherDocument = { id: string; title: string; category: string; kind: DocKind; bytes: number | null;
   pageCount: number | null; videoUrl: string | null; videoMinutes: number | null; visibility: DocVisibility;
-  classId: string | null; className: string | null; downloads: number; createdAt: string; updatedAt: string };
+  classes: { id: string; name: string }[]; downloads: number; createdAt: string; updatedAt: string };
 export type TeacherDocumentList = { items: TeacherDocument[]; usedBytes: number; quotaBytes: number };
 export type StudentDocument = { id: string; title: string; category: string; kind: DocKind; bytes: number | null;
   pageCount: number | null; videoUrl: string | null; videoMinutes: number | null; audience: string;

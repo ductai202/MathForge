@@ -537,7 +537,24 @@ export const documents = pgTable(
       "documents_kind_fields_check",
       sql`(${t.kind} = 'pdf' and ${t.r2Key} is not null and ${t.bytes} is not null and ${t.videoUrl} is null) or (${t.kind} = 'video' and ${t.videoUrl} is not null and ${t.r2Key} is null)`,
     ),
-    check("documents_visibility_class_check", sql`(${t.visibility} = 'class') = (${t.classId} is not null)`),
+  ],
+);
+
+/** Lớp được mở xem trực tiếp một tài liệu (`visibility = 'class'`). */
+export const documentClasses = pgTable(
+  "document_classes",
+  {
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => documents.id, { onDelete: "cascade" }),
+    classId: uuid("class_id")
+      .notNull()
+      .references(() => classes.id, { onDelete: "cascade" }),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.documentId, t.classId] }),
+    index("document_classes_class_idx").on(t.classId),
   ],
 );
 

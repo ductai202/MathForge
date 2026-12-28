@@ -357,7 +357,7 @@ describe("P4 journey (end to end)", () => {
     const upC = await upload(big, { title: "Tổng hợp công thức mũ – logarit", category: "Sách tóm tắt", visibility: "class", classId: cls.id, pageCount: "12" });
     expect(upC.status).toBe(201);
     const dClass = await j(upC);
-    expect(dClass).toMatchObject({ kind: "pdf", bytes: big.length, pageCount: 12, visibility: "class", className: "Luyện thi HSA K25", downloads: 0 });
+    expect(dClass).toMatchObject({ kind: "pdf", bytes: big.length, pageCount: 12, visibility: "class", classes: [{ id: cls.id, name: "Luyện thi HSA K25" }], downloads: 0 });
     const pub = minimalPdf(2048, 8);
     const dPublic = await j(await upload(pub, { title: "Đề minh hoạ HSA", category: "Đề thi", visibility: "public" }));
     const stu = minimalPdf(4096, 9);

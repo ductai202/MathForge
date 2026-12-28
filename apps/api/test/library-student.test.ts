@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { assignmentTargets, catalogItems, documents } from "../src/db/schema";
+import { assignmentTargets, catalogItems, documentClasses, documents } from "../src/db/schema";
 import { createHarness, type Harness } from "./harness";
 import { j, seedAssignment } from "./helpers";
 import { seedLibrary, type LibraryFx } from "./library-fixture";
@@ -128,9 +128,11 @@ describe("every student route goes through the same rule", () => {
     expect((await req("GET", `/documents/${fx.dA1}/file`, { cookie: c.sBoth })).status).toBe(200);
     await deny(c.s11, "GET", `/documents/${fx.dA1}/file`);
     await deny(c.sT2, "GET", `/documents/${fx.dA1}/file`);
-    await h.db.update(documents).set({ visibility: "students", classId: null }).where(eq(documents.id, fx.dA1));
+    await h.db.update(documents).set({ visibility: "students" }).where(eq(documents.id, fx.dA1));
+    await h.db.delete(documentClasses).where(eq(documentClasses.documentId, fx.dA1));
     await deny(c.sT2, "GET", `/documents/${fx.dA1}/file`);
-    await h.db.update(documents).set({ visibility: "class", classId: fx.c12 }).where(eq(documents.id, fx.dA1));
+    await h.db.update(documents).set({ visibility: "class" }).where(eq(documents.id, fx.dA1));
+    await h.db.insert(documentClasses).values({ documentId: fx.dA1, classId: fx.c12 });
     await h.db.delete(catalogItems).where(eq(catalogItems.id, fx.items.dA1));
     await deny(c.s10, "GET", `/documents/${fx.dA1}/file`);
   });
