@@ -75,6 +75,66 @@ button,input{font-family:inherit;cursor:pointer}
             <div style="display: flex; justify-content: space-between; padding: 6px 0"><span>d) Giá trị cực tiểu bằng −2.</span><b style="color: #1E6B45">Đúng</b></div>
           </div>
         </article>
+
+        <section style="background: #FFFFFF; border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; border: 1px solid #C3D2DA">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap">
+            <span style="font-size: 14px; font-weight: 700; color: #073B52">Soạn khối nội dung trong “Sửa câu”</span>
+            <span style="font-size: 12px; color: #52646F">Đề bài · Hình · Bảng · Bảng biến thiên</span>
+          </div>
+
+          <div style="border: 1px solid #D5E0E6; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; background: #FAFCFD">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap">
+              <span style="font-size: 12px; font-weight: 600; color: #073B52">Bảng 1</span>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap">
+                <button style="min-height: 44px; padding: 0 10px; border-radius: 8px; border: 1px solid #C3D2DA; background: #FFFFFF; color: #073B52; font-size: 12px; font-weight: 600">Đưa lên</button>
+                <button style="min-height: 44px; padding: 0 10px; border-radius: 8px; border: 1px solid #C3D2DA; background: #FFFFFF; color: #073B52; font-size: 12px; font-weight: 600">Đưa xuống</button>
+                <button style="min-height: 44px; padding: 0 10px; border-radius: 8px; border: 1px solid #C3D2DA; background: #FFFFFF; color: #1F6FB2; font-size: 12px; font-weight: 600">Thay bằng ảnh</button>
+                <button style="min-height: 44px; padding: 0 10px; border-radius: 8px; border: 1px solid #1F6FB2; background: #EEF6FC; color: #0B4F6C; font-size: 12px; font-weight: 600">Đổi sang bảng biến thiên</button>
+                <button style="min-height: 44px; padding: 0 10px; border-radius: 8px; border: 1px solid #E5C2BC; background: #FFFFFF; color: #A3341F; font-size: 12px; font-weight: 600">Xoá</button>
+              </div>
+            </div>
+          </div>
+
+          <div style="border: 1px solid #D5E0E6; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: #FAFCFD">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap">
+              <span style="font-size: 12px; font-weight: 700; color: #073B52">Bảng biến thiên</span>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap">
+                <button style="min-height: 44px; padding: 0 10px; border-radius: 8px; border: 1px solid #C3D2DA; background: #FFFFFF; color: #073B52; font-size: 12px; font-weight: 600">Đưa lên</button>
+                <button style="min-height: 44px; padding: 0 10px; border-radius: 8px; border: 1px solid #C3D2DA; background: #FFFFFF; color: #073B52; font-size: 12px; font-weight: 600">Đưa xuống</button>
+                <button style="min-height: 44px; padding: 0 10px; border-radius: 8px; border: 1px solid #E5C2BC; background: #FFFFFF; color: #A3341F; font-size: 12px; font-weight: 600">Xoá</button>
+              </div>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; font-size: 12px">
+              <div style="background: #FFFFFF; border: 1px solid #D5E0E6; border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 6px">
+                <b>Điểm 1</b>
+                <input value="$-\infty$" style="height: 36px; border: 1px solid #C3D2DA; border-radius: 6px; padding: 0 8px; font-size: 13px">
+                <div style="display: flex; gap: 4px"><input value="$-\infty$" style="height: 36px; flex: 1; min-width: 0; border: 1px solid #C3D2DA; border-radius: 6px; padding: 0 8px; font-size: 13px"><select style="height: 36px; border: 1px solid #C3D2DA; border-radius: 6px; font-size: 12px"><option>Thấp</option><option>Giữa</option><option>Cao</option></select></div>
+              </div>
+              <div style="background: #FFFFFF; border: 1px solid #D5E0E6; border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 6px">
+                <b>Điểm 2</b>
+                <input value="$0$" style="height: 36px; border: 1px solid #C3D2DA; border-radius: 6px; padding: 0 8px; font-size: 13px">
+                <div style="display: flex; gap: 4px"><input value="$0$" style="height: 36px; flex: 1; min-width: 0; border: 1px solid #C3D2DA; border-radius: 6px; padding: 0 8px; font-size: 13px"><select style="height: 36px; border: 1px solid #C3D2DA; border-radius: 6px; font-size: 12px"><option>Cao</option><option>Giữa</option><option>Thấp</option></select></div>
+                <label style="display: flex; align-items: center; gap: 6px"><input type="checkbox"> Gián đoạn</label>
+              </div>
+              <div style="background: #FFFFFF; border: 1px solid #D5E0E6; border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 6px">
+                <b>Điểm 3</b>
+                <input value="$+\infty$" style="height: 36px; border: 1px solid #C3D2DA; border-radius: 6px; padding: 0 8px; font-size: 13px">
+                <div style="display: flex; gap: 4px"><input value="$-\infty$" style="height: 36px; flex: 1; min-width: 0; border: 1px solid #C3D2DA; border-radius: 6px; padding: 0 8px; font-size: 13px"><select style="height: 36px; border: 1px solid #C3D2DA; border-radius: 6px; font-size: 12px"><option>Thấp</option><option>Giữa</option><option>Cao</option></select></div>
+              </div>
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px">
+              <label style="display: flex; align-items: center; gap: 6px">Dấu khoảng 1 <select style="height: 36px; border: 1px solid #C3D2DA; border-radius: 6px; padding: 0 8px"><option>+</option><option>−</option><option>Trống</option></select></label>
+              <label style="display: flex; align-items: center; gap: 6px">Dấu khoảng 2 <select style="height: 36px; border: 1px solid #C3D2DA; border-radius: 6px; padding: 0 8px"><option>−</option><option>+</option><option>Trống</option></select></label>
+              <button style="min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #C3D2DA; background: #FFFFFF; color: #073B52; font-size: 12px; font-weight: 600">Thêm điểm</button>
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <button style="min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #C3D2DA; background: #FFFFFF; color: #073B52; font-size: 13px; font-weight: 600">Thêm đoạn chữ</button>
+            <button style="min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #C3D2DA; background: #FFFFFF; color: #073B52; font-size: 13px; font-weight: 600">Thêm hình</button>
+            <button style="min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid #C3D2DA; background: #FFFFFF; color: #073B52; font-size: 13px; font-weight: 600">Thêm bảng biến thiên</button>
+          </div>
+        </section>
       </div>
 
       <aside style="flex: 1 1 260px; max-width: 300px; display: flex; flex-direction: column; gap: 14px">

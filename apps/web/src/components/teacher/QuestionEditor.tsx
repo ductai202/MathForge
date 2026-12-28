@@ -1,14 +1,12 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { FLAG_TAG, hasVisibleContent, variationText, type Block, type QuestionInput } from "@ttc/core";
+import { FLAG_TAG, VariationBlockSchema, hasVisibleContent, type Block, type QuestionInput } from "@ttc/core";
 import { api } from "../../lib/api";
 import { questionSaveError } from "../../lib/question-errors";
 import { useDialogFocus } from "../../lib/useDialogFocus";
 import { QuestionView, isFlagged } from "../QuestionView";
-import { RichContent } from "../RichContent";
-import { RichText } from "../RichText";
 import { AnswerFields, CHOICES, STATEMENTS, answerDraft, answerPatch, splitList, type AnswerDraft } from "./AnswerFields";
-import { TableScroll } from "../TableScroll";
+import { BlocksField } from "./BlocksField";
 
 const LEVELS = ["NB", "TH", "VD", "VDC"];
 const KEEP_ORDER = "Không đổi thứ tự phương án/ý: bài đã làm lưu theo chữ A–D / a–d";
@@ -107,75 +105,18 @@ function previewQuestion(q: QuestionInput, before: Draft, d: Draft): QuestionInp
   } as QuestionInput;
 }
 
-const AREA = "w-full border border-border rounded-lg px-2.5 py-2 text-sm leading-[1.6] font-[inherit] box-border resize-y";
+const hasInvalidVariation = (blocks: Block[]) =>
+  blocks.some((b) => b.type === "variation" && !VariationBlockSchema.safeParse(b).success);
 
-/** Một ô soạn: textarea cho đoạn chữ, ô nhỏ cho từng ô bảng, hình chỉ hiển thị (giữ nguyên). */
-function BlocksField({ label, blocks, onChange, rows = 2 }: { label: string; blocks: Block[]; onChange: (b: Block[]) => void; rows?: number }) {
-  const set = (i: number, b: Block) => onChange(blocks.map((x, k) => (k === i ? b : x)));
-  let texts = 0;
-  let tables = 0;
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span aria-hidden="true" className="text-xs font-semibold">{label}</span>
-      {blocks.map((b, i) => {
-        if (b.type === "text") {
-          const n = ++texts;
-          return (
-            <textarea
-              key={i}
-              aria-label={n === 1 ? label : `${label} (đoạn ${n})`}
-              rows={rows}
-              value={b.text}
-              onChange={(e) => set(i, { ...b, text: e.target.value })}
-              className={AREA}
-            />
-          );
-        }
-        if (b.type === "table") {
-          const n = ++tables;
-          const name = n === 1 ? label : `${label} (bảng ${n})`;
-          return (
-            <TableScroll key={i}>
-              <table className="border-collapse">
-                <tbody>
-                  {b.rows.map((row, r) => (
-                    <tr key={r}>
-                      {row.map((cell, k) => (
-                        <td key={k} colSpan={cell.colSpan} rowSpan={cell.rowSpan} className="p-0.5">
-                          <input
-                            aria-label={`${name} – ô hàng ${r + 1}, cột ${k + 1}`}
-                            value={cell.text}
-                            onChange={(e) =>
-                              set(i, {
-                                ...b,
-                                rows: b.rows.map((x, rr) =>
-                                  rr === r ? x.map((c, kk) => (kk === k ? { ...c, text: e.target.value } : c)) : x,
-                                ),
-                              })
-                            }
-                            className="h-9 w-full min-w-[70px] border border-border rounded-md px-2 text-sm box-border"
-                          />
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </TableScroll>
-          );
-        }
-        if (b.type === "variation") return <RichText key={i} text={variationText(b)} />;
-        return (
-          <div key={i} className="flex items-center gap-2 bg-bg rounded-lg p-2">
-            <div className="w-24">
-              <RichContent blocks={[{ ...b, widthPct: undefined }]} />
-            </div>
-            <span className="text-xs text-muted">Hình được giữ nguyên</span>
-          </div>
-        );
-      })}
-    </div>
-  );
+/** Tên các ô có bảng biến thiên không hợp lệ. */
+function invalidVariationFields(q: QuestionInput, d: Draft): string[] {
+  const bad: string[] = [];
+  if (hasInvalidVariation(d.content)) bad.push("đề bài");
+  d.parts.forEach((p, i) => {
+    if (hasInvalidVariation(p)) bad.push(q.type === "mcq" ? `phương án ${CHOICES[i]}` : `ý ${STATEMENTS[i]}`);
+  });
+  if (hasInvalidVariation(d.solution)) bad.push("lời giải");
+  return bad;
 }
 
 export function QuestionEditor({
@@ -197,6 +138,16 @@ export function QuestionEditor({
   const [before] = useState(() => toDraft(q));
   const [draft, setDraft] = useState(before);
   const [blankError, setBlankError] = useState<string | null>(null);
+  const [uploadingFields, setUploadingFields] = useState<Set<string>>(() => new Set());
+  const setFieldUploading = (key: string, busy: boolean) =>
+    setUploadingFields((prev) => {
+      if (busy === prev.has(key)) return prev;
+      const next = new Set(prev);
+      if (busy) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  const uploading = uploadingFields.size > 0;
   const update = (p: Partial<Draft>) => {
     setBlankError(null);
     setDraft((d) => ({ ...d, ...p }));
@@ -211,16 +162,19 @@ export function QuestionEditor({
   });
 
   const close = () => {
-    // Đang lưu thì không đóng: đóng lúc này người dùng không biết lưu được hay không.
-    if (save.isPending) return;
+    // Đang lưu hoặc đang tải ảnh thì không đóng: tránh mất trạng thái tải lên.
+    if (save.isPending || uploading) return;
     if (!same(before, draft) && !window.confirm("Bỏ các thay đổi chưa lưu?")) return;
     onClose();
   };
   const ref = useDialogFocus<HTMLDivElement>(close);
 
   const submit = () => {
+    if (uploading) return;
     const { patch, blank, partsChanged } = buildPatch(original, before, draft);
     if (blank.length) return setBlankError(`Không được để trống: ${blank.join(", ")}.`);
+    const badVar = invalidVariationFields(original, draft);
+    if (badVar.length) return setBlankError(`Bảng biến thiên chưa hợp lệ ở: ${badVar.join(", ")}.`);
     if (Object.keys(patch).length === 0) return onClose();
     if (published && partsChanged && !window.confirm(`${KEEP_ORDER}. Lưu câu này?`)) return;
     save.mutate(patch);
@@ -256,13 +210,20 @@ export function QuestionEditor({
             className="flex-[1_1_380px] min-w-0 flex flex-col gap-3.5"
           >
             <span className="text-xs text-muted">Công thức viết theo LaTeX giữa hai dấu $…$; **đậm**, *nghiêng*.</span>
-            <BlocksField label="Đề bài" rows={4} blocks={draft.content} onChange={(content) => update({ content })} />
+            <BlocksField
+              label="Đề bài"
+              rows={4}
+              blocks={draft.content}
+              onChange={(content) => update({ content })}
+              onUploadingChange={(busy) => setFieldUploading("content", busy)}
+            />
             {draft.parts.map((p, i) => (
               <BlocksField
                 key={i}
                 label={q.type === "mcq" ? `Phương án ${CHOICES[i]}` : `Ý ${STATEMENTS[i]}`}
                 blocks={p}
                 onChange={(b) => update({ parts: draft.parts.map((x, k) => (k === i ? b : x)) })}
+                onUploadingChange={(busy) => setFieldUploading(`part-${i}`, busy)}
               />
             ))}
             {q.type !== "essay" && (
@@ -270,7 +231,13 @@ export function QuestionEditor({
                 <AnswerFields id={id} type={q.type} value={draft.answer} onChange={(answer) => update({ answer })} />
               </div>
             )}
-            <BlocksField label="Lời giải" rows={4} blocks={draft.solution} onChange={(solution) => update({ solution })} />
+            <BlocksField
+              label="Lời giải"
+              rows={4}
+              blocks={draft.solution}
+              onChange={(solution) => update({ solution })}
+              onUploadingChange={(busy) => setFieldUploading("solution", busy)}
+            />
             <div className="flex gap-2.5 flex-wrap">
               <div className="flex flex-col gap-1 flex-[1_1_220px]">
                 <label htmlFor={`${id}-tags`} className="text-xs font-semibold">Nhãn (cách nhau bằng dấu ;)</label>
@@ -316,16 +283,16 @@ export function QuestionEditor({
           </div>
         )}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={close} disabled={save.isPending} className="min-h-11 px-4 rounded-[10px] border border-border bg-white text-sm font-semibold text-navy">
+          <button type="button" onClick={close} disabled={save.isPending || uploading} className="min-h-11 px-4 rounded-[10px] border border-border bg-white text-sm font-semibold text-navy">
             Huỷ
           </button>
           <button
             type="submit"
             form={`${id}-form`}
-            disabled={save.isPending}
-            className="min-h-11 px-4 rounded-[10px] border-none bg-navy text-white text-sm font-semibold"
+            disabled={save.isPending || uploading}
+            className="min-h-11 px-4 rounded-[10px] border-none bg-navy text-white text-sm font-semibold disabled:opacity-45"
           >
-            {save.isPending ? "Đang lưu…" : "Lưu câu"}
+            {save.isPending ? "Đang lưu…" : uploading ? "Đang tải ảnh…" : "Lưu câu"}
           </button>
         </div>
       </div>

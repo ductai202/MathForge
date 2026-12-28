@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { DOC_CATEGORIES, isYoutubeUrl, type ClassSummary, type DocVisibility, type TeacherDocument } from "@ttc/core";
 import { api } from "../../lib/api";
+import { LocalError } from "../../lib/assets";
 import { checkPdfFile } from "../../lib/pdf";
 import { useDialogFocus } from "../../lib/useDialogFocus";
 import { teacherError } from "../../lib/teacher-errors";
@@ -27,9 +28,6 @@ function parseAudience(v: string): { visibility: DocVisibility; classId?: string
 }
 
 const enc = encodeURIComponent;
-
-/** Lỗi đã có thông báo tiếng Việt từ phía trình duyệt (không phải lỗi API). */
-class LocalError extends Error {}
 
 export function DocumentDialog({
   mode,
