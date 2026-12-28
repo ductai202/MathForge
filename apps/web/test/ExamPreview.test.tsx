@@ -485,6 +485,105 @@ describe("ExamPreview: sửa câu", () => {
     expect(await screen.findByText("Đã chấm lại 2 bài. 1 bài thuộc phiên bản có phương án khác nên giữ nguyên.")).toBeInTheDocument();
   });
 
+  it("quick answer edit shows an error alert when confirming regrade fails with 500", async () => {
+    const s = setup(detail({ status: "published" }, false));
+    s.api.set("PATCH /exams/e1/questions/3", (req) => {
+      const b = req.body as { regrade?: boolean };
+      if (b.regrade === undefined) return { status: 409, json: { error: "regrade_choice_required", attempts: 3 } };
+      return { status: 500, json: { error: "internal" } };
+    });
+    renderRoute("/teacher/exams/e1");
+    fireEvent.click(await screen.findByRole("button", { name: "Sửa đáp án câu 3" }));
+    const form = screen.getByRole("form", { name: "Sửa đáp án câu 3" });
+    fireEvent.click(within(form).getByRole("radio", { name: "B" }));
+    fireEvent.click(within(form).getByRole("button", { name: "Lưu" }));
+    const q3 = document.getElementById("q-3")!;
+    fireEvent.click(await within(q3).findByRole("radio", { name: /Chấm lại bài cũ/ }));
+    fireEvent.click(within(q3).getByRole("button", { name: "Xác nhận" }));
+    expect(await within(q3).findByRole("alert")).toHaveTextContent("Không lưu được.");
+  });
+
+  it("draft QuestionEditor surfaces regrade choice on 409 regrade_choice_required and submits with regrade", async () => {
+    const base = detail({ status: "draft" }, false);
+    const updatedQ = { ...base.questions[0]!, answer: "B" };
+    const s = setup(base);
+    s.api.set("PATCH /exams/e1/questions/3", (req) => {
+      const b = req.body as { regrade?: boolean };
+      if (b.regrade === undefined) return { status: 409, json: { error: "regrade_choice_required", attempts: 2 } };
+      return {
+        json: {
+          question: updatedQ,
+          regraded: 2,
+          skipped: 0,
+          warnings: [],
+          impact: { attempts: 2, inProgress: 0, newRevision: false },
+        },
+      };
+    });
+    renderRoute("/teacher/exams/e1");
+    const dlg = await open(3);
+    fireEvent.click(within(dlg).getByRole("radio", { name: "B" }));
+    save(dlg);
+    const confirmBtn = await within(dlg).findByRole("button", { name: "Xác nhận" });
+    expect(confirmBtn).toBeDisabled();
+    fireEvent.click(within(dlg).getByRole("radio", { name: /Chấm lại bài cũ/ }));
+    expect(confirmBtn).toBeEnabled();
+    fireEvent.click(confirmBtn);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const calls = s.api.to("PATCH", "/exams/e1/questions/3");
+    expect(calls).toHaveLength(2);
+    expect(calls[0]!.search).toBe("");
+    expect(calls[1]!.body).toEqual({ answer: "B", regrade: true });
+    expect(await screen.findByText("Đã chấm lại 2 bài.")).toBeInTheDocument();
+  });
+
+  it("published PublishCheck surfaces regrade choice if publish races into 409 after dryRun saw 0 attempts", async () => {
+    const base = detail({ status: "published" }, false);
+    const updatedQ = { ...base.questions[0]!, answer: "B" };
+    const s = setup(base);
+    s.api.set("PATCH /exams/e1/questions/3", (req) => {
+      if (req.search === "?dryRun=true") {
+        return {
+          json: {
+            question: updatedQ,
+            regraded: 0,
+            skipped: 0,
+            warnings: [],
+            impact: { attempts: 0, inProgress: 0, newRevision: true },
+          },
+        };
+      }
+      const b = req.body as { regrade?: boolean };
+      if (b.regrade === undefined) return { status: 409, json: { error: "regrade_choice_required", attempts: 1 } };
+      return {
+        json: {
+          question: updatedQ,
+          regraded: 0,
+          skipped: 0,
+          warnings: [],
+          impact: { attempts: 1, inProgress: 1, newRevision: true },
+        },
+      };
+    });
+    renderRoute("/teacher/exams/e1");
+    const dlg = await open(3);
+    fireEvent.click(within(dlg).getByRole("radio", { name: "B" }));
+    fireEvent.click(within(dlg).getByRole("button", { name: "Kiểm tra trước khi xuất bản" }));
+    const publishBtn = await within(dlg).findByRole("button", { name: "Xuất bản bản sửa" });
+    expect(publishBtn).toBeEnabled();
+    fireEvent.click(publishBtn);
+    // 409 arrives -> PublishCheck now asks for regrade choice and disables publish button until selected
+    const keepOldRadio = await within(dlg).findByRole("radio", { name: /Chỉ áp dụng cho bài làm mới/ });
+    expect(publishBtn).toBeDisabled();
+    fireEvent.click(keepOldRadio);
+    expect(publishBtn).toBeEnabled();
+    fireEvent.click(publishBtn);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const calls = s.api.to("PATCH", "/exams/e1/questions/3");
+    expect(calls).toHaveLength(3);
+    expect(calls[2]!.body).toEqual({ answer: "B", regrade: false });
+  });
+
   it("warns when a formula does not render", async () => {
     const base = detail({ status: "published" }, false);
     const updatedQ = { ...base.questions[0]!, content: t("Tính $\\khongco{1}$") };

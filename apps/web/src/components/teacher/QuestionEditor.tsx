@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FLAG_TAG, VariationBlockSchema, hasVisibleContent, type Block, type QuestionEditResult, type QuestionInput } from "@ttc/core";
-import { api } from "../../lib/api";
+import { api, ApiError } from "../../lib/api";
 import { questionSaveError } from "../../lib/question-errors";
 import { useDialogFocus } from "../../lib/useDialogFocus";
 import { QuestionView, isFlagged } from "../QuestionView";
 import { AnswerFields, CHOICES, STATEMENTS, answerDraft, answerPatch, splitList, type AnswerDraft } from "./AnswerFields";
 import { BlocksField } from "./BlocksField";
-import { PublishCheck, countKatexErrors, formatRegradeSummary } from "./PublishCheck";
+import { PublishCheck, RegradeChoice, countKatexErrors, formatRegradeSummary } from "./PublishCheck";
 
 const LEVELS = ["NB", "TH", "VD", "VDC"];
 
@@ -146,6 +146,8 @@ export function QuestionEditor({
     keyChanged: boolean;
     result: QuestionEditResult;
   } | null>(null);
+  const [regradePrompt, setRegradePrompt] = useState<{ patch: Record<string, unknown>; attempts: number } | null>(null);
+  const [regradeChoice, setRegradeChoice] = useState<boolean | null>(null);
   const [katexErrors, setKatexErrors] = useState(0);
   const previewRef = useRef<HTMLElement>(null);
 
@@ -160,6 +162,8 @@ export function QuestionEditor({
   const uploading = uploadingFields.size > 0;
   const update = (p: Partial<Draft>) => {
     setBlankError(null);
+    setRegradePrompt(null);
+    setRegradeChoice(null);
     setDraft((d) => ({ ...d, ...p }));
   };
 
@@ -191,6 +195,27 @@ export function QuestionEditor({
         qc.invalidateQueries({ queryKey: ["question-revisions", examId, q.number] }),
       ]);
       onClose();
+    },
+    onError: (e, vars) => {
+      if (e instanceof ApiError && e.status === 409 && e.code === "regrade_choice_required") {
+        const raw = (e.body as { attempts?: number } | null)?.attempts;
+        const attempts = typeof raw === "number" && raw > 0 ? raw : 1;
+        save.reset();
+        if (check) {
+          setCheck((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  keyChanged: true,
+                  result: { ...prev.result, impact: { ...prev.result.impact, attempts } },
+                }
+              : prev,
+          );
+        } else {
+          setRegradePrompt({ patch: vars, attempts });
+          setRegradeChoice(null);
+        }
+      }
     },
   });
 
@@ -337,32 +362,67 @@ export function QuestionEditor({
                 <QuestionView q={previewQuestion(original, before, draft)} group={group} showAnswer preview />
               </section>
             </div>
+            {regradePrompt && (
+              <div className="flex flex-col gap-2.5">
+                <RegradeChoice
+                  attempts={regradePrompt.attempts}
+                  value={regradeChoice}
+                  onChange={setRegradeChoice}
+                  disabled={save.isPending}
+                  name={`draft-regrade-${q.number}`}
+                />
+                <div className="flex gap-2 justify-end">
+                  <button
+                    type="button"
+                    disabled={save.isPending}
+                    onClick={() => {
+                      setRegradePrompt(null);
+                      setRegradeChoice(null);
+                      save.reset();
+                    }}
+                    className="min-h-11 px-4 rounded-[10px] border border-border bg-white text-sm font-semibold text-navy"
+                  >
+                    Huỷ
+                  </button>
+                  <button
+                    type="button"
+                    disabled={save.isPending || regradeChoice === null}
+                    onClick={() => save.mutate({ ...regradePrompt.patch, regrade: regradeChoice! })}
+                    className="min-h-11 px-4 rounded-[10px] border-none bg-blue text-white text-sm font-semibold disabled:opacity-45"
+                  >
+                    {save.isPending ? "Đang lưu…" : "Xác nhận"}
+                  </button>
+                </div>
+              </div>
+            )}
             {error && (
               <div role="alert" className="bg-bad-bg text-bad rounded-lg px-3 py-2.5 text-[13px]">
                 {error}
               </div>
             )}
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={close} disabled={busy || uploading} className="min-h-11 px-4 rounded-[10px] border border-border bg-white text-sm font-semibold text-navy">
-                Huỷ
-              </button>
-              <button
-                type="submit"
-                form={`${id}-form`}
-                disabled={busy || uploading}
-                className="min-h-11 px-4 rounded-[10px] border-none bg-navy text-white text-sm font-semibold disabled:opacity-45"
-              >
-                {dryRun.isPending
-                  ? "Đang kiểm tra…"
-                  : save.isPending
-                    ? "Đang lưu…"
-                    : uploading
-                      ? "Đang tải ảnh…"
-                      : published
-                        ? "Kiểm tra trước khi xuất bản"
-                        : "Lưu câu"}
-              </button>
-            </div>
+            {!regradePrompt && (
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={close} disabled={busy || uploading} className="min-h-11 px-4 rounded-[10px] border border-border bg-white text-sm font-semibold text-navy">
+                  Huỷ
+                </button>
+                <button
+                  type="submit"
+                  form={`${id}-form`}
+                  disabled={busy || uploading}
+                  className="min-h-11 px-4 rounded-[10px] border-none bg-navy text-white text-sm font-semibold disabled:opacity-45"
+                >
+                  {dryRun.isPending
+                    ? "Đang kiểm tra…"
+                    : save.isPending
+                      ? "Đang lưu…"
+                      : uploading
+                        ? "Đang tải ảnh…"
+                        : published
+                          ? "Kiểm tra trước khi xuất bản"
+                          : "Lưu câu"}
+                </button>
+              </div>
+            )}
           </>
         )}
       </div>

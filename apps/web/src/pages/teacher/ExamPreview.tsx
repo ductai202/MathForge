@@ -161,7 +161,8 @@ function EditableQuestion({
     },
   });
   const editing = flagged || open;
-  const quickError = save.isError && !regradePrompt ? `Không lưu được. ${questionSaveError(save.error)}` : null;
+  const isRegrade409 = save.error instanceof ApiError && save.error.status === 409 && save.error.code === "regrade_choice_required";
+  const saveError = save.isError && !isRegrade409 ? `Không lưu được. ${questionSaveError(save.error)}` : null;
   return (
     <>
       <QuestionView
@@ -183,7 +184,7 @@ function EditableQuestion({
                 q={q}
                 flagged={flagged}
                 saving={save.isPending}
-                error={quickError}
+                error={regradePrompt ? null : saveError}
                 onSave={(p) => {
                   setRegradePrompt(null);
                   setNotice(null);
@@ -200,6 +201,11 @@ function EditableQuestion({
                   disabled={save.isPending}
                   name={`quick-regrade-${q.number}`}
                 />
+                {saveError && (
+                  <div role="alert" className="bg-bad-bg text-bad rounded-lg px-3 py-2 text-[13px]">
+                    {saveError}
+                  </div>
+                )}
                 <div className="flex gap-2 justify-end">
                   <button
                     type="button"
