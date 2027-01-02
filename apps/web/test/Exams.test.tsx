@@ -52,7 +52,7 @@ describe("Exams page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Nháp · 1" }));
     expect(screen.getByRole("button", { name: "Nháp · 1" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getAllByRole("row")).toHaveLength(2); // header + 1
-    expect(screen.getByText("Đề số 21 — HSA Toán (AI)")).toBeInTheDocument();
+    expect(within(screen.getByRole("table")).getByText("Đề số 21 — HSA Toán (AI)")).toBeInTheDocument();
     expect(screen.queryByText("Đề số 01 — HSA Toán")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Đã xuất bản · 2" }));
     expect(screen.getAllByRole("row")).toHaveLength(3);
@@ -67,7 +67,7 @@ describe("Exams page", () => {
     await screen.findByRole("table");
     fireEvent.change(screen.getByLabelText("Tìm đề"), { target: { value: "DEMH" } });
     expect(screen.getAllByRole("row")).toHaveLength(2);
-    expect(screen.getByText("Đề minh họa — HSA Toán")).toBeInTheDocument();
+    expect(within(screen.getByRole("table")).getByText("Đề minh họa — HSA Toán")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Tìm đề"), { target: { value: "de số 01" } });
     expect(screen.getAllByRole("row")).toHaveLength(2);
     fireEvent.change(screen.getByLabelText("Tìm đề"), { target: { value: "de so 01" } }); // không dấu

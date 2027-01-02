@@ -15,6 +15,11 @@ function Failed({ error, retry, label, message }: { error: unknown; retry: () =>
   );
 }
 
+function historyModeLabel(h: HistoryItem): string {
+  if (h.mode === "practice") return "Ôn tập";
+  return h.audience === "library" ? "Thi thử" : "Kiểm tra";
+}
+
 /** HsLichSu: thống kê của tôi và lịch sử làm bài. */
 export default function History() {
   const q = useQuery({ queryKey: ["me", "attempts"], queryFn: () => api<HistoryItem[]>("/me/attempts") });
@@ -52,7 +57,10 @@ export default function History() {
                   <Link to={`/attempts/${h.attemptId}/result`} className="py-3 flex items-center justify-between gap-3 text-ink no-underline min-h-11">
                     <span className="flex flex-col gap-0.5 min-w-0">
                       <span className="text-sm font-semibold">{h.examTitle}</span>
-                      <span className="text-xs text-muted">{formatDayMonth(h.submittedAt)} · {h.durationMinutes} phút</span>
+                      {h.catalogPath && <span className="text-xs text-muted truncate">{h.catalogPath}</span>}
+                      <span className="text-xs text-muted">
+                        {historyModeLabel(h)} · {formatDayMonth(h.submittedAt)} · {h.durationMinutes} phút
+                      </span>
                     </span>
                     {h.status === "awaiting_review" || h.score == null ? (
                       <span className="flex flex-col items-end gap-1 flex-none">

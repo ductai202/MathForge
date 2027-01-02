@@ -1,5 +1,5 @@
 import {
-  LIBRARY_FILTERS, TRACKS, TRACK_LABELS, entryBadge, entryFilter, foldVi, isBlank,
+  LIBRARY_FILTERS, TRACKS, TRACK_LABELS, entryBadge, entryFilter, foldVi, isBlank, sortCatalogEntries,
   type CatalogPurpose, type DocKind, type LibraryDocument, type LibraryExam, type LibraryFilter, type LibraryItemView,
   type LibrarySearchHit, type LibrarySearchResult, type StudentAssignment, type StudentCatalogNode,
   type StudentLibraryNode, type StudentLibraryTree, type Track,
@@ -100,6 +100,8 @@ const itemColumns = {
   documentId: catalogItems.documentId,
   assignmentId: catalogItems.assignmentId,
   examTitle: exams.title,
+  examCode: exams.code,
+  sortOrder: catalogItems.sortOrder,
   docTitle: documents.title,
   category: documents.category,
   kind: documents.kind,
@@ -158,12 +160,15 @@ async function toExams(db: Db, studentId: string, rows: ItemRecord[]): Promise<L
     : [];
   const questionCount = new Map(counts.map((r) => [r.examId, r.n]));
   const hasEssay = new Map(counts.map((r) => [r.examId, r.essays > 0]));
-  return rows.map((r) => {
+  const mapped = rows.map((r) => {
     const att = mine.filter((a) => a.assignmentId === r.assignmentId);
     const cur = att.find((a) => a.status === "in_progress");
     const best = att.filter((a) => a.status === "submitted").sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0];
     const purpose = r.purpose as "practice" | "selftest";
     return {
+      kind: "exam" as const,
+      code: r.examCode,
+      sortOrder: r.sortOrder,
       itemId: r.id,
       examId: r.examId!,
       title: r.examTitle!,
@@ -178,6 +183,7 @@ async function toExams(db: Db, studentId: string, rows: ItemRecord[]): Promise<L
       best: best ? { attemptId: best.id, score: best.score ?? 0, maxScore: best.maxScore } : null,
     };
   });
+  return sortCatalogEntries(mapped).map(({ kind: _k, code: _c, sortOrder: _s, ...rest }) => rest);
 }
 
 /** Bài kiểm tra lấy điểm đang được giao cho em (chưa quá hạn) trên các đề `graded` của mục. */

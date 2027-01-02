@@ -1,4 +1,4 @@
-import { entryBadge, foldVi, type CatalogItem, type CatalogPurpose } from "@ttc/core";
+import { entryBadge, foldVi, sortCatalogEntries, type CatalogItem, type CatalogPurpose } from "@ttc/core";
 import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { assignments, catalogItems, documents, exams } from "../db/schema";
@@ -83,6 +83,7 @@ export async function loadItems(db: Db, where: SQL, limit = 500): Promise<Catalo
     .select({
       item: catalogItems,
       examTitle: exams.title,
+      examCode: exams.code,
       docTitle: documents.title,
       category: documents.category,
       hasEssay: sql<boolean>`exists (select 1 from questions q where q.exam_id = ${catalogItems.examId} and q.type = 'essay')`,
@@ -93,21 +94,23 @@ export async function loadItems(db: Db, where: SQL, limit = 500): Promise<Catalo
     .where(where)
     .orderBy(asc(catalogItems.sortOrder), asc(catalogItems.createdAt), asc(catalogItems.id))
     .limit(limit);
-  return rows.map(({ item, examTitle, docTitle, category, hasEssay }) => {
+  const mapped = rows.map(({ item, examTitle, examCode, docTitle, category, hasEssay }) => {
     const purpose = item.purpose as CatalogPurpose | null;
     return {
       id: item.id,
       nodeId: item.nodeId,
-      kind: item.examId ? "exam" : "document",
+      kind: (item.examId ? "exam" : "document") as "exam" | "document",
       examId: item.examId,
       documentId: item.documentId,
       title: examTitle ?? docTitle ?? "",
+      code: examCode,
       purpose,
       category,
       badge: purpose ? entryBadge({ kind: "exam", purpose, hasEssay }) : entryBadge({ kind: "document", category: category ?? "" }),
       sortOrder: item.sortOrder,
     };
   });
+  return sortCatalogEntries(mapped).map(({ code: _code, ...rest }) => rest);
 }
 
 export async function nextItemOrder(tx: Tx, nodeId: string): Promise<number> {

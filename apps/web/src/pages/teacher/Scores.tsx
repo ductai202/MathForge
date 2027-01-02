@@ -138,7 +138,16 @@ export default function Scores() {
               value={`${v.stats.submitted} / ${v.stats.targeted}`}
               note={v.stats.awaitingReview > 0 ? `${v.stats.awaitingReview} bài chờ chấm` : undefined}
             />
-            <Card label="Điểm TB" value={v.stats.avgScore == null ? "—" : `${formatScore(v.stats.avgScore)} / ${formatScore(max)}`} />
+            <Card
+              label="Điểm TB"
+              value={
+                v.stats.avgScore == null
+                  ? "—"
+                  : max > 0 && max !== 10
+                    ? `${formatScore(v.stats.avgScore)}/${formatScore(max)} (${formatScore(Math.round((v.stats.avgScore / max) * 100) / 10)}/10)`
+                    : `${formatScore(v.stats.avgScore)} / ${formatScore(max)}`
+              }
+            />
             <Card label="Cao nhất" value={v.stats.topScore == null ? "—" : formatScore(v.stats.topScore)} tone="text-ok" />
             <Card label="Thời gian TB" value={v.stats.avgDurationMinutes == null ? "—" : `${formatScore(v.stats.avgDurationMinutes)} phút`} />
           </div>
@@ -190,7 +199,11 @@ export default function Scores() {
                         <th scope="row" className={`${td} font-semibold text-left`}>
                           <Link to={`/teacher/attempts/${r.attemptId}`} onClick={(e) => e.stopPropagation()}>{r.name}</Link>
                         </th>
-                        <td className={`${td} text-right font-bold ${tone(r.score!)}`}>{formatScore(r.score!)}</td>
+                        <td className={`${td} text-right font-bold ${tone(r.score!)} whitespace-nowrap`}>
+                          {max > 0 && max !== 10
+                            ? `${formatScore(r.score!)}/${formatScore(max)} (${formatScore(Math.round((r.score! / max) * 100) / 10)}/10)`
+                            : formatScore(r.score!)}
+                        </td>
                         <td className={`${td} text-right`}>{r.durationMinutes == null ? "—" : `${formatScore(r.durationMinutes)}′`}</td>
                         <td className={`${td} text-muted`}>{`${formatDayMonthHm(r.submittedAt)}${r.autoSubmitted ? " · tự nộp" : ""}`}</td>
                       </tr>

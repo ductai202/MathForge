@@ -45,6 +45,7 @@ export function teacherError(e: unknown): string {
   if (e instanceof ApiError) {
     const m = tooManyMessage(e) ?? MESSAGES[e.code];
     if (m) return m;
+    if (e.status === 403) return "Phiên đăng nhập đã thay đổi sang tài khoản khác hoặc không còn quyền xem trang này. Hãy tải lại trang hoặc đăng nhập lại.";
     if (e.status === 413) return "File lớn hơn 50 MB";
     if (e.status === 415) return "File không phải PDF";
     return e.status >= 500 ? "Máy chủ đang gặp sự cố. Thử lại sau ít phút." : "Có lỗi xảy ra. Thử lại sau.";

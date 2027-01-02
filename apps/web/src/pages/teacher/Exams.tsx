@@ -123,53 +123,89 @@ export default function Exams() {
         <div className="bg-white rounded-xl p-6 text-sm text-muted">Không có đề nào khớp.</div>
       )}
       {shown.length > 0 && (
-        <TableScroll className="bg-white rounded-xl shadow-[0_1px_2px_rgba(7,59,82,0.08)]" label="Danh sách đề">
-          <table className="w-full min-w-[820px] text-sm text-left border-separate border-spacing-0">
-            <thead>
-              <tr>
-                <th scope="col" className={`${TH} w-[30%]`}>Tên đề</th>
-                <th scope="col" className={`${TH} w-[14%]`}>Mã</th>
-                <th scope="col" className={`${TH} w-[8%] text-right`}>Số câu</th>
-                <th scope="col" className={`${TH} w-[14%]`}>Cần kiểm tra</th>
-                <th scope="col" className={`${TH} w-[10%]`}>Nguồn</th>
-                <th scope="col" className={`${TH} w-[12%]`}>Trạng thái</th>
-                <th scope="col" className={`${TH} w-[12%]`}>Ngày tạo</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((e) => (
-                <tr key={e.id}>
-                  <th scope="row" className={`${TD} font-semibold text-left`}>
-                    <Link to={`/teacher/exams/${e.id}`} className="text-navy hover:text-navy-2">
-                      {e.title}
+        <>
+          <div className="md:hidden flex flex-col gap-2.5" aria-label="Danh sách đề trên điện thoại">
+            {shown.map((e) => (
+              <article key={e.id} className="bg-white rounded-xl p-3.5 shadow-[0_1px_2px_rgba(7,59,82,0.08)] flex flex-col gap-2">
+                <div className="flex items-start justify-between gap-2">
+                  <Link to={`/teacher/exams/${e.id}`} className="text-[15px] font-bold text-navy hover:text-navy-2 break-words min-w-0 flex-1 no-underline">
+                    {e.title}
+                  </Link>
+                  <StatusChip status={e.status} />
+                </div>
+                <div className="text-xs text-muted flex flex-wrap gap-x-2 gap-y-1">
+                  <span className="font-mono">{e.code}</span>
+                  <span>· {e.questionCount} câu</span>
+                  <span>· {SOURCE_LABEL[e.source] ?? e.source}</span>
+                  <span>· {formatDate(e.createdAt)}</span>
+                  {e.flaggedCount > 0 && (
+                    <span className="bg-warn-bg text-warn-ink rounded px-1.5 py-0.5 font-semibold">{`${e.flaggedCount} câu cần kiểm tra`}</span>
+                  )}
+                </div>
+                <div className="flex gap-2 flex-wrap pt-1">
+                  <Link to={`/teacher/exams/${e.id}`} className="min-h-11 px-3.5 rounded-[10px] border border-border bg-white text-navy text-[13px] font-semibold inline-flex items-center no-underline">
+                    Xem đề
+                  </Link>
+                  <Link to={`/teacher/exams/${e.id}?edit=1`} className="min-h-11 px-3.5 rounded-[10px] border border-border bg-white text-blue text-[13px] font-semibold inline-flex items-center no-underline">
+                    Sửa đề
+                  </Link>
+                  {e.status === "published" && (
+                    <Link to={`/teacher/assign?exam=${e.id}`} className="min-h-11 px-3.5 rounded-[10px] border border-border bg-white text-ok text-[13px] font-semibold inline-flex items-center no-underline">
+                      Giao đề
                     </Link>
-                  </th>
-                  <td className={`${TD} text-muted font-mono text-[13px]`}>{e.code}</td>
-                  <td className={`${TD} text-right`}>{e.questionCount}</td>
-                  <td className={TD}>
-                    {e.flaggedCount > 0 ? (
-                      <span className="bg-warn-bg text-warn-ink rounded-md px-2 py-[3px] text-xs font-semibold">{`${e.flaggedCount} câu`}</span>
-                    ) : (
-                      <span className="text-ok">—</span>
-                    )}
-                  </td>
-                  <td className={`${TD} text-muted`}>{SOURCE_LABEL[e.source] ?? e.source}</td>
-                  <td className={TD}>
-                    <span className="inline-flex items-center gap-3 flex-wrap">
-                      <StatusChip status={e.status} />
-                      {e.status === "published" && (
-                        <Link to={`/teacher/assign?exam=${e.id}`} className="text-[13px] font-semibold">
-                          Giao đề
-                        </Link>
-                      )}
-                    </span>
-                  </td>
-                  <td className={`${TD} text-muted`}>{formatDate(e.createdAt)}</td>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+          <TableScroll className="hidden md:block bg-white rounded-xl shadow-[0_1px_2px_rgba(7,59,82,0.08)]" label="Danh sách đề">
+            <table className="w-full min-w-[820px] text-sm text-left border-separate border-spacing-0">
+              <thead>
+                <tr>
+                  <th scope="col" className={`${TH} w-[30%]`}>Tên đề</th>
+                  <th scope="col" className={`${TH} w-[14%]`}>Mã</th>
+                  <th scope="col" className={`${TH} w-[8%] text-right`}>Số câu</th>
+                  <th scope="col" className={`${TH} w-[14%]`}>Cần kiểm tra</th>
+                  <th scope="col" className={`${TH} w-[10%]`}>Nguồn</th>
+                  <th scope="col" className={`${TH} w-[12%]`}>Trạng thái</th>
+                  <th scope="col" className={`${TH} w-[12%]`}>Ngày tạo</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableScroll>
+              </thead>
+              <tbody>
+                {shown.map((e) => (
+                  <tr key={e.id}>
+                    <th scope="row" className={`${TD} font-semibold text-left`}>
+                      <Link to={`/teacher/exams/${e.id}`} className="text-navy hover:text-navy-2">
+                        {e.title}
+                      </Link>
+                    </th>
+                    <td className={`${TD} text-muted font-mono text-[13px]`}>{e.code}</td>
+                    <td className={`${TD} text-right`}>{e.questionCount}</td>
+                    <td className={TD}>
+                      {e.flaggedCount > 0 ? (
+                        <span className="bg-warn-bg text-warn-ink rounded-md px-2 py-[3px] text-xs font-semibold">{`${e.flaggedCount} câu`}</span>
+                      ) : (
+                        <span className="text-ok">—</span>
+                      )}
+                    </td>
+                    <td className={`${TD} text-muted`}>{SOURCE_LABEL[e.source] ?? e.source}</td>
+                    <td className={TD}>
+                      <span className="inline-flex items-center gap-3 flex-wrap">
+                        <StatusChip status={e.status} />
+                        {e.status === "published" && (
+                          <Link to={`/teacher/assign?exam=${e.id}`} className="text-[13px] font-semibold">
+                            Giao đề
+                          </Link>
+                        )}
+                      </span>
+                    </td>
+                    <td className={`${TD} text-muted`}>{formatDate(e.createdAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
+        </>
       )}
     </>
   );

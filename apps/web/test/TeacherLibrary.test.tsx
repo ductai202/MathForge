@@ -37,6 +37,7 @@ describe("selected node", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Chương 4. Vectơ" }));
     expect(await screen.findByRole("navigation", { name: "Đường dẫn" })).toHaveTextContent("Toán 10 › Ôn tập › Chương 4. Vectơ");
     expect(await screen.findByText("LÝ THUYẾT")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Quyền lớp" }));
     expect(await screen.findByRole("checkbox", { name: "10A1 · Khối 10" })).toBeChecked();
     fireEvent.click(screen.getByRole("checkbox", { name: "10A2 · Khối 10" }));
     await waitFor(() => expect(api.to("PUT", "/catalog/nodes/n2/classes/c2")).toHaveLength(1));
@@ -48,6 +49,7 @@ describe("selected node", () => {
     const api = mockApi({ ...base, "POST /catalog/nodes": { status: 409, json: { error: "node_title_exists" } } });
     renderRoute("/teacher/library");
     fireEvent.click(await screen.findByRole("button", { name: "Chương 4. Vectơ" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Danh mục" }));
     fireEvent.click(await screen.findByRole("button", { name: "+ Thêm mục con" }));
     fireEvent.change(screen.getByLabelText("Tên mục"), { target: { value: "Bài 1" } });
     fireEvent.click(screen.getByRole("button", { name: "Thêm" }));

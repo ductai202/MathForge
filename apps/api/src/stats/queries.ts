@@ -81,7 +81,7 @@ export async function loadStudentStats(
   const counted = countedAttemptsSql({ studentId, teacherId: scope?.teacherId });
   // Giáo viên chỉ thấy số liệu của bài giao: bài tự làm trong thư viện không tính.
   const teacherCond = scope ? sql` and asg.teacher_id = ${scope.teacherId}::uuid and asg.audience = 'students'` : sql``;
-  const [best, topicRows, flagged] = await Promise.all([
+  const [best, topicRows, flagged, selfPractice] = await Promise.all([
     rowsOf<{ id: string; assignment_id: string; title: string; mode: AssignmentMode; score: string | number | null; max_score: string | number; submitted_at: Date | string }>(
       db.execute(sql`select c.id, c.assignment_id, e.title, c.mode, c.score, c.max_score, c.submitted_at
         from (${counted}) c inner join exams e on e.id = c.exam_id`),
@@ -103,6 +103,16 @@ export async function loadStudentStats(
           where a.student_id = ${studentId}::uuid and a.status = 'submitted' and aa.flagged${teacherCond}
         ) f`),
     ),
+    scope
+      ? Promise.resolve(null)
+      : rowsOf<{ n: string | number }>(
+          db.execute(sql`select count(*) as n
+            from attempts a
+            inner join assignments asg on asg.id = a.assignment_id
+            where a.student_id = ${studentId}::uuid
+              and a.status in ('submitted', 'awaiting_review')
+              and asg.audience = 'library'`),
+        ),
   ]);
   const attempts: CountedAttempt[] = best.map((r) => ({
     attemptId: r.id,
@@ -131,6 +141,7 @@ export async function loadStudentStats(
     topics,
     weakTopics: pickWeakTopics(topics),
     flaggedCount: Number(flagged[0]?.n ?? 0),
+    ...(selfPractice ? { selfPracticeCount: Number(selfPractice[0]?.n ?? 0) } : {}),
   };
 }
 

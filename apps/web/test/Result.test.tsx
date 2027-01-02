@@ -73,7 +73,7 @@ describe("Result", () => {
     mockApi({ "GET /auth/me": { json: { user: student } }, "GET /attempts/at1/result": { json: r } });
     renderRoute("/attempts/at1/result");
     const grid = await screen.findByLabelText("Lưới câu");
-    expect([...grid.children].map((e) => e.textContent)).toEqual(["Phần I · Trắc nghiệm", "1", "2", "Phần II · Trả lời ngắn", "3", "4"]);
+    expect([...grid.children].map((e) => e.textContent)).toEqual(["Phần I · Trắc nghiệm", "1", "2", "Phần II · Trả lời ngắn", "1", "2"]);
   });
 
   it("pending: colored grid only, no answers, shows reveal time", async () => {

@@ -6,7 +6,7 @@ import { studentError } from "../../lib/student-errors";
 import { useStartLibraryExam } from "../../lib/library";
 
 const BADGE = "text-[11px] font-bold rounded-md px-2 py-[3px] text-navy-2 bg-tab whitespace-nowrap";
-const ROW = "bg-white rounded-xl p-3 flex gap-3 items-center text-ink no-underline min-h-11 box-border w-full min-w-0 text-left border-none shadow-[0_1px_2px_rgba(7,59,82,0.08)]";
+const ROW = "bg-white rounded-xl p-3 flex flex-wrap gap-x-3 gap-y-1.5 items-center text-ink no-underline min-h-11 box-border w-full min-w-0 text-left border-none shadow-[0_1px_2px_rgba(7,59,82,0.08)]";
 
 const HL = " ring-2 ring-blue";
 

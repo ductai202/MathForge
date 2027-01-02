@@ -39,7 +39,8 @@ export type StudentAssignmentDetail = StudentAssignment & { description: string 
   shuffleQuestions: boolean; shuffleChoices: boolean; hasEssay?: boolean };
 export type HistoryItem = { attemptId: string; examTitle: string; mode: AssignmentMode; score: number | null; status: "submitted" | "awaiting_review"; hasEssay: boolean;
   maxScore: number; submittedAt: string;
-  durationMinutes: number; scale: number | null };
+  durationMinutes: number; scale: number | null;
+  audience?: "students" | "library" | "guests"; examCode?: string; catalogPath?: string | null };
 export type ClassSummary = { id: string; name: string; code: string; selfRegister: boolean; archivedAt: string | null;
   studentCount: number; pendingCount: number; openAssignments: number; avg10: number | null; grade: ClassGrade | null };
 export type ClassMember = { userId: string; name: string; username: string; phone: string | null; school: string | null;
@@ -100,6 +101,7 @@ export type QuestionStat = { number: number; type: QuestionType; tags: string[];
 export type QuestionStatsView = { assignment: AssignmentSummary; counted: number; questions: QuestionStat[]; mostMissed: number[] };
 export type TopicStat = { key: string; tag: string; correct: number; total: number; pct: number };
 export type StudentStats = { avg10: number | null; doneCount: number; delta30d: number | null;
+  selfPracticeCount?: number;
   recentTests: { attemptId: string; examTitle: string; score10: number; submittedAt: string }[];
   topics: TopicStat[]; weakTopics: TopicStat[]; flaggedCount: number };
 export type TeacherStudentStats = StudentStats & { student: { id: string; name: string; username: string;

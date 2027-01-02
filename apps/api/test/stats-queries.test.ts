@@ -208,7 +208,7 @@ describe("loadStudentStats", () => {
   it("student with nothing submitted", async () => {
     const s = await stu();
     expect(await loadStudentStats(h.db, s.id, NOW)).toEqual({
-      avg10: null, doneCount: 0, delta30d: null, recentTests: [], topics: [], weakTopics: [], flaggedCount: 0,
+      avg10: null, doneCount: 0, delta30d: null, recentTests: [], topics: [], weakTopics: [], flaggedCount: 0, selfPracticeCount: 0,
     });
   });
 });

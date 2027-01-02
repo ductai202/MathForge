@@ -71,3 +71,52 @@ export function entryBadge(e: LibraryEntryRef): string {
   if (e.kind === "exam") return e.hasEssay ? "TỰ LUẬN" : EXAM_BADGES[e.purpose];
   return "CHUYÊN ĐỀ";
 }
+
+const LEVEL_RANK: Record<string, number> = { A: 0, B: 1, C: 2 };
+const EXAM_CODE_RE = /(?:^|[\s–—\-_.([/])([ABC])0*(\d+)(?=$|[\s–—\-_.)\]/])/i;
+
+/** Trích khóa sắp xếp `[số thứ tự, mức A=0/B=1/C=2]` từ tên hoặc mã đề (vd: `A01`, `B02`, `II.4.3-C03`). */
+export function catalogExamOrderKey(title: string, code?: string | null): [number, number] | null {
+  for (const s of [code ?? "", title]) {
+    if (!s) continue;
+    const m = EXAM_CODE_RE.exec(s);
+    if (m) {
+      const level = m[1]!.toUpperCase();
+      const num = Number(m[2]);
+      if (Number.isSafeInteger(num) && level in LEVEL_RANK) return [num, LEVEL_RANK[level]!];
+    }
+  }
+  return null;
+}
+
+/**
+ * Sắp xếp lại các đề có mã A01/B01/C01 trong cùng mục theo thứ tự: số thứ tự trước, rồi mức A → B → C.
+ * Giữ nguyên vị trí các mục không có mã (tài liệu PDF, đề thi thử khác) để không đổi ID hay `sort_order` trong DB.
+ */
+export function sortCatalogEntries<T extends { kind: "exam" | "document"; title: string; code?: string | null; sortOrder?: number }>(
+  items: readonly T[],
+): T[] {
+  const out = [...items];
+  const slots: number[] = [];
+  const keyed: { item: T; key: [number, number]; idx: number }[] = [];
+  items.forEach((item, idx) => {
+    if (item.kind !== "exam") return;
+    const key = catalogExamOrderKey(item.title, item.code);
+    if (!key) return;
+    slots.push(idx);
+    keyed.push({ item, key, idx });
+  });
+  if (keyed.length <= 1) return out;
+  keyed.sort(
+    (a, b) =>
+      a.key[0] - b.key[0] ||
+      a.key[1] - b.key[1] ||
+      (a.item.sortOrder ?? 0) - (b.item.sortOrder ?? 0) ||
+      a.item.title.localeCompare(b.item.title, "vi", { numeric: true }) ||
+      a.idx - b.idx,
+  );
+  slots.forEach((slot, i) => {
+    out[slot] = keyed[i]!.item;
+  });
+  return out;
+}

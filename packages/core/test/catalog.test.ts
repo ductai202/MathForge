@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  DOC_CATEGORIES, GRADE_TRACKS, LEGACY_DOC_CATEGORIES, TRACKS, entryBadge, entryFilter, tracksForGrades, trackFromLabel, validateBundle,
+  DOC_CATEGORIES, GRADE_TRACKS, LEGACY_DOC_CATEGORIES, TRACKS, catalogExamOrderKey, entryBadge, entryFilter, sortCatalogEntries, tracksForGrades, trackFromLabel, validateBundle,
 } from "../src";
 
 describe("grade → tracks", () => {
@@ -55,5 +55,36 @@ describe("ttc-exam/v1 exam.catalog", () => {
     const bad = validateBundle(bundle(["Toán 9", "Chương 1"]));
     expect(!bad.ok && bad.issues.map((i) => i.path)).toContain("exam.catalog[0]");
     expect(validateBundle(bundle(["Toán 10"])).ok).toBe(false);
+  });
+});
+
+describe("catalog exam ordering (A01 → B01 → C01 → A02 → B02 → C02)", () => {
+  it("extracts [number, levelRank] from title or code", () => {
+    expect(catalogExamOrderKey("Đề A01 – Cơ bản")).toEqual([1, 0]);
+    expect(catalogExamOrderKey("Đề B01 – Vận dụng")).toEqual([1, 1]);
+    expect(catalogExamOrderKey("Đề C01 – Nâng cao")).toEqual([1, 2]);
+    expect(catalogExamOrderKey("Luyện tập", "thptqg-II.4.3-B02")).toEqual([2, 1]);
+    expect(catalogExamOrderKey("Sách tóm tắt 95 trang", null)).toBeNull();
+  });
+
+  it("sorts II.4.3 style exams by number then A/B/C while keeping non-keyed entries in place", () => {
+    const input = [
+      { title: "Sách lý thuyết", kind: "document" as const },
+      { title: "Đề B01", kind: "exam" as const },
+      { title: "Đề C01", kind: "exam" as const },
+      { title: "Đề A01", kind: "exam" as const },
+      { title: "Đề A02", kind: "exam" as const },
+      { title: "Đề A03", kind: "exam" as const },
+      { title: "Đề B02", kind: "exam" as const },
+      { title: "Đề B03", kind: "exam" as const },
+      { title: "Đề C02", kind: "exam" as const },
+      { title: "Đề C03", kind: "exam" as const },
+    ];
+    expect(sortCatalogEntries(input).map((x) => x.title)).toEqual([
+      "Sách lý thuyết",
+      "Đề A01", "Đề B01", "Đề C01",
+      "Đề A02", "Đề B02", "Đề C02",
+      "Đề A03", "Đề B03", "Đề C03",
+    ]);
   });
 });

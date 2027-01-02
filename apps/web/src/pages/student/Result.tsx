@@ -1,7 +1,7 @@
 import { Fragment, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import type { ResultQuestion, ResultView } from "@ttc/core";
+import { sectionDisplayNumbers, stripLeadingQuestionLabel, type ResultQuestion, type ResultView } from "@ttc/core";
 import { RichContent } from "../../components/RichContent";
 import { EssayResult } from "../../components/student/EssayResult";
 import { SectionBreak } from "../../components/student/SectionBreak";
@@ -60,7 +60,7 @@ function EssayReview({ q, awaiting }: { q: ResultQuestion; awaiting: boolean }) 
   );
 }
 
-function Review({ q, full }: { q: ResultQuestion; full: boolean }) {
+function Review({ q, displayNo, full }: { q: ResultQuestion; displayNo: number; full: boolean }) {
   const [open, setOpen] = useState(false);
   const s = statusOf(q);
   if (q.type === "essay") return <EssayReview q={q} awaiting={false} />;
@@ -68,10 +68,10 @@ function Review({ q, full }: { q: ResultQuestion; full: boolean }) {
   return (
     <div className="border-t border-line-soft pt-2.5 flex flex-col gap-2">
       <span className="text-[13px] font-bold">
-        Câu {q.position} · <span className={STATUS_COLOR[s]}>{statusText(q)}</span>
+        Câu {displayNo} · <span className={STATUS_COLOR[s]}>{statusText(q)}</span>
       </span>
       <div className="text-[13px] leading-[1.55]">
-        <RichContent blocks={q.content} />
+        <RichContent blocks={stripLeadingQuestionLabel(q.content)} />
       </div>
       <div className="flex flex-col gap-1.5 text-[13px]">
         {q.type === "mcq" &&
@@ -169,9 +169,11 @@ export function ReviewSection({ r }: { r: ResultView }) {
       </section>
     );
   }
+  const displayNos = sectionDisplayNumbers(questions);
   const first = questions.find((q) => statusOf(q) === "wrong") ?? questions[0];
   const [sel, setSel] = useState<number | null>(first ? first.number : null);
-  const cur = questions.find((q) => q.number === sel);
+  const curIdx = questions.findIndex((q) => q.number === sel);
+  const cur = curIdx >= 0 ? questions[curIdx] : undefined;
   const cells = questions.map((q) => ({ section: itemSection(q) }));
   return r.reveal === "score_only" ? (
     <section className="bg-white rounded-xl p-3.5 text-[13px] text-muted">Thầy chỉ cho xem điểm ở bài này</section>
@@ -184,22 +186,23 @@ export function ReviewSection({ r }: { r: ResultView }) {
       <div aria-label="Lưới câu" className="grid grid-cols-10 gap-1 text-[11px] font-semibold text-center">
         {questions.map((q, i) => {
           const st = statusOf(q);
+          const dNo = displayNos[i] ?? q.position;
           const cls = `rounded ${CELL[st]}`;
           const cell = r.reveal === "full" ? (
             <button
               type="button"
-              aria-label={`Câu ${q.position}`}
+              aria-label={`Câu ${dNo}`}
               aria-pressed={sel === q.number}
               onClick={() => setSel(q.number)}
               className={`${cls} border-0 font-semibold text-[11px] ${st === "blank" ? "!border !border-border" : ""} ${
                 sel === q.number ? "outline-2 outline-navy" : ""
               }`}
             >
-              {q.position}
+              {dNo}
             </button>
           ) : (
-            <span className={cls} aria-label={`Câu ${q.position}: ${statusText(q)}`}>
-              {q.position}
+            <span className={cls} aria-label={`Câu ${dNo}: ${statusText(q)}`}>
+              {dNo}
             </span>
           );
           return (
@@ -215,7 +218,7 @@ export function ReviewSection({ r }: { r: ResultView }) {
           Đáp án và lời giải mở sau {formatDayMonthTime(r.revealAt)}
         </p>
       )}
-      {r.reveal === "full" && cur && <Review key={cur.number} q={cur} full />}
+      {r.reveal === "full" && cur && <Review key={cur.number} q={cur} displayNo={displayNos[curIdx] ?? cur.position} full />}
     </section>
   );
 }
