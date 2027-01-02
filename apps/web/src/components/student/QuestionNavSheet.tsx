@@ -2,7 +2,15 @@ import { Fragment, useEffect, useRef } from "react";
 import { formatRemainingLong } from "../../lib/clock";
 import { SectionBreak } from "./SectionBreak";
 
-export type NavCell = { position: number; answered: boolean; flagged: boolean; /** Tên phần của đề, nếu có. */ section?: string };
+export type NavCell = {
+  position: number;
+  /** Số hiển thị trong phần (1..12, 1..4, 1..6); thiếu thì dùng `position`. */
+  display?: number;
+  answered: boolean;
+  flagged: boolean;
+  /** Tên phần của đề, nếu có. */
+  section?: string;
+};
 
 type Props = {
   title: string;
@@ -20,12 +28,21 @@ type Props = {
   onSubmit: () => void;
 };
 
+function sectionShort(c: { section?: string }): string | null {
+  if (!c.section) return null;
+  const m = /^Phần\s+([IVX]+|\d+)/.exec(c.section);
+  return m ? m[1]! : null;
+}
+
 export function cellLabel(c: NavCell): string {
-  return `Câu ${c.position}${c.flagged ? `, đã đánh dấu${c.answered ? "" : ", chưa làm"}` : ""}`;
+  const num = c.display ?? c.position;
+  const sec = sectionShort(c);
+  const head = sec ? `Phần ${sec} · Câu ${num}` : `Câu ${num}`;
+  return `${head}${c.flagged ? `, đã đánh dấu${c.answered ? "" : ", chưa làm"}` : ""}`;
 }
 
 /** Warning shown before submitting, with the unanswered question numbers. */
-export function SubmitWarning({ blank }: { blank: number[] }) {
+export function SubmitWarning({ blank }: { blank: (number | string)[] }) {
   return (
     <div className="bg-warn-bg rounded-[10px] px-3 py-2.5 text-[13px] text-warn-text leading-normal">
       {blank.length > 0 ? (
@@ -119,13 +136,19 @@ export function QuestionNavSheet({ title, cells, current, remainingMs, clock, es
                       c.position === current ? "outline-2 outline-offset-1 outline-navy" : ""
                     }`}
                   >
-                    {c.position}
+                    {c.display ?? c.position}
                   </button>
                 </Fragment>
               );
             })}
           </div>
-          <SubmitWarning blank={blank.map((c) => c.position)} />
+          <SubmitWarning
+            blank={blank.map((c) => {
+              const sec = sectionShort(c);
+              const num = c.display ?? c.position;
+              return sec ? `${sec}.${num}` : num;
+            })}
+          />
           {essay && <EssaySubmitNote />}
           {error && (
             <p role="alert" className="m-0 text-[13px] text-bad text-center">

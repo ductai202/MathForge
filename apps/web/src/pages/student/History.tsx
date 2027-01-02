@@ -52,7 +52,9 @@ export default function History() {
                   <Link to={`/attempts/${h.attemptId}/result`} className="py-3 flex items-center justify-between gap-3 text-ink no-underline min-h-11">
                     <span className="flex flex-col gap-0.5 min-w-0">
                       <span className="text-sm font-semibold">{h.examTitle}</span>
-                      <span className="text-xs text-muted">{formatDayMonth(h.submittedAt)} · {h.durationMinutes} phút</span>
+                      <span className="text-xs text-muted">
+                        {h.mode === "practice" ? "Ôn tập" : "Kiểm tra"} · {formatDayMonth(h.submittedAt)} · {h.durationMinutes} phút
+                      </span>
                     </span>
                     {h.status === "awaiting_review" || h.score == null ? (
                       <span className="flex flex-col items-end gap-1 flex-none">

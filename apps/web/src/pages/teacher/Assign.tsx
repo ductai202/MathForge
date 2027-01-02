@@ -29,6 +29,7 @@ export default function Assign() {
   const qc = useQueryClient();
   const [params] = useSearchParams();
   const [examId, setExamId] = useState(params.get("exam") ?? "");
+  const [examFilter, setExamFilter] = useState("");
   const [chips, setChips] = useState<Chip[]>([]);
   const [q, setQ] = useState("");
   const [mode, setMode] = useState<AssignmentMode>("test");
@@ -48,6 +49,11 @@ export default function Assign() {
   const exams = useQuery({ queryKey: ["exams"], queryFn: () => api<{ items: ExamListItem[] }>("/exams") });
   const classes = useQuery({ queryKey: ["classes"], queryFn: () => api<ClassSummary[]>("/classes") });
   const published = (exams.data?.items ?? []).filter((e) => e.status === "published");
+  const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase();
+  const examNeedle = norm(examFilter.trim());
+  const filteredExams = examNeedle
+    ? published.filter((e) => e.id === examId || norm(e.title).includes(examNeedle) || norm(e.code).includes(examNeedle))
+    : published;
 
   useEffect(() => {
     if (!examId && published[0]) setExamId(published[0].id);
@@ -67,7 +73,6 @@ export default function Assign() {
     enabled: needle.length > 0,
     queryFn: () => api<StudentHit[]>(`/students?q=${encodeURIComponent(needle)}`),
   });
-  const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase();
   const classHits = (classes.data ?? []).filter(
     (c) => !c.archivedAt && !chips.some((x) => x.kind === "class" && x.id === c.id) && (norm(c.name).includes(norm(needle)) || norm(c.code).includes(norm(needle))),
   );
@@ -143,14 +148,31 @@ export default function Assign() {
             if (canSubmit) submit.mutate(undefined);
           }}
         >
-          <label className={LABEL}>
-            Đề
-            <select value={examId} onChange={(e) => { setExamId(e.target.value); setDuration(null); }} className={`${INPUT} h-11 text-sm w-full min-w-0 max-w-full`}>
-              {published.map((e) => (
-                <option key={e.id} value={e.id}>{`${e.title} — ${e.code} (${e.questionCount} câu)`}</option>
-              ))}
-            </select>
-          </label>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="assign-exam-search" className="text-[13px] font-semibold">
+              Tìm nhanh đề
+            </label>
+            <input
+              id="assign-exam-search"
+              type="search"
+              aria-label="Tìm nhanh đề"
+              placeholder="Gõ mã đề, khối, dạng, mức A/B/C…"
+              value={examFilter}
+              onChange={(e) => setExamFilter(e.target.value)}
+              className={`${INPUT} h-11 text-sm w-full min-w-0`}
+            />
+            <label className={LABEL}>
+              Đề
+              <select value={examId} onChange={(e) => { setExamId(e.target.value); setDuration(null); }} className={`${INPUT} h-11 text-sm w-full min-w-0 max-w-full`}>
+                {filteredExams.map((e) => (
+                  <option key={e.id} value={e.id}>{`${e.title} — ${e.code} (${e.questionCount} câu)`}</option>
+                ))}
+              </select>
+            </label>
+            {examNeedle && filteredExams.length === 0 && (
+              <span className="text-xs text-muted">Không có đề đã xuất bản nào khớp từ khoá.</span>
+            )}
+          </div>
 
           <div className="flex flex-col gap-1.5">
             <span className="text-[13px] font-semibold">Giao cho</span>
@@ -204,13 +226,13 @@ export default function Assign() {
 
           <div className="flex flex-col gap-1.5">
             <span className="text-[13px] font-semibold">Chế độ</span>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {modeBtn("test", "Kiểm tra", "Tính giờ, tự nộp, xem điểm khi nộp", "#1F6FB2", "#EAF3FB")}
               {modeBtn("practice", "Ôn tập", "Kiểm tra đáp án ngay từng câu", "#1E6B45", "#EEF8F2")}
             </div>
           </div>
 
-          <div className={`grid gap-3 ${mode === "test" ? "grid-cols-3" : "grid-cols-2"}`}>
+          <div className={`grid gap-3 grid-cols-1 ${mode === "test" ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
             {mode === "test" && (
               <label className={LABEL}>
                 Thời gian (phút)
@@ -227,7 +249,7 @@ export default function Assign() {
             </label>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className={LABEL}>
               Số lần làm tối đa
               <select value={maxAttempts} onChange={(e) => setMaxAttempts(e.target.value)} className={`${INPUT} w-full min-w-0 max-w-full`}>

@@ -69,6 +69,7 @@ export function errorMessage(e: unknown): string {
     if (e.status >= 500) return "Máy chủ đang gặp sự cố. Thử lại sau ít phút.";
     if (e.status === 400) return "Thông tin chưa hợp lệ. Kiểm tra lại các ô đã nhập.";
     if (e.status === 401) return "Phiên đăng nhập đã hết. Hãy đăng nhập lại.";
+    if (e.status === 403) return "Phiên đăng nhập đã đổi sang tài khoản khác hoặc bạn không có quyền xem trang này. Hãy tải lại trang hoặc đăng nhập lại.";
     return "Thử lại sau ít phút.";
   }
   if (e instanceof TypeError) return "Không kết nối được mạng. Kiểm tra mạng rồi thử lại.";

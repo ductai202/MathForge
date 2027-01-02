@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
-import { LIBRARY_FILTERS, type LibraryFilter, type StudentLibraryNode, type StudentLibraryTree, type Track } from "@ttc/core";
+import { LIBRARY_FILTERS, foldVi, type LibraryFilter, type StudentLibraryNode, type StudentLibraryTree, type Track } from "@ttc/core";
 import { LibraryEntries } from "../../components/student/LibraryEntries";
 import { LibraryNotFound } from "../../components/student/LibraryNotFound";
 import { api, ApiError } from "../../lib/api";
@@ -125,10 +125,16 @@ function PhoneHeader({ tree, track, onPick }: { tree: StudentLibraryTree; track:
 
 function Phone({ tree, nodeId, track, onPick }: { tree: StudentLibraryTree; nodeId?: string; track: Track | null; onPick: (t: Track) => void }) {
   const [openIds, setOpenIds] = useState<Set<string>>(new Set());
+  const [search, setSearch] = useState("");
   const navigate = useNavigate();
   const location = useLocation();
   const single = useNode(nodeId);
   const tops = track ? topNodes(tree, track) : [];
+  const needle = foldVi(search);
+  const inTrackOpened = track ? tree.nodes.filter((n) => n.track === track && n.opened) : [];
+  const filteredNodes = needle
+    ? inTrackOpened.filter((n) => foldVi(n.title).includes(needle))
+    : tops;
   if (nodeId) {
     if (single.isError && isNotFound(single.error)) return <LibraryNotFound />;
     return (
@@ -159,22 +165,49 @@ function Phone({ tree, nodeId, track, onPick }: { tree: StudentLibraryTree; node
   const noTrack = !tree.tracks.some((t) => t.unlocked);
   return (
     <div className="flex-1 flex flex-col bg-bg min-h-0">
-      <PhoneHeader tree={tree} track={track} onPick={onPick} />
-      <div className="p-4 flex flex-col gap-3">
+      <PhoneHeader tree={tree} track={track} onPick={(t) => { setSearch(""); onPick(t); }} />
+      <div className="p-4 flex flex-col gap-3 min-h-0 flex-1">
+        {!noTrack && inTrackOpened.length > 0 && (
+          <input
+            type="search"
+            aria-label="Tìm nhanh dạng hoặc mục"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Tìm nhanh dạng hoặc chuyên đề…"
+            className="min-h-11 rounded-[10px] border border-border bg-white px-3 text-sm box-border w-full"
+          />
+        )}
         {noTrack ? (
           <p className="m-0 text-sm text-muted">{NO_GRADE}</p>
         ) : tops.length === 0 ? (
           <p className="m-0 text-sm text-muted">{NO_NODES}</p>
+        ) : filteredNodes.length === 0 ? (
+          <p className="m-0 text-sm text-muted">{`Không tìm thấy mục nào khớp "${search}".`}</p>
+        ) : needle ? (
+          <div className="max-h-[65dvh] overflow-y-auto flex flex-col gap-2 pr-0.5">
+            {filteredNodes.map((n) => (
+              <Link
+                key={n.id}
+                to={`/library/${n.id}`}
+                className="bg-white rounded-xl px-4 py-3 min-h-12 flex items-center gap-2 text-ink no-underline shadow-[0_1px_2px_rgba(7,59,82,0.08)]"
+              >
+                <span className="flex-1 min-w-0 text-sm font-semibold break-words">{n.title}</span>
+                <span aria-hidden="true" className="text-muted">›</span>
+              </Link>
+            ))}
+          </div>
         ) : (
-          tops.map((n) => (
-            <PhoneSection
-              key={n.id}
-              id={n.id}
-              title={n.title}
-              open={openIds.has(n.id)}
-              onToggle={() => setOpenIds((s) => { const x = new Set(s); if (x.has(n.id)) x.delete(n.id); else x.add(n.id); return x; })}
-            />
-          ))
+          <div className="max-h-[65dvh] overflow-y-auto flex flex-col gap-2.5 pr-0.5">
+            {tops.map((n) => (
+              <PhoneSection
+                key={n.id}
+                id={n.id}
+                title={n.title}
+                open={openIds.has(n.id)}
+                onToggle={() => setOpenIds((s) => { const x = new Set(s); if (x.has(n.id)) x.delete(n.id); else x.add(n.id); return x; })}
+              />
+            ))}
+          </div>
         )}
         <Link to="/docs" className="text-[13px] font-semibold self-start min-h-11 inline-flex items-center">
           Tài liệu khác của thầy

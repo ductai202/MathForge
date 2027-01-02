@@ -83,7 +83,7 @@ describe("TakeTest sections", () => {
     expect(within(sheet).getAllByText(/^Phần /).map((e) => e.textContent)).toEqual([
       "Phần I · Trắc nghiệm", "Phần II · Đúng / Sai", "Phần III · Trả lời ngắn",
     ]);
-    fireEvent.click(within(sheet).getByRole("button", { name: "Câu 3" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Phần II · Câu 1" }));
     expect(screen.getByText("Phần II · Đúng / Sai")).toBeInTheDocument();
   });
 

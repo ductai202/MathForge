@@ -48,8 +48,14 @@ export function AnswerInput({ item, value, onChange, disabled = false, twoColumn
 
   if (item.type === "mcq") {
     const picked = value && "choice" in value ? value.choice : null;
+    const hasLongChoice = (item.choices ?? []).some((c) =>
+      c.content.some((b) =>
+        b.type === "text" && (b.text.length > 35 || /\\(?:d?frac|int|sum|lim|begin|sqrt\{[^}]{6,})/.test(b.text)),
+      ),
+    );
+    const useTwoCols = twoColumns && !hasLongChoice;
     return (
-      <div role="group" aria-label="Phương án" className={twoColumns ? "grid grid-cols-2 gap-2.5" : "flex flex-col gap-2"}>
+      <div role="group" aria-label="Phương án" className={useTwoCols ? "grid grid-cols-1 md:grid-cols-2 gap-2.5" : "flex flex-col gap-2"}>
         {(item.choices ?? []).map((c, i) => {
           const on = picked === c.key;
           return (
@@ -95,32 +101,34 @@ export function AnswerInput({ item, value, onChange, disabled = false, twoColumn
             key={i}
             role="group"
             aria-label={`Ý ${STATEMENT[i]}`}
-            className={`flex items-center gap-3 py-2.5 ${i < 3 ? "border-b border-line-soft" : ""}`}
+            className={`flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 py-2.5 ${i < 3 ? "border-b border-line-soft" : ""}`}
           >
             <span className="flex gap-1.5 items-baseline min-w-0 flex-1 text-[15px]">
               <b className="text-navy">{STATEMENT[i]})</b>
-              <span className="min-w-0">
+              <span className="min-w-0 overflow-x-auto overflow-y-hidden py-0.5 -my-0.5">
                 <RichContent blocks={s} />
               </span>
             </span>
-            {([true, false] as const).map((v) => {
-              const on = tf[i] === v;
-              return (
-                <button
-                  key={String(v)}
-                  type="button"
-                  aria-label={v ? "Đúng" : "Sai"}
-                  aria-pressed={on}
-                  disabled={disabled}
-                  onClick={() => setAt(i, v)}
-                  className={`flex-none w-11 h-11 rounded-[10px] border-2 font-bold text-[15px] box-border disabled:opacity-70 ${
-                    on ? "border-blue bg-blue text-white" : "border-line bg-white text-navy"
-                  }`}
-                >
-                  {v ? "Đ" : "S"}
-                </button>
-              );
-            })}
+            <div className="flex gap-2 shrink-0 justify-end">
+              {([true, false] as const).map((v) => {
+                const on = tf[i] === v;
+                return (
+                  <button
+                    key={String(v)}
+                    type="button"
+                    aria-label={v ? "Đúng" : "Sai"}
+                    aria-pressed={on}
+                    disabled={disabled}
+                    onClick={() => setAt(i, v)}
+                    className={`flex-none min-w-14 sm:min-w-11 w-auto sm:w-11 h-11 px-3 sm:px-0 rounded-[10px] border-2 font-bold text-[15px] box-border disabled:opacity-70 ${
+                      on ? "border-blue bg-blue text-white" : "border-line bg-white text-navy"
+                    }`}
+                  >
+                    {v ? "Đ" : "S"}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         ))}
       </div>
@@ -163,6 +171,7 @@ export function AnswerInput({ item, value, onChange, disabled = false, twoColumn
         <button type="button" aria-label="Dấu trừ" disabled={disabled} onClick={() => insert("−")} className={KEY_BTN}>−</button>
         <button type="button" aria-label="Dấu phân số" disabled={disabled} onClick={() => insert("/")} className={KEY_BTN}>/</button>
         <button type="button" aria-label="Dấu thập phân" disabled={disabled} onClick={() => insert(",")} className={KEY_BTN}>,</button>
+        <button type="button" aria-label="Dấu chấm thập phân" disabled={disabled} onClick={() => insert(".")} className={KEY_BTN}>.</button>
       </div>
     </div>
   );

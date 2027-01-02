@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
-import type { AttemptView, EssayImage } from "@ttc/core";
+import { sectionDisplayNumbers, stripLeadingQuestionLabel, type AttemptView, type EssayImage } from "@ttc/core";
 import { RichContent } from "../../components/RichContent";
 import { AnswerInput } from "../../components/student/AnswerInput";
 import { QuestionGridPanel, testCells } from "../../components/student/QuestionGridPanel";
@@ -272,13 +272,20 @@ export function TestSession({ view, endpoints, layout = "auto" }: { view: Attemp
     if (i >= 0) goTo(i);
   };
 
+  const displayNos = useMemo(() => sectionDisplayNumbers(items), [items]);
   const cells: NavCell[] = useMemo(
     () =>
-      items.map((it) => {
+      items.map((it, i) => {
         const a = answers.get(it.number);
-        return { position: it.position, answered: hasAnswer(a?.response) || (it.type === "essay" && (images[it.number]?.length ?? 0) > 0), flagged: !!a?.flagged, section: itemSection(it) };
+        return {
+          position: it.position,
+          display: displayNos[i]!,
+          answered: hasAnswer(a?.response) || (it.type === "essay" && (images[it.number]?.length ?? 0) > 0),
+          flagged: !!a?.flagged,
+          section: itemSection(it),
+        };
       }),
-    [items, answers, images],
+    [items, displayNos, answers, images],
   );
   const answeredCount = cells.filter((c) => c.answered).length;
 
@@ -289,7 +296,7 @@ export function TestSession({ view, endpoints, layout = "auto" }: { view: Attemp
   const groupRange = item.groupKey
     ? items.filter((x) => x.groupKey === item.groupKey).map((x) => x.position)
     : [];
-  const pos = item.position;
+  const pos = displayNos[index] ?? item.position;
   const isLast = index === total - 1;
   const clock = left !== null ? formatClock(left) : null;
 
@@ -307,9 +314,9 @@ export function TestSession({ view, endpoints, layout = "auto" }: { view: Attemp
       </span>
     );
 
-  const prevLabel = index === 0 ? "‹ Câu trước" : `‹ Câu ${items[index - 1]!.position}`;
+  const prevLabel = index === 0 ? "‹ Câu trước" : `‹ Câu ${displayNos[index - 1] ?? items[index - 1]!.position}`;
   const submitLabel = hasEssay ? "Nộp cho thầy chấm" : "Nộp bài";
-  const nextLabel = isLast ? `${submitLabel} ›` : `Câu ${items[index + 1]!.position} ›`;
+  const nextLabel = isLast ? `${submitLabel} ›` : `Câu ${displayNos[index + 1] ?? items[index + 1]!.position} ›`;
 
   const question = (
     <>
@@ -345,7 +352,7 @@ export function TestSession({ view, endpoints, layout = "auto" }: { view: Attemp
             </button>
           </div>
           <div className="text-[15px] leading-relaxed">
-            <RichContent blocks={item.content} />
+            <RichContent blocks={stripLeadingQuestionLabel(item.content)} />
           </div>
           <AnswerInput
             key={item.number}

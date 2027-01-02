@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { tfCorrectCount, type AnswerResponse, type AttemptView, type EssayImage, type Reveal1, type StudentItem } from "@ttc/core";
+import { sectionDisplayNumbers, stripLeadingQuestionLabel, tfCorrectCount, type AnswerResponse, type AttemptView, type EssayImage, type Reveal1, type StudentItem } from "@ttc/core";
 import { RichContent } from "../../components/RichContent";
 import { AnswerInput } from "../../components/student/AnswerInput";
 import { QuestionGridPanel, type GridCell, type GridTone } from "../../components/student/QuestionGridPanel";
@@ -218,20 +218,22 @@ function PracticeSession({ view }: { view: AttemptView }) {
   const onMain = essayItem ? (isLast ? finish : goNext) : !reveal ? check : isLast ? finish : goNext;
   const done = checked.size;
 
-  const gridCells: GridCell[] = items.map((it) => {
+  const displayNos = sectionDisplayNumbers(items);
+  const gridCells: GridCell[] = items.map((it, i) => {
     const r = checked.get(it.number);
+    const dNo = displayNos[i] ?? it.position;
     const answered = hasAnswer(answers.get(it.number)?.response) || (it.type === "essay" && (images[it.number]?.length ?? 0) > 0);
     const checkedTone = r && (r.correct ? "correct" : partialCount(r, answers.get(it.number)?.response) > 0 ? "partial" : "wrong");
     const tone: GridTone = checkedTone ? checkedTone : answered ? "done" : "blank";
-    return { position: it.position, tone, section: itemSection(it), label: `Câu ${it.position}${checkedTone ? { correct: ", đúng", partial: ", đúng một phần", wrong: ", sai" }[checkedTone] : ""}` };
+    return { position: it.position, display: dNo, tone, section: itemSection(it), label: `Câu ${dNo}${checkedTone ? { correct: ", đúng", partial: ", đúng một phần", wrong: ", sai" }[checkedTone] : ""}` };
   });
 
   const partial = reveal ? partialCount(reveal, cur.response) : 0;
   const verdict = reveal && (reveal.correct
-    ? { text: "Chính xác!", box: "bg-ok-soft border-ok", ink: "text-ok" }
+    ? { text: "Chính xác!", box: "bg-ok-soft border-ok", ink: "text-ok", icon: "M5 12l5 5L20 7" }
     : partial > 0
-      ? { text: `${tfPartialLabel(partial, reveal.points)}.`, box: "bg-warn-bg border-warn-border", ink: "text-warn-ink" }
-      : { text: "Chưa đúng.", box: "bg-bad-bg border-bad", ink: "text-bad" });
+      ? { text: `${tfPartialLabel(partial, reveal.points)}.`, box: "bg-warn-bg border-warn-border", ink: "text-warn-ink", icon: "M5 12h14" }
+      : { text: "Chưa đúng.", box: "bg-bad-bg border-bad", ink: "text-bad", icon: "M6 6l12 12M18 6L6 18" });
 
   const question = (
     <>
@@ -248,10 +250,10 @@ function PracticeSession({ view }: { view: AttemptView }) {
       <section className="bg-white rounded-xl px-3.5 py-4 flex flex-col gap-3">
         {itemSection(item) && <span className="self-start rounded-md bg-tab px-2 py-1 text-xs font-bold text-navy-2">{itemSection(item)}</span>}
         <span className="text-[13px] font-bold text-navy">
-          Câu {item.position} · {itemTypeLabel(item)}
+          Câu {displayNos[index] ?? item.position} · {itemTypeLabel(item)}
         </span>
         <div className="text-[15px] leading-relaxed">
-          <RichContent blocks={item.content} />
+          <RichContent blocks={stripLeadingQuestionLabel(item.content)} />
         </div>
         <AnswerInput
           key={item.number}
@@ -275,8 +277,8 @@ function PracticeSession({ view }: { view: AttemptView }) {
           className={`rounded-xl border-[1.5px] p-3.5 flex flex-col gap-2.5 ${verdict.box}`}
         >
           <span className={`flex items-center gap-2 text-[15px] font-extrabold ${verdict.ink}`}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden="true">
-              <path d={reveal.correct ? "M5 12l5 5L20 7" : "M6 6l12 12M18 6L6 18"} />
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden="true" className="shrink-0">
+              <path d={verdict.icon} />
             </svg>
             {verdict.text} Đáp án: {answerText(reveal.answer, item.choices)}
           </span>

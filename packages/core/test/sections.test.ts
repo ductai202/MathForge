@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { examSections, sectionLabel, type SectionQuestion } from "../src/index";
+import { examSections, sectionDisplayNumbers, sectionLabel, stripLeadingQuestionLabel, type SectionQuestion } from "../src/index";
 
 const run = (type: string, from: number, to: number, groupKey: string | null = null): SectionQuestion[] =>
   Array.from({ length: to - from + 1 }, (_, i) => ({ number: from + i, type, groupKey }));
@@ -22,5 +22,24 @@ describe("examSections", () => {
     expect(sectionLabel(1, "mcq")).toBe("Phần I · Trắc nghiệm");
     expect(sectionLabel(2, "true_false")).toBe("Phần II · Đúng / Sai");
     expect(sectionLabel(3, "short_answer")).toBe("Phần III · Trả lời ngắn");
+  });
+
+  it("numbers questions 1..n within each section and falls back to position otherwise", () => {
+    const items = [
+      { position: 1, section: 1 }, { position: 2, section: 1 },
+      { position: 3, section: 2 }, { position: 4, section: 2 },
+      { position: 5, section: 3 },
+    ];
+    expect(sectionDisplayNumbers(items)).toEqual([1, 2, 1, 2, 1]);
+    expect(sectionDisplayNumbers([{ position: 1 }, { position: 2 }, { position: 3 }])).toEqual([1, 2, 3]);
+  });
+
+  it("strips conflicting leading question prefixes without mutating source blocks", () => {
+    const src = [{ type: "text" as const, text: "Phần I · Câu 10. Cho hàm số $f(x)$." }];
+    expect(stripLeadingQuestionLabel(src)).toEqual([{ type: "text", text: "Cho hàm số $f(x)$." }]);
+    expect(src[0]!.text).toBe("Phần I · Câu 10. Cho hàm số $f(x)$.");
+    expect(stripLeadingQuestionLabel([{ type: "text", text: "Câu 4: Tính tổng" }])).toEqual([{ type: "text", text: "Tính tổng" }]);
+    // Không xoá hết nếu block chỉ có đúng nhãn đó
+    expect(stripLeadingQuestionLabel([{ type: "text", text: "Câu 4." }])).toEqual([{ type: "text", text: "Câu 4." }]);
   });
 });

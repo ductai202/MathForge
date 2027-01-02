@@ -31,9 +31,9 @@ describe("Teacher Scores", () => {
   it("defaults to the newest assignment and shows stats", async () => {
     setup();
     renderRoute("/teacher/scores");
-    expect(await screen.findByText("31,5 / 50")).toBeInTheDocument();
+    expect(await screen.findByText("31,5/50 (6,3/10)")).toBeInTheDocument();
     expect(screen.getByText("2 / 3")).toBeInTheDocument();
-    expect(screen.getAllByText("44").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("44/50 (8,8/10)").length).toBeGreaterThan(0);
     expect(screen.getByText("63 phút")).toBeInTheDocument();
   });
 

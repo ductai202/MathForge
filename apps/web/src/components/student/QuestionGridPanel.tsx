@@ -3,7 +3,7 @@ import { cellLabel, type NavCell } from "./QuestionNavSheet";
 import { SectionBreak } from "./SectionBreak";
 
 export type GridTone = "done" | "flagged" | "blank" | "correct" | "partial" | "wrong";
-export type GridCell = { position: number; tone: GridTone; label: string; section?: string };
+export type GridCell = { position: number; display?: number; tone: GridTone; label: string; section?: string };
 
 const TONE: Record<GridTone, string> = {
   done: "bg-navy text-white",
@@ -26,6 +26,7 @@ const BORDER: Record<GridTone, string> = {
 export function testCells(cells: NavCell[]): GridCell[] {
   return cells.map((c) => ({
     position: c.position,
+    display: c.display,
     tone: c.flagged ? "flagged" : c.answered ? "done" : "blank",
     label: cellLabel(c),
     section: c.section,
@@ -65,7 +66,7 @@ export function QuestionGridPanel({
                   onClick={() => onPick(c.position)}
                   className={`h-10 rounded-lg text-[13px] box-border ${TONE[c.tone]} ${on ? "border-2 border-blue font-extrabold" : BORDER[c.tone]}`}
                 >
-                  {c.position}
+                  {c.display ?? c.position}
                 </button>
               </Fragment>
             );
