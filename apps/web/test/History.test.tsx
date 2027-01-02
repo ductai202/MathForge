@@ -85,6 +85,26 @@ describe("student history and statistics", () => {
     expect(b).toHaveTextContent("68 phút");
   });
 
+  it("shows catalog path, distinct mode labels and separate self-practice count", async () => {
+    setup(
+      stats({ selfPracticeCount: 5 }),
+      [
+        item({ attemptId: "h1", examTitle: "Đề A01 – Cơ bản", mode: "practice", audience: "library", catalogPath: "THPTQG › II.4.3" }),
+        item({ attemptId: "h2", examTitle: "Đề A01 – Cơ bản", mode: "test", audience: "library", catalogPath: "THPTQG › II.4.4" }),
+        item({ attemptId: "h3", examTitle: "Kiểm tra 15 phút", mode: "test", audience: "students", catalogPath: null }),
+      ],
+    );
+    renderRoute("/history");
+    expect(await screen.findByText(/Tự ôn & thi thử trong thư viện:/)).toHaveTextContent("5 lượt");
+    const list = screen.getByRole("list", { name: "Lịch sử làm bài" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("THPTQG › II.4.3");
+    expect(rows[0]).toHaveTextContent("Ôn tập · 05/12");
+    expect(rows[1]).toHaveTextContent("THPTQG › II.4.4");
+    expect(rows[1]).toHaveTextContent("Thi thử · 05/12");
+    expect(rows[2]).toHaveTextContent("Kiểm tra · 05/12");
+  });
+
   it("hides flagged row at 0 and the whole review block when empty", async () => {
     setup(stats({ flaggedCount: 0 }));
     const { unmount } = renderRoute("/history");

@@ -1,5 +1,5 @@
-import type { StudentAssignment } from "@ttc/core";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { TRACK_LABELS, type HistoryItem, type StudentAssignment, type Track } from "@ttc/core";
+import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { requireUser, type AppEnv } from "../auth/middleware";
 import { canAccessAssignment } from "../assignments/access";
@@ -13,7 +13,7 @@ import { docColumns, toStudentDocument } from "../documents/view";
 import { loadStudentStats } from "../stats/queries";
 import { loadSettings } from "../settings/load";
 import type { Db } from "../db/client";
-import { assignments, attempts, classMembers, classes, documentClasses, documents, exams, users } from "../db/schema";
+import { assignments, attempts, catalogItems, catalogNodes, classMembers, classes, documentClasses, documents, exams, users } from "../db/schema";
 import { isObject, isUniqueViolation, isUuid, readJson } from "../util";
 import { libraryRoutes } from "./library";
 
@@ -156,8 +156,12 @@ meRoutes.get("/attempts", async (c) => {
   const rows = await db
     .select({
       attemptId: attempts.id,
+      assignmentId: attempts.assignmentId,
+      examId: assignments.examId,
       examTitle: exams.title,
+      examCode: exams.code,
       mode: assignments.mode,
+      audience: assignments.audience,
       score: attempts.score,
       maxScore: attempts.maxScore,
       submittedAt: attempts.submittedAt,
@@ -171,7 +175,57 @@ meRoutes.get("/attempts", async (c) => {
     .innerJoin(exams, eq(exams.id, assignments.examId))
     .where(and(eq(attempts.studentId, c.get("user").id), inArray(attempts.status, ["submitted", "awaiting_review"])))
     .orderBy(sql`${attempts.submittedAt} desc`, sql`${attempts.startedAt} desc`);
-  const out = rows.map(toHistoryItem);
+
+  // Ghép đường dẫn thư viện (nếu đề nằm trong cây danh mục) để học sinh phân biệt đề cùng tên.
+  const byAssignment = new Map<string, string>();
+  const byExam = new Map<string, string>();
+  if (rows.length) {
+    const asgIds = [...new Set(rows.map((r) => r.assignmentId))];
+    const examIds = [...new Set(rows.map((r) => r.examId))];
+    const links = await db
+      .select({
+        assignmentId: catalogItems.assignmentId,
+        examId: catalogItems.examId,
+        nodeId: catalogItems.nodeId,
+        track: catalogNodes.track,
+        teacherId: catalogNodes.teacherId,
+      })
+      .from(catalogItems)
+      .innerJoin(catalogNodes, eq(catalogNodes.id, catalogItems.nodeId))
+      .where(or(inArray(catalogItems.assignmentId, asgIds), inArray(catalogItems.examId, examIds)));
+    if (links.length) {
+      const teacherIds = [...new Set(links.map((l) => l.teacherId))];
+      const nodes = await db
+        .select({ id: catalogNodes.id, parentId: catalogNodes.parentId, title: catalogNodes.title, track: catalogNodes.track })
+        .from(catalogNodes)
+        .where(inArray(catalogNodes.teacherId, teacherIds));
+      const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+      const buildPath = (nodeId: string, track: string): string => {
+        const parts: string[] = [];
+        let cur = nodeMap.get(nodeId);
+        let guard = 0;
+        while (cur && guard++ < 12) {
+          parts.unshift(cur.title);
+          cur = cur.parentId ? nodeMap.get(cur.parentId) : undefined;
+        }
+        const label = TRACK_LABELS[track as Track] ?? track;
+        return parts.length ? `${label} › ${parts.join(" › ")}` : label;
+      };
+      for (const l of links) {
+        const p = buildPath(l.nodeId, l.track);
+        if (l.assignmentId && !byAssignment.has(l.assignmentId)) byAssignment.set(l.assignmentId, p);
+        if (l.examId && !byExam.has(l.examId)) byExam.set(l.examId, p);
+      }
+    }
+  }
+
+  const out = rows.map((r) =>
+    toHistoryItem({
+      ...r,
+      audience: r.audience as HistoryItem["audience"],
+      catalogPath: byAssignment.get(r.assignmentId) ?? byExam.get(r.examId) ?? null,
+    }),
+  );
   return c.json(out);
 });
 

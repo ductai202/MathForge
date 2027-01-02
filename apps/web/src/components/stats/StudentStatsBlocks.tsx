@@ -31,6 +31,11 @@ export function StudentStatsBlocks({ stats, variant }: { stats: StudentStats; va
           <span className="text-[11px] text-muted">so với tháng trước</span>
         </div>
       </div>
+      {!teacher && stats.selfPracticeCount != null && stats.selfPracticeCount > 0 && (
+        <p className="m-0 text-xs text-muted px-1">
+          Số liệu trên chỉ tính bài kiểm tra thầy giao · Tự ôn &amp; thi thử trong thư viện: <strong className="text-ink-2">{stats.selfPracticeCount}</strong> lượt.
+        </p>
+      )}
 
       {recentTests.length > 0 && (
         <section className={CARD} aria-labelledby="stats-recent">
